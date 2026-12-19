@@ -1,0 +1,6 @@
+{
+  "name": "Shade Step",
+  "description": "A 3D over-the-shoulder stealth sandbox game with mobile touch controls to test running, climbing, and crouching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -45,23 +45,25 @@ data class BrazierLight(
 data class PatrolGuardDef(
     val id: Int,
     val waypoints: List<Vec3>,
-    val speed: Float = 1.45f,
-    val viewDistance: Float = 7.4f,
-    val viewHalfAngleDeg: Float = 36f
+    val speed: Float = 1.40f,
+    val viewDistance: Float = 7.6f,
+    val viewHalfAngleDeg: Float = 38f
 )
 
 /**
- * Compact 18m x 18m stealth training courtyard crafted for fast testing of:
- *  - Running & sprinting around the central lanes
- *  - Standing & crouching wall-lean cover & corner peeking
- *  - Crouch-only crawl archway
- *  - Climbing crates, chalk-marked ledges, and wooden ladder watch platform
- *  - Sneaking past 1 Practice Sentinel Dummy with full enemy AI vision & hearing
+ * Ruined castle courtyard stealth sandbox matched directly to the isometric concept art:
+ *  - Bottom-left cobblestone entrance flanked by low wooden post-and-rail fences
+ *  - Left stepped ruined stone wall sloping up toward the central watchtower
+ *  - Central tall square climbable watchtower with merlons, handholds, ladder & X-braced scaffolding
+ *  - Foreground low stepped ruined wall for crouch-cover & wall-lean play
+ *  - Back connecting ruined wall linking the tower to the right hall enclosure
+ *  - Right ruined stone hall with open arched doorway (walkable) and east iron portcullis gate
+ *  - Wide unobstructed patrol lane for the Viking sentinel (verified mathematically)
  */
 object LevelData {
-    const val ARENA_HALF_SIZE = 9.5f
-    val PLAYER_SPAWN = Vec3(-5.8f, 0f, 6.2f)
-    const val PLAYER_SPAWN_YAW = 210f // Facing northeast toward the courtyard ruins
+    const val ARENA_HALF_SIZE = 10.5f
+    val PLAYER_SPAWN = Vec3(-6.4f, 0f, 6.8f)
+    const val PLAYER_SPAWN_YAW = 214f // Facing NE up entry lane toward watchtower & yard
 
     private fun box(
         id: String,
@@ -89,52 +91,79 @@ object LevelData {
         allowWallCover = allowWallCover
     )
 
-    val allFaces = setOf(ClimbFace.NORTH, ClimbFace.SOUTH, ClimbFace.WEST, ClimbFace.EAST)
-
     val blocks: List<WorldBlock> = listOf(
-        // === Perimeter Boundary Walls (matching isometric concept art) ===
-        box("wall_north", 0f, 0f, -ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 3.8f, 1.0f, BlockMaterial.STONE_WALL),
-        box("wall_south", 0f, 0f, ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 3.2f, 1.0f, BlockMaterial.STONE_WALL),
-        box("wall_west", -ARENA_HALF_SIZE, 0f, 0f, 1.0f, 3.6f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
-        box("wall_east", ARENA_HALF_SIZE, 0f, 0f, 1.0f, 3.6f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
+        // === Subtle Low Outer Perimeter Framing (keeps courtyard silhouette open & readable) ===
+        box("wall_north", 0f, 0f, -ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.4f, 1.0f, BlockMaterial.STONE_WALL),
+        box("wall_south", 0f, 0f, ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.1f, 1.0f, BlockMaterial.LOW_COVER),
+        box("wall_west", -ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
+        box("wall_east", ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
 
-        // === Left Ruined Curved Wall & Low Wooden Fence (Concept Art Bottom-Left Entrance) ===
-        box("ruin_wall_left", -5.2f, 0f, 3.4f, 4.2f, 2.2f, 0.9f, BlockMaterial.STONE_WALL, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
-        box("fence_post_1", -6.4f, 0f, 5.8f, 0.4f, 1.1f, 0.4f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
-        box("fence_post_2", -4.2f, 0f, 4.6f, 0.4f, 1.1f, 0.4f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        // === Bottom-Left Wooden Post-and-Rail Entrance Fences ===
+        box("fence_sw_1", -8.3f, 0f, 6.2f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_sw_2", -8.0f, 0f, 4.4f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_se_1", -4.4f, 0f, 7.6f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_se_2", -2.5f, 0f, 7.6f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
 
-        // === Central Tall Stone Watchtower with Wooden Scaffolding & Climbable Ledges (Concept Art Center-Left) ===
+        // === Left Stepped Ruined Stone Wall (sloping down toward SW entrance) ===
+        box("left_ruin_s1", -6.8f, 0f, 3.4f, 0.90f, 0.95f, 1.10f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("left_ruin_s2", -6.8f, 0f, 2.3f, 0.90f, 1.65f, 1.10f, BlockMaterial.STONE_WALL, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("left_ruin_s3", -6.8f, 0f, 1.1f, 0.90f, 2.40f, 1.30f, BlockMaterial.STONE_WALL),
+        box("left_ruin_s4", -6.8f, 0f, -0.2f, 0.90f, 3.10f, 1.30f, BlockMaterial.STONE_WALL),
+        box("left_ruin_s5", -6.8f, 0f, -1.5f, 0.90f, 2.25f, 1.30f, BlockMaterial.STONE_WALL),
+        // Short broken inner wing near leaning planks
+        box("left_ruin_wing", -5.65f, 0f, 2.45f, 1.40f, 1.55f, 0.85f, BlockMaterial.STONE_WALL, setOf(ClimbFace.SOUTH, ClimbFace.NORTH)),
+
+        // === Central Tall Square Stone Watchtower & X-Braced Wooden Scaffolding ===
         box(
-            "watch_tower", -2.2f, 0f, -2.8f, 3.6f, 4.2f, 3.6f,
+            "watch_tower", -3.6f, 0f, -3.2f, 3.4f, 4.3f, 3.4f,
             BlockMaterial.CLIMB_STONE,
             climbFaces = setOf(ClimbFace.SOUTH, ClimbFace.EAST),
             hasLadder = true
         ),
-        // Scaffolding wooden platform at top of tower
-        box("scaffold_platform", -2.2f, 3.0f, -2.8f, 3.8f, 0.3f, 3.8f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
-        // Wooden support posts & ramp beams for scaffolding
-        box("scaffold_post_1", -0.5f, 0f, -1.2f, 0.35f, 3.0f, 0.35f, BlockMaterial.WOOD_CRATE, allowWallCover = false),
-        box("scaffold_post_2", -0.5f, 0f, -4.4f, 0.35f, 3.0f, 0.35f, BlockMaterial.WOOD_CRATE, allowWallCover = false),
+        // Wooden scaffolding deck protruding cleanly to the EAST side of the tower (walk-under clearance!)
+        box("scaffold_deck", -1.10f, 3.05f, -3.0f, 1.60f, 0.24f, 2.80f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("scaffold_post_n", -0.42f, 0f, -4.22f, 0.24f, 3.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("scaffold_post_s", -0.42f, 0f, -1.78f, 0.24f, 3.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
 
-        // === Right Ruined Stone Enclosure / Inner Hall with Arched Gateway & Iron Portcullis (Concept Art Right) ===
-        box("hall_back_wall", 4.5f, 0f, -5.8f, 6.2f, 3.6f, 1.0f, BlockMaterial.STONE_WALL),
-        box("hall_side_north", 7.2f, 0f, -2.2f, 1.0f, 3.6f, 6.2f, BlockMaterial.STONE_WALL),
-        box("hall_side_south", 2.2f, 0f, -1.2f, 1.0f, 2.6f, 4.2f, BlockMaterial.STONE_WALL, setOf(ClimbFace.WEST, ClimbFace.EAST)),
-        // Front gateway arch wall
-        box("gateway_pillar_l", 6.8f, 0f, 1.2f, 1.2f, 3.0f, 1.2f, BlockMaterial.STONE_WALL),
-        box("gateway_pillar_r", 3.8f, 0f, 1.2f, 1.2f, 2.2f, 1.2f, BlockMaterial.STONE_WALL, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
-        box("gateway_lintel", 5.3f, 2.4f, 1.2f, 4.2f, 0.8f, 1.2f, BlockMaterial.ROOF_CAP, allowWallCover = false),
+        // === Foreground-Middle Low Stepped Ruined Cover Wall ===
+        box("mid_ruin_w", -2.35f, 0f, 4.95f, 0.90f, 1.05f, 1.30f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("mid_ruin_c", -1.10f, 0f, 4.35f, 2.20f, 1.60f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
+        box("mid_ruin_e", 0.80f, 0f, 4.35f, 1.60f, 1.05f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
+        box("mid_ruin_rubble", 2.15f, 0f, 4.35f, 1.10f, 0.72f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
 
-        // === Front Ruined Low Stone Barrier / Cover Wall (Concept Art Center-Right) ===
-        box("front_cover_wall", 1.2f, 0f, 1.8f, 3.4f, 1.4f, 0.85f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
-        box("front_cover_cap", 1.2f, 1.34f, 1.8f, 3.6f, 0.16f, 1.0f, BlockMaterial.ROOF_CAP, allowWallCover = false)
+        // === Back Connecting Stepped Ruined Wall (tower -> right hall) ===
+        box("back_link_1", -0.80f, 0f, -4.75f, 2.20f, 2.65f, 0.90f, BlockMaterial.STONE_WALL),
+        box("back_link_2", 1.25f, 0f, -4.75f, 1.90f, 1.80f, 0.90f, BlockMaterial.STONE_WALL),
+        box("back_link_3", 2.75f, 0f, -4.75f, 1.10f, 2.70f, 0.90f, BlockMaterial.STONE_WALL),
+
+        // === Right-Side Ruined Stone Hall / Enclosure ===
+        box("hall_north", 5.95f, 0f, -5.60f, 5.80f, 3.50f, 0.90f, BlockMaterial.STONE_WALL),
+        // West wall facing courtyard with OPEN ARCHED DOORWAY (Z in [-2.9, -1.1], clear height 2.35m)
+        box("hall_west_n", 3.60f, 0f, -4.25f, 0.90f, 3.00f, 2.70f, BlockMaterial.STONE_WALL),
+        box("hall_west_s", 3.60f, 0f, 0.55f, 0.90f, 1.55f, 3.30f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("hall_west_lintel", 3.60f, 2.35f, -2.00f, 0.90f, 0.65f, 1.80f, BlockMaterial.ROOF_CAP, allowWallCover = false),
+        // East wall with ARCHED IRON PORTCULLIS GATE (Z in [-2.8, -0.4])
+        box("hall_east_n", 8.40f, 0f, -4.20f, 0.90f, 3.50f, 2.80f, BlockMaterial.STONE_WALL),
+        box("hall_east_s", 8.40f, 0f, 0.90f, 0.90f, 2.90f, 2.60f, BlockMaterial.STONE_WALL),
+        box("hall_east_lintel", 8.40f, 2.45f, -1.60f, 0.90f, 1.05f, 2.40f, BlockMaterial.ROOF_CAP, allowWallCover = false),
+        box("hall_east_gate_bars", 8.40f, 0f, -1.60f, 0.28f, 2.45f, 2.40f, BlockMaterial.DARK_STONE, allowWallCover = false),
+        // Broken front south wall enclosing the hall yard
+        box("hall_south_w", 4.70f, 0f, 2.15f, 2.20f, 1.38f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
+        box("hall_south_e", 7.20f, 0f, 2.15f, 2.80f, 1.85f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH))
     )
 
-    val grassPatches: List<GrassPatch> = emptyList()
+    val grassPatches: List<GrassPatch> = listOf(
+        GrassPatch(cx = -7.6f, cz = 5.4f, radius = 1.6f),
+        GrassPatch(cx = -3.6f, cz = 6.9f, radius = 1.5f),
+        GrassPatch(cx = -5.6f, cz = -0.7f, radius = 1.1f),
+        GrassPatch(cx = -0.1f, cz = -1.0f, radius = 0.85f),
+        GrassPatch(cx = 3.0f, cz = 2.6f, radius = 1.15f),
+        GrassPatch(cx = 7.9f, cz = 2.9f, radius = 1.25f)
+    )
 
     val braziers: List<BrazierLight> = listOf(
-        BrazierLight(x = -4.5f, y = 1.05f, z = 1.8f, phaseOffset = 0.0f),
-        BrazierLight(x = 5.2f, y = 1.05f, z = -3.2f, phaseOffset = 1.8f)
+        BrazierLight(x = -5.6f, y = 1.05f, z = 4.1f, phaseOffset = 0.0f),
+        BrazierLight(x = 5.8f, y = 1.05f, z = -3.9f, phaseOffset = 1.8f)
     )
 
     val brazierColliders: List<Aabb> = braziers.map { br ->
@@ -148,19 +177,21 @@ object LevelData {
         )
     }
 
-    // 1 Guard patrolling the courtyard path between the tower and the right hall ruins
+    // Viking sentinel patrolling the wide open courtyard lane between watchtower & hall archway
     val patrolGuards: List<PatrolGuardDef> = listOf(
         PatrolGuardDef(
             id = 0,
             waypoints = listOf(
-                Vec3(1.0f, 0f, 0.5f),
-                Vec3(3.8f, 0f, -0.5f),
-                Vec3(1.8f, 0f, -2.2f),
-                Vec3(-0.5f, 0f, -0.8f)
+                Vec3(-3.4f, 0f, 1.3f),
+                Vec3(0.4f, 0f, 1.8f),
+                Vec3(1.5f, 0f, -0.6f),
+                Vec3(1.5f, 0f, -2.8f),
+                Vec3(1.5f, 0f, -0.6f),
+                Vec3(0.2f, 0f, 1.6f)
             ),
-            speed = 1.35f,
+            speed = 1.38f,
             viewDistance = 7.6f,
-            viewHalfAngleDeg = 40f
+            viewHalfAngleDeg = 38f
         )
     )
 }

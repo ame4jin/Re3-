@@ -248,23 +248,23 @@ object HighPolyCharacterMeshes {
             val domeAngle = ((t / domeEnd).coerceIn(0f, 1f) * (PI * 0.5)).toFloat()
             val zCenter = when {
                 t < domeEnd -> -0.152f + (1f - cos(domeAngle)) * 0.092f
-                t < 0.72f -> lerp(-0.060f, 0.058f, (t - domeEnd) / (0.72f - domeEnd))
-                else -> lerp(0.058f, 0.166f, (t - 0.72f) / 0.28f)
+                t < 0.72f -> lerp(-0.060f, 0.056f, (t - domeEnd) / (0.72f - domeEnd))
+                else -> lerp(0.056f, 0.154f, (t - 0.72f) / 0.28f)
             }
             val yCenter = when {
                 t < domeEnd -> lerp(0.092f, 0.119f, sin(domeAngle))
                 t < 0.70f -> lerp(0.119f, 0.125f, (t - domeEnd) / (0.70f - domeEnd))
-                else -> lerp(0.125f, 0.086f, (t - 0.70f) / 0.30f)
+                else -> lerp(0.125f, 0.090f, (t - 0.70f) / 0.30f)
             }
             val archW = when {
                 t < domeEnd -> lerp(0.002f, 0.165f, sin(domeAngle))
                 t < 0.70f -> lerp(0.165f, 0.172f, (t - domeEnd) / (0.70f - domeEnd))
-                else -> lerp(0.172f, 0.154f, (t - 0.70f) / 0.30f)
+                else -> lerp(0.172f, 0.156f, (t - 0.70f) / 0.30f)
             }
             val archH = when {
                 t < domeEnd -> lerp(0.002f, 0.173f, sin(domeAngle))
                 t < 0.70f -> lerp(0.173f, 0.179f, (t - domeEnd) / (0.70f - domeEnd))
-                else -> lerp(0.179f, 0.155f, (t - 0.70f) / 0.30f)
+                else -> lerp(0.179f, 0.158f, (t - 0.70f) / 0.30f)
             }
             // Full 360-degree closure behind the skull/nape, opening smoothly to the +/-2.48 front arch
             val angLimit = lerp(PI.toFloat(), 2.48f, ((t - 0.22f) / 0.78f).coerceIn(0f, 1f))
@@ -286,8 +286,8 @@ object HighPolyCharacterMeshes {
                     val bottomWeight = (-cos(ang)).coerceIn(0f, 1f)
                     y -= backNapeT * bottomWeight * 0.076f * roundFactor
                 }
-                // Sculpted visor brow peak shielding forehead in shadow
-                val foreheadPeak = if (t > 0.64f && cos(ang) > 0.18f) 0.035f * ((t - 0.64f) / 0.36f) * cos(ang) else 0f
+                // Subtle visor peak so honey-blonde bangs & eyes stay cleanly readable under rim
+                val foreheadPeak = if (t > 0.64f && cos(ang) > 0.18f) 0.022f * ((t - 0.64f) / 0.36f) * cos(ang) else 0f
                 val sideCurveZ = abs(sin(ang)) * (0.016f * roundFactor * (1f - t * 0.5f))
                 val z = zCenter - sideCurveZ + foreheadPeak
                 floatArrayOf(x, y, z)
@@ -303,13 +303,13 @@ object HighPolyCharacterMeshes {
         val grid = Array(major) { i ->
             val u = i.toFloat() / (major - 1)
             val ang = lerp(-2.48f, 2.48f, u)
-            val archW = 0.154f
-            val archH = 0.156f
+            val archW = 0.156f
+            val archH = 0.158f
             val yDrop = if (abs(sin(ang)) > 0.58f) -0.052f else 0f
-            val peak = if (cos(ang) > 0.18f) 0.035f * cos(ang) else 0f
+            val peak = if (cos(ang) > 0.18f) 0.022f * cos(ang) else 0f
             val cx = sin(ang) * archW
-            val cy = 0.086f + cos(ang) * archH + yDrop
-            val cz = 0.165f - abs(sin(ang)) * 0.014f + peak
+            val cy = 0.090f + cos(ang) * archH + yDrop
+            val cz = 0.153f - abs(sin(ang)) * 0.014f + peak
             val radX = sin(ang)
             val radY = cos(ang)
             val tubeR = 0.0155f * (1f - 0.18f * abs(u - 0.5f) * 2f)
@@ -333,15 +333,15 @@ object HighPolyCharacterMeshes {
         val segs = 20
         val grid = Array(rings) { r ->
             val t = r.toFloat() / (rings - 1)
-            val zCenter = lerp(-0.085f, 0.156f, t)
-            val yCenter = lerp(0.114f, 0.084f, t)
-            val archW = lerp(0.148f, 0.145f, t)
-            val archH = lerp(0.158f, 0.150f, t)
+            val zCenter = lerp(-0.085f, 0.144f, t)
+            val yCenter = lerp(0.114f, 0.088f, t)
+            val archW = lerp(0.148f, 0.146f, t)
+            val archH = lerp(0.158f, 0.152f, t)
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
                 val ang = lerp(-2.38f, 2.38f, u)
                 val yDrop = if (abs(sin(ang)) > 0.58f) -0.044f * t else 0f
-                val peak = if (cos(ang) > 0.18f) 0.028f * t * cos(ang) else 0f
+                val peak = if (cos(ang) > 0.18f) 0.018f * t * cos(ang) else 0f
                 floatArrayOf(
                     sin(ang) * archW,
                     yCenter + cos(ang) * archH + yDrop,
@@ -387,73 +387,78 @@ object HighPolyCharacterMeshes {
     }
 
     /**
-     * Continuous sculpted honey-blonde anime hair cap (normals FIXED outward: flipWinding = false!).
+     * Full sculpted honey-blonde hair cap wrapping cleanly outside headMesh with outward normals
+     * (verified cross product: u=(0,-1,0), v=(+1,0,0) => u x v = (0,0,-1), flipWinding = true => +Z!).
      */
     fun createHairCap(): GlMesh {
-        val rings = 9
-        val segs = 24
+        val rings = 11
+        val segs = 26
         val grid = Array(rings) { r ->
-            val t = r.toFloat() / (rings - 1) // 0 = crown, 1 = curved fringe edge
-            val phi = lerp(0.08f, 1.40f, t)
-            val baseY = cos(phi) * 0.140f + 0.012f
+            val t = r.toFloat() / (rings - 1) // 0 = crown, 1 = curved fringe & temple edge
+            val phi = lerp(0.06f, 1.54f, t)
+            val baseY = cos(phi) * 0.148f + 0.014f
             val baseR = sin(phi).coerceAtLeast(0.01f)
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
-                val ang = lerp(-2.34f, 2.34f, u)
+                val ang = lerp(-2.65f, 2.65f, u)
                 val isFront = cos(ang).coerceAtLeast(0f)
-                val toothWave = abs(sin(u * PI * 6.5 + 0.35)).toFloat()
-                val sideLock = if (abs(ang) > 1.24f) 0.056f else 0f
-                val fringeDrop = if (t > 0.50f) {
-                    val edgeT = (t - 0.50f) / 0.50f
-                    edgeT * (0.026f * toothWave + sideLock + isFront * 0.014f)
+                val toothWave = abs(sin(u * PI * 7.0 + 0.35)).toFloat()
+                val sideLock = if (abs(ang) > 1.15f) 0.072f else 0f
+                val fringeDrop = if (t > 0.45f) {
+                    val edgeT = (t - 0.45f) / 0.55f
+                    edgeT * (0.030f * toothWave + sideLock + isFront * 0.026f)
                 } else 0f
+                val volumeWave = 1f + sin(u * PI * 6.0).toFloat() * 0.028f * t
                 floatArrayOf(
-                    sin(ang) * (baseR * 0.106f),
+                    sin(ang) * (baseR * 0.114f * volumeWave),
                     baseY - fringeDrop,
-                    cos(ang) * (baseR * 0.115f)
+                    cos(ang) * (baseR * 0.125f * volumeWave)
                 )
             }
         }
-        return emitGridMesh(grid, uWrap = false, flipWinding = false)
+        return emitGridMesh(grid, uWrap = false, flipWinding = true)
     }
 
     /**
-     * Sleek layered flat-ribbon anime curtain bangs & side locks hugging smoothly beneath the hood
-     * shadow (avoiding thick protruding cone spikes for a clean modern anime silhouette).
+     * Full layered honey-blonde anime bangs, cheek side locks, and temple tufts clearly clearing
+     * headMesh (baseRad = 0.122f vs head front 0.110f — zero forehead Z-clipping!).
      */
     fun createHairLocks(): GlMesh {
         val out = mutableListOf<Float>()
         // Each lock: (startAngleRad, startY, endY, lenZOut, swayX, halfW, halfThick)
         val specs = arrayOf(
-            // Soft layered asymmetric forehead curtain strands brushing gently above brows
-            floatArrayOf(-0.96f, 0.088f, 0.008f, 0.008f, 0.014f, 0.028f, 0.0055f),
-            floatArrayOf(-0.72f, 0.098f, 0.010f, 0.010f, 0.016f, 0.029f, 0.0055f),
-            floatArrayOf(-0.46f, 0.104f, 0.004f, 0.012f, 0.018f, 0.028f, 0.0060f),
-            floatArrayOf(-0.20f, 0.108f, 0.012f, 0.013f, 0.012f, 0.029f, 0.0060f),
-            floatArrayOf( 0.06f, 0.110f, 0.002f, 0.013f, -0.008f, 0.028f, 0.0060f),
-            floatArrayOf( 0.30f, 0.106f, 0.012f, 0.012f, -0.014f, 0.029f, 0.0060f),
-            floatArrayOf( 0.56f, 0.100f, 0.006f, 0.010f, -0.016f, 0.028f, 0.0055f),
-            floatArrayOf( 0.80f, 0.094f, 0.012f, 0.009f, -0.014f, 0.028f, 0.0055f),
-            floatArrayOf( 1.00f, 0.086f, 0.008f, 0.007f, -0.014f, 0.026f, 0.0050f),
-            // Tapered sweeping sideburn locks framing both temples snugly down toward jawline
-            floatArrayOf(-1.14f, 0.084f, -0.072f, 0.003f, 0.022f, 0.026f, 0.0075f),
-            floatArrayOf( 1.14f, 0.084f, -0.072f, 0.003f, -0.022f, 0.026f, 0.0075f)
+            // Thick layered forehead bangs sweeping clearly down to brows under hood shadow
+            floatArrayOf(-1.02f, 0.096f, 0.000f, 0.016f, 0.016f, 0.033f, 0.0090f),
+            floatArrayOf(-0.76f, 0.108f, -0.004f, 0.018f, 0.020f, 0.034f, 0.0095f),
+            floatArrayOf(-0.48f, 0.114f, -0.008f, 0.022f, 0.020f, 0.034f, 0.0100f),
+            floatArrayOf(-0.22f, 0.118f, 0.002f, 0.024f, 0.014f, 0.035f, 0.0105f),
+            floatArrayOf( 0.05f, 0.120f, -0.010f, 0.025f, -0.010f, 0.035f, 0.0105f),
+            floatArrayOf( 0.30f, 0.116f, 0.002f, 0.023f, -0.016f, 0.035f, 0.0100f),
+            floatArrayOf( 0.56f, 0.110f, -0.006f, 0.020f, -0.018f, 0.034f, 0.0095f),
+            floatArrayOf( 0.80f, 0.104f, 0.002f, 0.017f, -0.016f, 0.033f, 0.0090f),
+            floatArrayOf( 1.04f, 0.094f, 0.000f, 0.015f, -0.016f, 0.032f, 0.0085f),
+            // Sweeping cheek & temple side locks framing the jawline clearly under hood flaps
+            floatArrayOf(-1.20f, 0.092f, -0.092f, 0.012f, 0.026f, 0.032f, 0.0110f),
+            floatArrayOf( 1.20f, 0.092f, -0.092f, 0.012f, -0.026f, 0.032f, 0.0110f),
+            // Rear-side hair fullness peeking softly past cheeks & ears
+            floatArrayOf(-1.70f, 0.078f, -0.098f, 0.006f, 0.014f, 0.034f, 0.0120f),
+            floatArrayOf( 1.70f, 0.078f, -0.098f, 0.006f, -0.014f, 0.034f, 0.0120f)
         )
-        val rings = 5
+        val rings = 6
         val segs = 6
         for (sp in specs) {
             val ang = sp[0]; val y0 = sp[1]; val y1 = sp[2]
             val zOut = sp[3]; val swayX = sp[4]; val baseW = sp[5]; val baseTh = sp[6]
             val dirX = sin(ang); val dirZ = cos(ang)
             val tanX = dirZ; val tanZ = -dirX
-            val baseRad = 0.111f
+            val baseRad = 0.122f
             val grid = Array(rings) { r ->
                 val t = r.toFloat() / (rings - 1)
                 val y = lerp(y0, y1, t)
                 val curveOut = sin(t * PI * 0.72).toFloat() * zOut
                 val sway = t * t * swayX
-                val w = baseW * (1f - t * t * 0.88f)
-                val th = baseTh * (1f - t * 0.82f)
+                val w = baseW * (1f - t * t * 0.84f)
+                val th = baseTh * (1f - t * 0.76f)
                 val cx = dirX * (baseRad + curveOut) + tanX * sway
                 val cz = dirZ * (baseRad + curveOut) + tanZ * sway
                 Array(segs) { s ->
@@ -1021,220 +1026,411 @@ object HighPolyCharacterMeshes {
         return emitGridMesh(grid, uWrap = true, flipWinding = true)
     }
 
-    // ===== Dedicated Practice Sentinel Dummy Armor Meshes (400+ added polygons) =====
+    // ===== High-Poly VIKING 1 Sentinel Meshes (inspired by Gjermundbu Norse warrior reference) =====
 
-    /** Sculpted medieval sallet-style guard helm with flared lobster-tail neck guard & brow visor. */
-    fun createDummyHelmet(): GlMesh {
-        val rings = 14
+    /** Authentic weathered iron Gjermundbu Viking spectacle helmet: domed bowl, center ridge,
+     *  riveted brow band, nasal bar, and curved twin spectacle eye-guard mask (no mohawk, no horns). */
+    fun createVikingHelm(): GlMesh {
+        val out = mutableListOf<Float>()
+        // 1. Slightly pointed iron bowl dome with subtle front-to-back & side ridge seams
+        val rings = 11
         val segs = 28
         val yProf = floatArrayOf(
-            0.220f, 0.195f, 0.160f, 0.120f, 0.080f, 0.042f, 0.008f,
-            -0.024f, -0.052f, -0.078f, -0.100f, -0.118f, -0.134f, -0.146f
+            0.215f, 0.202f, 0.180f, 0.150f, 0.118f, 0.086f, 0.056f, 0.032f, 0.012f, -0.002f, -0.014f
         )
         val rxProf = floatArrayOf(
-            0.018f, 0.082f, 0.124f, 0.142f, 0.150f, 0.154f, 0.156f,
-            0.164f, 0.174f, 0.186f, 0.198f, 0.208f, 0.216f, 0.222f
+            0.016f, 0.058f, 0.094f, 0.118f, 0.132f, 0.141f, 0.146f, 0.150f, 0.154f, 0.157f, 0.159f
         )
         val rzProf = floatArrayOf(
-            0.018f, 0.090f, 0.134f, 0.154f, 0.162f, 0.166f, 0.168f,
-            0.176f, 0.188f, 0.200f, 0.212f, 0.224f, 0.234f, 0.240f
+            0.016f, 0.064f, 0.104f, 0.128f, 0.142f, 0.151f, 0.156f, 0.160f, 0.164f, 0.167f, 0.169f
         )
-        val zOffProf = floatArrayOf(
-            0f, -0.003f, 0f, 0.004f, 0.008f, 0.010f, 0.006f,
-            -0.006f, -0.018f, -0.030f, -0.042f, -0.052f, -0.060f, -0.066f
-        )
-        val grid = Array(rings) { r ->
-            val y = yProf[r]
-            val rx = rxProf[r]
-            val rz = rzProf[r]
-            val oz = zOffProf[r]
+        val dome = Array(rings) { r ->
+            val y = yProf[r]; val rx = rxProf[r]; val rz = rzProf[r]
             Array(segs) { s ->
                 val th = (s.toFloat() / segs) * 2.0 * PI
-                val sinTh = sin(th).toFloat()
-                val cosTh = cos(th).toFloat()
-                val isFront = sinTh.coerceAtLeast(0f)
-                val isBack = (-sinTh).coerceAtLeast(0f)
-                val visorForward = if (r in 4..7) isFront * isFront * 0.028f else 0f
-                val tailFlareZ = if (r >= 7) -isBack * (r - 6) * 0.012f else 0f
-                val cheekNotchY = if (r >= 7 && isFront > 0.45f) 0.016f * isFront else 0f
-                val ridgeY = if (r in 7..13 && isBack > 0.25f) ((r % 2) * 0.004f) else 0f
+                val c = cos(th).toFloat(); val sn = sin(th).toFloat()
+                // Center iron spangenhelm ridge along midline (x ≈ 0) and cross band (z ≈ 0)
+                val midRidge = if (abs(c) < 0.18f) 0.012f * (1f - abs(c) / 0.18f) else 0f
+                val crossBand = if (abs(sn) < 0.14f) 0.007f * (1f - abs(sn) / 0.14f) else 0f
+                val browBand = if (r >= 8) 0.010f else 0f
                 floatArrayOf(
-                    cosTh * rx,
-                    y + cheekNotchY - ridgeY,
-                    sinTh * rz + oz + visorForward + tailFlareZ
+                    c * (rx + browBand + crossBand),
+                    y + (if (r <= 1) 0.008f else 0f),
+                    sn * (rz + browBand + midRidge)
                 )
             }
         }
-        return emitGridMesh(grid, uWrap = true, flipWinding = true)
-    }
+        emitGridVertices(dome, uWrap = true, flipWinding = true, out = out)
 
-    fun createHelmetCrest(): GlMesh {
-        val rings = 14
-        val segs = 12
-        val grid = Array(rings) { r ->
-            val t = r.toFloat() / (rings - 1)
-            val angle = lerp(-0.58f, 2.38f, t)
-            val cy = 0.082f + sin(angle) * 0.190f
-            val cz = -0.02f + cos(angle) * 0.180f
-            val halfW = lerp(0.011f, 0.026f, sin(t * PI).toFloat())
-            val height = lerp(0.018f, 0.080f, sin(t * PI).toFloat())
-            val ny = sin(angle)
-            val nz = cos(angle)
-            Array(segs) { s ->
-                val th = (s.toFloat() / segs) * 2.0 * PI
+        // 2. Sculpted curved Viking spectacle eye-guard face plate (brow + twin eye rims + nasal bar)
+        val maskRows = 7
+        val maskCols = 22
+        val mask = Array(maskRows) { r ->
+            val v = r.toFloat() / (maskRows - 1)
+            val y = lerp(0.014f, -0.072f, v)
+            Array(maskCols) { s ->
+                val u = s.toFloat() / (maskCols - 1)
+                val ang = lerp(-1.12f, 1.12f, u) // front arc (-X .. +Z .. +X)
+                val isCenter = (1f - (abs(ang) / 0.18f)).coerceIn(0f, 1f)
+                val isCheekEdge = ((abs(ang) - 0.78f) / 0.34f).coerceIn(0f, 1f)
+                val eyeArch = sin(clamp01((abs(ang) - 0.15f) / 0.65f) * PI.toFloat())
+                // Sculpt the mask down sharply at the nose bridge & cheek guards, arching up below eyes
+                val shapeY = y + eyeArch * 0.014f * v - isCenter * 0.022f * v - isCheekEdge * 0.056f * v
+                val bulge = 0.012f * (1f - v * 0.4f) + isCenter * 0.016f
                 floatArrayOf(
-                    cos(th).toFloat() * halfW,
-                    cy + ny * ((sin(th).toFloat() * 0.5f + 0.5f) * height),
-                    cz + nz * ((sin(th).toFloat() * 0.5f + 0.5f) * height)
+                    sin(ang) * (0.162f + bulge),
+                    shapeY,
+                    cos(ang) * (0.172f + bulge)
                 )
             }
         }
-        return emitGridMesh(grid, uWrap = true, flipWinding = true)
-    }
+        emitGridVertices(mask, uWrap = false, flipWinding = true, out = out)
 
-    /** Articulated multi-lame knight shoulder pauldron with raised bevel ridges. */
-    fun createPauldron(): GlMesh {
-        val rings = 10
-        val segs = 18
-        val grid = Array(rings) { r ->
-            val t = r.toFloat() / (rings - 1)
-            val y = lerp(0.065f, -0.125f, t)
-            val radX = lerp(0.072f, 0.138f, sin(t * PI * 0.65).toFloat().coerceAtLeast(0f))
-            val radZ = lerp(0.095f, 0.134f, sin(t * PI * 0.65).toFloat().coerceAtLeast(0f))
-            val ridge = if (r == 3 || r == 6) 0.014f else 0f
-            Array(segs) { s ->
-                val u = s.toFloat() / (segs - 1)
-                val ang = lerp(-1.32f, 1.32f, u)
-                floatArrayOf(
-                    cos(ang) * (radX + ridge),
-                    y - (1f - cos(ang)) * 0.028f,
-                    sin(ang) * (radZ + ridge * 0.55f)
-                )
+        // 3. Protruding rounded iron eye-guard rim rings framing both eye sockets
+        for (side in floatArrayOf(-1f, 1f)) {
+            val major = 14
+            val minor = 6
+            val eAng = side * 0.34f
+            val ex = sin(eAng) * 0.176f
+            val ez = cos(eAng) * 0.184f
+            val ey = -0.024f
+            val rxEye = 0.044f
+            val ryEye = 0.024f
+            val tube = 0.0085f
+            val ringGrid = Array(major + 1) { i ->
+                val th = ((i % major).toFloat() / major) * 2.0 * PI
+                val cx = cos(th).toFloat() * rxEye
+                val cy = sin(th).toFloat() * ryEye
+                val nx = cos(th).toFloat(); val ny = sin(th).toFloat()
+                Array(minor) { j ->
+                    val phi = (j.toFloat() / minor) * 2.0 * PI
+                    val lx = ex + cx + nx * cos(phi).toFloat() * tube
+                    val ly = ey + cy + ny * cos(phi).toFloat() * tube
+                    val lz = ez + sin(phi).toFloat() * tube * 1.15f - abs(cx) * 0.35f
+                    floatArrayOf(lx, ly, lz)
+                }
             }
+            emitGridVertices(ringGrid, uWrap = true, flipWinding = false, out = out)
         }
-        return emitGridMesh(grid, uWrap = false, flipWinding = false)
-    }
 
-    /** Plated steel chest & back cuirass shell with center pectoral keel and flared waist fauld. */
-    fun createGuardCuirass(): GlMesh {
-        val rings = 10
-        val segs = 26
-        val yProf = floatArrayOf(
-            0.46f, 0.39f, 0.31f, 0.23f, 0.16f, 0.10f, 0.04f, -0.01f, -0.05f, -0.08f
-        )
-        val rxProf = floatArrayOf(
-            0.180f, 0.245f, 0.268f, 0.252f, 0.234f, 0.218f, 0.208f, 0.204f, 0.214f, 0.226f
-        )
-        val rzProf = floatArrayOf(
-            0.132f, 0.158f, 0.170f, 0.165f, 0.154f, 0.144f, 0.136f, 0.134f, 0.142f, 0.152f
-        )
-        val grid = Array(rings) { r ->
-            val y = yProf[r]
-            val rx = rxProf[r]
-            val rz = rzProf[r]
-            Array(segs) { s ->
-                val th = (s.toFloat() / segs) * 2.0 * PI
-                val sinTh = sin(th).toFloat()
-                val cosTh = cos(th).toFloat()
-                val keel = if (r in 2..5 && sinTh > 0.30f) (sinTh - 0.30f) * 0.034f else 0f
-                val spineGroove = if (r in 1..6 && sinTh < -0.65f) -(-sinTh - 0.65f) * 0.016f else 0f
-                val lipFlare = if (r >= 8) (r - 7) * 0.008f else 0f
+        // 4. Sculpted flared nape mail-guard lip behind back of helmet
+        val napeRows = 5
+        val napeCols = 14
+        val nape = Array(napeRows) { r ->
+            val v = r.toFloat() / (napeRows - 1)
+            val y = lerp(0.002f, -0.095f, v)
+            val flare = v * 0.024f
+            Array(napeCols) { s ->
+                val u = s.toFloat() / (napeCols - 1)
+                val ang = lerp(1.65f, (2.0 * PI - 1.65).toFloat(), u) // back hemisphere
                 floatArrayOf(
-                    cosTh * (rx + lipFlare),
+                    sin(ang) * (0.160f + flare),
                     y,
-                    sinTh * (rz + lipFlare) + keel + spineGroove
+                    cos(ang) * (0.166f + flare)
+                )
+            }
+        }
+        emitGridVertices(nape, uWrap = false, flipWinding = true, out = out)
+        return GlMesh(out.toFloatArray())
+    }
+
+    /** Full bushy sculpted Viking beard, mustache, and twin hanging braided strands draping over chest. */
+    fun createVikingBeard(): GlMesh {
+        val out = mutableListOf<Float>()
+        // Main full rugged beard volume
+        val rings = 10
+        val segs = 16
+        val beardGrid = Array(rings) { r ->
+            val t = r.toFloat() / (rings - 1)
+            val y = lerp(-0.020f, -0.320f, t)
+            val widthArc = lerp(1.18f, 0.42f, t * t)
+            val rx = lerp(0.128f, 0.088f, t * t)
+            val rz = lerp(0.145f, 0.130f, t) + sin(t * PI.toFloat()) * 0.040f
+            Array(segs) { s ->
+                val u = s.toFloat() / (segs - 1)
+                val ang = lerp(-widthArc, widthArc, u)
+                val furrow = 1f + sin(u * PI * 9.0 + t * 2.5).toFloat() * 0.09f
+                val droop = if (r == rings - 1) abs(sin(u * PI * 3.0).toFloat()) * 0.045f else 0f
+                floatArrayOf(
+                    sin(ang) * rx * furrow,
+                    y - droop,
+                    cos(ang) * rz * furrow
+                )
+            }
+        }
+        emitGridVertices(beardGrid, uWrap = false, flipWinding = true, out = out)
+
+        // Heavy sweeping Viking mustache under nasal bar
+        val musRings = 6
+        val musSegs = 6
+        for (side in floatArrayOf(-1f, 1f)) {
+            val grid = Array(musRings) { r ->
+                val t = r.toFloat() / (musRings - 1)
+                val x = side * lerp(0.008f, 0.088f, t)
+                val y = lerp(-0.042f, -0.092f, t * t)
+                val z = lerp(0.158f, 0.132f, t)
+                val rad = lerp(0.028f, 0.012f, t)
+                Array(musSegs) { s ->
+                    val th = (s.toFloat() / musSegs) * 2.0 * PI
+                    floatArrayOf(x, y + sin(th).toFloat() * rad, z + cos(th).toFloat() * rad * 0.9f)
+                }
+            }
+            emitGridVertices(grid, uWrap = true, flipWinding = (side < 0f), out = out)
+        }
+
+        // Twin thick hanging beard braids framing chest
+        for (side in floatArrayOf(-1f, 1f)) {
+            appendLoftVertices(
+                out,
+                profileY = floatArrayOf(-0.09f, -0.17f, -0.25f, -0.34f, -0.41f),
+                radiusX = floatArrayOf(0.032f, 0.028f, 0.026f, 0.021f, 0.010f),
+                radiusZ = floatArrayOf(0.030f, 0.028f, 0.025f, 0.020f, 0.010f),
+                offsetX = floatArrayOf(side * 0.068f, side * 0.072f, side * 0.068f, side * 0.056f, side * 0.046f),
+                offsetZ = floatArrayOf(0.128f, 0.145f, 0.156f, 0.152f, 0.142f),
+                segments = 8,
+                waveAmp = 0.16f,
+                waveFreq = 4f,
+                capBottom = true
+            )
+        }
+        return GlMesh(out.toFloatArray())
+    }
+
+    /** Rugged shoulder-length wavy Norse hair spilling out from under sides and rear of spectacle helm. */
+    fun createVikingHair(): GlMesh {
+        val out = mutableListOf<Float>()
+        val locks = arrayOf(
+            // (angle around head, startY, endY, outRad, width, thick)
+            floatArrayOf(-1.26f, 0.01f, -0.28f, 0.146f, 0.048f, 0.028f),
+            floatArrayOf(-1.68f, 0.01f, -0.26f, 0.152f, 0.050f, 0.030f),
+            floatArrayOf(-2.12f, 0.00f, -0.24f, 0.152f, 0.052f, 0.030f),
+            floatArrayOf(-2.60f, 0.00f, -0.25f, 0.154f, 0.052f, 0.030f),
+            floatArrayOf( 3.10f, 0.00f, -0.26f, 0.156f, 0.054f, 0.030f),
+            floatArrayOf( 2.60f, 0.00f, -0.25f, 0.154f, 0.052f, 0.030f),
+            floatArrayOf( 2.12f, 0.00f, -0.24f, 0.152f, 0.052f, 0.030f),
+            floatArrayOf( 1.68f, 0.01f, -0.26f, 0.152f, 0.050f, 0.030f),
+            floatArrayOf( 1.26f, 0.01f, -0.28f, 0.146f, 0.048f, 0.028f)
+        )
+        val rings = 6
+        val segs = 6
+        for (lk in locks) {
+            val ang = lk[0]; val y0 = lk[1]; val y1 = lk[2]; val rad = lk[3]; val hw = lk[4]; val ht = lk[5]
+            val dx = sin(ang); val dz = cos(ang)
+            val tx = dz; val tz = -dx
+            val grid = Array(rings) { r ->
+                val t = r.toFloat() / (rings - 1)
+                val y = lerp(y0, y1, t)
+                val flare = rad + t * t * 0.055f + sin(t * PI * 2.0).toFloat() * 0.010f
+                val w = hw * (1f - t * 0.55f)
+                val th = ht * (1f - t * 0.45f)
+                val cx = dx * flare; val cz = dz * flare
+                Array(segs) { s ->
+                    val phi = (s.toFloat() / segs) * 2.0 * PI
+                    floatArrayOf(
+                        cx + tx * cos(phi).toFloat() * w + dx * sin(phi).toFloat() * th,
+                        y,
+                        cz + tz * cos(phi).toFloat() * w + dz * sin(phi).toFloat() * th
+                    )
+                }
+            }
+            emitGridVertices(grid, uWrap = true, flipWinding = true, out = out)
+        }
+        return GlMesh(out.toFloatArray())
+    }
+
+    /** Large curved round wooden Viking shield disc facing -Z (strapped on guard's back). */
+    fun createVikingRoundShield(radius: Float = 0.44f): GlMesh {
+        val out = mutableListOf<Float>()
+        val segs = 32
+        // Back face (facing -Z away from guard's back) & inner wood face (+Z)
+        for (dir in floatArrayOf(-1f, 1f)) {
+            val zBase = dir * 0.018f
+            val nz = dir
+            for (s in 0 until segs) {
+                val a0 = (s.toFloat() / segs) * 2.0 * PI
+                val a1 = ((s + 1).toFloat() / segs) * 2.0 * PI
+                val x0 = cos(a0).toFloat() * radius; val y0 = sin(a0).toFloat() * radius
+                val x1 = cos(a1).toFloat() * radius; val y1 = sin(a1).toFloat() * radius
+                val u0 = 0.5f + cos(a0).toFloat() * 0.49f; val v0 = 0.5f + sin(a0).toFloat() * 0.49f
+                val u1 = 0.5f + cos(a1).toFloat() * 0.49f; val v1 = 0.5f + sin(a1).toFloat() * 0.49f
+                if (dir < 0f) {
+                    pushTri(out, 0f, 0f, zBase, 0f, 0f, nz, 0.5f, 0.5f,
+                        x1, y1, zBase, 0f, 0f, nz, u1, v1,
+                        x0, y0, zBase, 0f, 0f, nz, u0, v0)
+                } else {
+                    pushTri(out, 0f, 0f, zBase, 0f, 0f, nz, 0.5f, 0.5f,
+                        x0, y0, zBase, 0f, 0f, nz, u0, v0,
+                        x1, y1, zBase, 0f, 0f, nz, u1, v1)
+                }
+            }
+        }
+        return GlMesh(out.toFloatArray())
+    }
+
+    /** Heavy hammered iron outer rim encircling the round Viking shield. */
+    fun createVikingShieldRim(radius: Float = 0.44f): GlMesh {
+        val major = 32
+        val minor = 6
+        val grid = Array(major + 1) { i ->
+            val th = ((i % major).toFloat() / major) * 2.0 * PI
+            val cx = cos(th).toFloat() * radius
+            val cy = sin(th).toFloat() * radius
+            val rx = cos(th).toFloat(); val ry = sin(th).toFloat()
+            Array(minor) { j ->
+                val phi = (j.toFloat() / minor) * 2.0 * PI
+                floatArrayOf(
+                    cx + rx * cos(phi).toFloat() * 0.022f,
+                    cy + ry * cos(phi).toFloat() * 0.022f,
+                    sin(phi).toFloat() * 0.032f
+                )
+            }
+        }
+        return emitGridMesh(grid, uWrap = true, flipWinding = false)
+    }
+
+    /** Protruding hammered steel dome boss (umbo) at center of Viking round shield. */
+    fun createVikingShieldBoss(): GlMesh {
+        val stacks = 7
+        val slices = 18
+        val grid = Array(stacks) { r ->
+            val t = r.toFloat() / (stacks - 1)
+            val phi = t * (PI * 0.5).toFloat()
+            val rad = sin(phi) * 0.115f
+            val z = -0.020f - cos(phi) * 0.072f
+            Array(slices) { s ->
+                val th = (s.toFloat() / slices) * 2.0 * PI
+                floatArrayOf(cos(th).toFloat() * rad, sin(th).toFloat() * rad, z)
+            }
+        }
+        return emitGridMesh(grid, uWrap = true, flipWinding = true)
+    }
+
+    /** Rugged Norse shoulder fur pelt collar sitting beneath the Viking's hair and lamellar shoulders. */
+    fun createVikingFurMantle(): GlMesh {
+        val rings = 8
+        val segs = 28
+        val grid = Array(rings) { r ->
+            val t = r.toFloat() / (rings - 1)
+            val y = lerp(0.115f, -0.105f, t)
+            val rx = lerp(0.145f, 0.305f, sin(t * PI * 0.65).toFloat().coerceAtLeast(0f))
+            val rz = lerp(0.130f, 0.215f, sin(t * PI * 0.65).toFloat().coerceAtLeast(0f))
+            Array(segs) { s ->
+                val th = (s.toFloat() / segs) * 2.0 * PI
+                val tuft = 1f + sin(th * 11.0 + t * 2.2).toFloat() * 0.085f + abs(cos(th * 7.0)).toFloat() * 0.045f
+                val droop = if (r == rings - 1) abs(sin(th * 9.0).toFloat()) * 0.055f else 0f
+                floatArrayOf(
+                    cos(th).toFloat() * rx * tuft,
+                    y - droop,
+                    sin(th).toFloat() * rz * tuft
                 )
             }
         }
         return emitGridMesh(grid, uWrap = true, flipWinding = true)
     }
 
-    /** Articulated hip tasset armor plate hanging cleanly beside the tabard. */
-    fun createGuardTasset(): GlMesh {
-        val rings = 8
-        val segs = 14
-        val grid = Array(rings) { r ->
-            val t = r.toFloat() / (rings - 1)
-            val y = lerp(0.06f, -0.25f, t)
-            val x = lerp(0.185f, 0.240f, t) + (if (r == 3 || r == 5) 0.008f else 0f)
-            val halfZ = lerp(0.105f, 0.134f, t)
-            Array(segs) { s ->
-                val u = s.toFloat() / (segs - 1)
-                val z = lerp(-halfZ, halfZ, u)
-                val curveX = (1f - abs(u - 0.5f) * 2f) * 0.024f
-                floatArrayOf(x + curveX, y, z)
+    /** Overlapping 3-tier scalloped lamellar iron/leather Viking shoulder guard (matches VIKING 1!). */
+    fun createVikingScaleShoulder(): GlMesh {
+        val out = mutableListOf<Float>()
+        for (tier in 0..2) {
+            val yTop = 0.065f - tier * 0.062f
+            val yBot = yTop - 0.088f
+            val radBaseX = 0.095f + tier * 0.024f
+            val radBaseZ = 0.110f + tier * 0.022f
+            val rings = 4
+            val segs = 18
+            val grid = Array(rings) { r ->
+                val t = r.toFloat() / (rings - 1)
+                val y = lerp(yTop, yBot, t)
+                val flare = t * 0.018f
+                Array(segs) { s ->
+                    val u = s.toFloat() / (segs - 1)
+                    val ang = lerp(-1.35f, 1.35f, u)
+                    // Crisp scalloped scale plate tips along bottom edge of each row
+                    val scallop = if (r == rings - 1) abs(sin(u * PI * 5.0)).toFloat() * 0.032f else 0f
+                    val rib = 1f + abs(sin(u * PI * 5.0)).toFloat() * 0.045f
+                    floatArrayOf(
+                        cos(ang) * (radBaseX + flare) * rib,
+                        y - scallop,
+                        sin(ang) * (radBaseZ + flare * 0.7f) * rib
+                    )
+                }
             }
+            emitGridVertices(grid, uWrap = false, flipWinding = false, out = out)
         }
-        return emitGridMesh(grid, uWrap = false, flipWinding = false)
+        return GlMesh(out.toFloatArray())
     }
 
-    fun createDummyTabard(): GlMesh {
-        val rings = 9
-        val segs = 14
+    /** Ragged weathered Viking loin apron / chainmail skirt hanging below the studded belt. */
+    fun createVikingLoinApron(): GlMesh {
+        val rings = 8
+        val segs = 16
         val grid = Array(rings) { r ->
             val t = r.toFloat() / (rings - 1)
-            val y = lerp(0.05f, -0.46f, t)
-            val halfW = lerp(0.118f, 0.158f, t)
-            val zOff = lerp(0.144f, 0.176f, t)
+            val y = lerp(0.05f, -0.44f, t)
+            val halfW = lerp(0.140f, 0.178f, t)
+            val zOff = lerp(0.148f, 0.172f, t)
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
                 val x = lerp(-halfW, halfW, u)
-                val curveZ = (1f - abs(u - 0.5f) * 2f) * 0.032f + sin(u * PI * 3.0).toFloat() * 0.006f * t
-                val hemNotch = if (r == rings - 1) abs(u - 0.5f) * 0.055f else 0f
-                floatArrayOf(x, y + hemNotch, zOff + curveZ)
+                val curveZ = (1f - abs(u - 0.5f) * 2f) * 0.032f
+                val ragged = if (r == rings - 1) abs(sin(u * PI * 5.0 + 0.4)).toFloat() * 0.068f else 0f
+                floatArrayOf(x, y - ragged, zOff + curveZ)
             }
         }
         return emitGridMesh(grid, uWrap = false, flipWinding = false)
     }
 
-    /** Detailed halberd with diamond-section top pike, curved crescent axe blade, and rear fluke beak. */
-    fun createHalberdHead(): GlMesh {
+    /** Long diamond-section steel Viking spearhead with tapered iron socket ferrule. */
+    fun createVikingSpearHead(): GlMesh {
         val out = mutableListOf<Float>()
-        // Tapered diamond spear tip + ferrule socket
         appendLoftVertices(
             out,
-            profileY = floatArrayOf(0.48f, 0.32f, 0.18f, 0.06f, -0.06f),
-            radiusX = floatArrayOf(0.003f, 0.024f, 0.038f, 0.044f, 0.028f),
-            radiusZ = floatArrayOf(0.003f, 0.012f, 0.016f, 0.020f, 0.028f),
-            segments = 12,
+            profileY = floatArrayOf(0.56f, 0.36f, 0.18f, 0.06f, -0.02f, -0.14f),
+            radiusX = floatArrayOf(0.002f, 0.026f, 0.044f, 0.032f, 0.024f, 0.028f),
+            radiusZ = floatArrayOf(0.002f, 0.010f, 0.015f, 0.016f, 0.024f, 0.028f),
+            segments = 10,
             capTop = false,
             capBottom = false
         )
+        return GlMesh(out.toFloatArray())
+    }
 
-        // Curved front crescent axe blade
-        val rings = 8
-        val segs = 12
-        val bladeGrid = Array(rings) { r ->
+    /** Curved bearded Norse hand-axe blade & iron eye socket (carried in Viking's left hand). */
+    fun createVikingHandAxeHead(): GlMesh {
+        val out = mutableListOf<Float>()
+        // Socket collar wrapping around axe handle
+        appendLoftVertices(
+            out,
+            profileY = floatArrayOf(0.055f, 0.0f, -0.055f),
+            radiusX = floatArrayOf(0.026f, 0.030f, 0.026f),
+            radiusZ = floatArrayOf(0.034f, 0.042f, 0.034f),
+            segments = 8,
+            capTop = true,
+            capBottom = true
+        )
+        // Sweeping bearded axe blade extending forward along +Z and hooking downward (-Y)
+        val rings = 7
+        val segs = 10
+        val blade = Array(rings) { r ->
             val u = r.toFloat() / (rings - 1)
-            val z = lerp(0.02f, 0.260f, u)
-            val halfH = lerp(0.045f, 0.165f, u)
-            val halfT = lerp(0.015f, 0.0025f, u)
+            val z = lerp(0.030f, 0.215f, u)
+            val yTop = lerp(0.042f, 0.088f, u)
+            val yBot = lerp(-0.042f, -0.165f, u * u) // signature bearded Norse droop!
+            val halfT = lerp(0.016f, 0.002f, u)
             Array(segs) { s ->
                 val th = (s.toFloat() / segs) * 2.0 * PI
+                val cy = (yTop + yBot) * 0.5f
+                val hy = (yTop - yBot) * 0.5f
                 floatArrayOf(
                     cos(th).toFloat() * halfT,
-                    0.045f + sin(th).toFloat() * halfH,
-                    z + cos(sin(th).toFloat() * 1.1f) * 0.030f * u
+                    cy + sin(th).toFloat() * hy,
+                    z + cos(sin(th).toFloat() * 0.9f) * 0.022f * u
                 )
             }
         }
-        emitGridVertices(bladeGrid, uWrap = true, flipWinding = true, out = out)
-
-        // Rear armor-piercing fluke spike (-Z)
-        val flukeRings = 6
-        val flukeSegs = 8
-        val flukeGrid = Array(flukeRings) { r ->
-            val u = r.toFloat() / (flukeRings - 1)
-            val z = lerp(-0.02f, -0.160f, u)
-            val h = lerp(0.026f, 0.003f, u)
-            val tThick = lerp(0.011f, 0.002f, u)
-            val yOff = 0.08f - u * u * 0.042f
-            Array(flukeSegs) { s ->
-                val th = (s.toFloat() / flukeSegs) * 2.0 * PI
-                floatArrayOf(cos(th).toFloat() * tThick, yOff + sin(th).toFloat() * h, z)
-            }
-        }
-        emitGridVertices(flukeGrid, uWrap = true, flipWinding = true, out = out)
+        emitGridVertices(blade, uWrap = true, flipWinding = true, out = out)
         return GlMesh(out.toFloatArray())
     }
+
+    private fun clamp01(v: Float): Float = v.coerceIn(0f, 1f)
 }

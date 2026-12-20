@@ -31,7 +31,10 @@ class TextureGenerator private constructor(
     val bandageWrapTex: Int,
     val leatherTex: Int,
     val shadowTex: Int,
-    val ringTex: Int
+    val ringTex: Int,
+    val stoneWallTex: Int,
+    val chainmailTex: Int,
+    val vikingShieldTex: Int
 ) {
     class BitmapBundle(
         val cobble: Bitmap,
@@ -44,7 +47,10 @@ class TextureGenerator private constructor(
         val bandageWrap: Bitmap,
         val leather: Bitmap,
         val shadow: Bitmap,
-        val ring: Bitmap
+        val ring: Bitmap,
+        val stoneWall: Bitmap,
+        val chainmail: Bitmap,
+        val vikingShield: Bitmap
     )
 
     companion object {
@@ -75,7 +81,10 @@ class TextureGenerator private constructor(
                 bandageWrapTex = uploadBitmap(bundle.bandageWrap, repeat = true, mipmap = true),
                 leatherTex = uploadBitmap(bundle.leather, repeat = true, mipmap = true),
                 shadowTex = uploadBitmap(bundle.shadow, repeat = false, mipmap = false),
-                ringTex = uploadBitmap(bundle.ring, repeat = false, mipmap = false)
+                ringTex = uploadBitmap(bundle.ring, repeat = false, mipmap = false),
+                stoneWallTex = uploadBitmap(bundle.stoneWall, repeat = true, mipmap = true),
+                chainmailTex = uploadBitmap(bundle.chainmail, repeat = true, mipmap = true),
+                vikingShieldTex = uploadBitmap(bundle.vikingShield, repeat = false, mipmap = true)
             )
         }
 
@@ -91,7 +100,10 @@ class TextureGenerator private constructor(
                 bandageWrap = createBandageWrapBitmap(),
                 leather = createLeatherBitmap(),
                 shadow = createShadowBitmap(),
-                ring = createRippleRingBitmap()
+                ring = createRippleRingBitmap(),
+                stoneWall = createStoneWallBitmap(),
+                chainmail = createChainmailBitmap(),
+                vikingShield = createVikingShieldBitmap()
             )
         }
 
@@ -544,34 +556,34 @@ class TextureGenerator private constructor(
         paint.shader = LinearGradient(
             0f, 0f, 0f, size.toFloat(),
             intArrayOf(
-                Color.rgb(88, 60, 30),
-                Color.rgb(158, 118, 58),
-                Color.rgb(194, 152, 82),
-                Color.rgb(124, 88, 42)
+                Color.rgb(122, 86, 42),
+                Color.rgb(198, 154, 78),
+                Color.rgb(232, 192, 108),
+                Color.rgb(164, 122, 58)
             ),
-            floatArrayOf(0f, 0.30f, 0.60f, 1f),
+            floatArrayOf(0f, 0.28f, 0.62f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
         paint.shader = null
 
         val rng = Random(83)
-        // Individual vertical dark separator strands & soft muted highlights
+        // Individual vertical dark separator strands & bright golden highlights
         for (i in 0 until 72) {
             val x = rng.nextFloat() * size
             val dark = i % 2 == 0
-            paint.color = if (dark) Color.argb(88, 62, 40, 18) else Color.argb(56, 224, 192, 128)
+            paint.color = if (dark) Color.argb(82, 88, 58, 26) else Color.argb(72, 248, 224, 156)
             paint.strokeWidth = 2f + rng.nextFloat() * 4.5f
             c.drawLine(x, 0f, x + rng.nextFloat() * 14f - 7f, size.toFloat(), paint)
         }
         // Soft horizontal anime hair halo shine band
         paint.shader = LinearGradient(
-            0f, size * 0.32f, 0f, size * 0.56f,
-            intArrayOf(Color.TRANSPARENT, Color.argb(58, 240, 218, 168), Color.TRANSPARENT),
+            0f, size * 0.30f, 0f, size * 0.58f,
+            intArrayOf(Color.TRANSPARENT, Color.argb(84, 255, 238, 184), Color.TRANSPARENT),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, size * 0.32f, size.toFloat(), size * 0.56f, paint)
+        c.drawRect(0f, size * 0.30f, size.toFloat(), size * 0.58f, paint)
         return bmp
     }
 
@@ -686,6 +698,148 @@ class TextureGenerator private constructor(
         p.strokeWidth = 7f
         p.color = Color.argb(200, 238, 224, 195)
         c.drawCircle(size * 0.5f, size * 0.5f, size * 0.42f, p)
+        return bmp
+    }
+
+    /** Weathered castle limestone ashlar masonry with mortar recesses and soft moss accents. */
+    private fun createStoneWallBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(92, 90, 84)) // warm recessed mortar
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(109)
+        val rows = 6
+        val rh = size.toFloat() / rows
+        for (r in 0 until rows) {
+            val cols = if (r % 2 == 0) 4 else 3
+            val cw = size.toFloat() / cols
+            val off = if (r % 2 == 0) 0f else cw * 0.36f
+            for (col in -1..cols) {
+                val jitterW = rng.nextInt(-6, 7).toFloat()
+                val x0 = col * cw + off + 3f
+                val y0 = r * rh + 3f
+                val x1 = x0 + cw - 6f + jitterW
+                val y1 = y0 + rh - 6f
+                val base = 178 + rng.nextInt(-22, 22)
+                val warm = rng.nextInt(-6, 12)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.rgb(
+                    (base + warm).coerceIn(118, 224),
+                    (base + warm / 2).coerceIn(116, 220),
+                    (base - warm / 2).coerceIn(106, 206)
+                )
+                c.drawRoundRect(x0, y0, x1, y1, 5f, 5f, paint)
+                // Top weathered edge highlight
+                paint.color = Color.argb(46, 248, 244, 232)
+                c.drawRoundRect(x0 + 2f, y0 + 2f, x1 - 4f, y0 + 8f, 3f, 3f, paint)
+                // Lower subtle shadow edge
+                paint.color = Color.argb(42, 48, 46, 42)
+                c.drawRect(x0 + 2f, y1 - 6f, x1 - 2f, y1, paint)
+                // Occasional weathered cracks
+                if (rng.nextFloat() < 0.35f) {
+                    paint.color = Color.argb(85, 68, 66, 60)
+                    paint.strokeWidth = 1.6f
+                    val cx0 = x0 + rng.nextFloat() * (x1 - x0) * 0.7f
+                    val cy0 = y0 + rng.nextFloat() * (y1 - y0) * 0.5f
+                    c.drawLine(cx0, cy0, cx0 + rng.nextFloat() * 18f - 9f, cy0 + rng.nextFloat() * 16f, paint)
+                }
+                // Soft olive moss patches matching ruined castle concept art
+                if (rng.nextFloat() < 0.42f) {
+                    paint.color = Color.argb(82, 86, 114, 62)
+                    c.drawCircle(x0 + rng.nextFloat() * (x1 - x0), y1 - 4f, 6f + rng.nextFloat() * 9f, paint)
+                }
+            }
+        }
+        return bmp
+    }
+
+    /** Interlocking iron chainmail ring pattern for the Viking warrior's hauberk & loin apron. */
+    private fun createChainmailBitmap(): Bitmap {
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(42, 44, 48))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.style = Paint.Style.STROKE
+        val stepX = 12f
+        val stepY = 8f
+        val r = 5.4f
+        var row = 0
+        var y = 0f
+        while (y <= size + stepY) {
+            val ox = if (row % 2 == 0) 0f else stepX * 0.5f
+            var x = -stepX
+            while (x <= size + stepX) {
+                paint.strokeWidth = 2.6f
+                paint.color = Color.rgb(22, 24, 28)
+                c.drawCircle(x + ox, y + 1.2f, r, paint)
+                paint.strokeWidth = 2.0f
+                paint.color = Color.rgb(154, 158, 166)
+                c.drawCircle(x + ox, y, r, paint)
+                paint.strokeWidth = 1.0f
+                paint.color = Color.argb(170, 224, 228, 235)
+                c.drawArc(x + ox - r, y - r, x + ox + r, y + r, 200f, 110f, false, paint)
+                x += stepX
+            }
+            y += stepY
+            row++
+        }
+        return bmp
+    }
+
+    /** Weathered Norse round wooden plank shield face matching VIKING 1 muted sage/oak finish. */
+    private fun createVikingShieldBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val rng = Random(77)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Base muted sage-oak weathered boards
+        c.drawColor(Color.rgb(138, 134, 108))
+        val planks = 7
+        val pw = size.toFloat() / planks
+        for (i in 0 until planks) {
+            val x = i * pw
+            val delta = rng.nextInt(-18, 18)
+            paint.color = Color.rgb(
+                (142 + delta).coerceIn(85, 195),
+                (136 + delta).coerceIn(82, 188),
+                (108 + delta).coerceIn(66, 160)
+            )
+            c.drawRect(x + 1.5f, 0f, x + pw - 1.5f, size.toFloat(), paint)
+            // Vertical dark plank seam
+            paint.color = Color.rgb(54, 48, 36)
+            c.drawRect(x, 0f, x + 2.5f, size.toFloat(), paint)
+            // Subtle wood grain & scratches
+            for (g in 0..8) {
+                val gx = x + 3f + rng.nextFloat() * (pw - 6f)
+                paint.color = Color.argb(40, 74, 62, 46)
+                paint.strokeWidth = 1.5f
+                c.drawLine(gx, 0f, gx + rng.nextFloat() * 4f - 2f, size.toFloat(), paint)
+            }
+        }
+        // Dark weathered outer rim vignette & scratched edge wear
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        paint.shader = RadialGradient(
+            cx, cy, size * 0.52f,
+            intArrayOf(
+                Color.argb(12, 0, 0, 0),
+                Color.argb(10, 210, 196, 162),
+                Color.argb(110, 48, 44, 34),
+                Color.argb(180, 28, 26, 22)
+            ),
+            floatArrayOf(0f, 0.55f, 0.86f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, size * 0.52f, paint)
+        paint.shader = null
+        // Diagonal painted aged Norse cross / sun bands peeking under weathering
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 18f
+        paint.color = Color.argb(65, 92, 98, 72)
+        c.drawCircle(cx, cy, size * 0.34f, paint)
         return bmp
     }
     }

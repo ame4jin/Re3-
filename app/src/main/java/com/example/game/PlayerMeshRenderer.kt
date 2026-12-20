@@ -24,7 +24,9 @@ class PlayerMeshRenderer(
     private val faceTex: Int,
     private val hairTex: Int,
     private val bandageTex: Int,
-    private val leatherTex: Int
+    private val leatherTex: Int,
+    private val chainmailTex: Int,
+    private val vikingShieldTex: Int
 ) {
     private val hoodShell = HighPolyCharacterMeshes.createHoodShell()
     private val hoodRim = HighPolyCharacterMeshes.createHoodRim()
@@ -57,14 +59,18 @@ class PlayerMeshRenderer(
     private val daggerSheath = HighPolyCharacterMeshes.createDaggerSheath()
     private val sheathTip = HighPolyCharacterMeshes.createSheathTip()
 
-    // Dedicated Practice Sentinel Dummy armor meshes
-    private val dummyHelmet = HighPolyCharacterMeshes.createDummyHelmet()
-    private val helmetCrest = HighPolyCharacterMeshes.createHelmetCrest()
-    private val pauldronMesh = HighPolyCharacterMeshes.createPauldron()
-    private val guardCuirass = HighPolyCharacterMeshes.createGuardCuirass()
-    private val guardTasset = HighPolyCharacterMeshes.createGuardTasset()
-    private val dummyTabard = HighPolyCharacterMeshes.createDummyTabard()
-    private val halberdHead = HighPolyCharacterMeshes.createHalberdHead()
+    // Dedicated high-poly VIKING 1 Sentinel warrior meshes
+    private val vikingHelm = HighPolyCharacterMeshes.createVikingHelm()
+    private val vikingBeard = HighPolyCharacterMeshes.createVikingBeard()
+    private val vikingHair = HighPolyCharacterMeshes.createVikingHair()
+    private val vikingShield = HighPolyCharacterMeshes.createVikingRoundShield(radius = 0.44f)
+    private val vikingShieldRim = HighPolyCharacterMeshes.createVikingShieldRim(radius = 0.44f)
+    private val vikingShieldBoss = HighPolyCharacterMeshes.createVikingShieldBoss()
+    private val vikingFurMantle = HighPolyCharacterMeshes.createVikingFurMantle()
+    private val vikingScaleShoulder = HighPolyCharacterMeshes.createVikingScaleShoulder()
+    private val vikingLoinApron = HighPolyCharacterMeshes.createVikingLoinApron()
+    private val vikingSpearHead = HighPolyCharacterMeshes.createVikingSpearHead()
+    private val vikingHandAxeHead = HighPolyCharacterMeshes.createVikingHandAxeHead()
 
     private val jointSphere = MeshFactory.createSphere(stacks = 6, slices = 8, insideOut = false)
     private val detailSphere = MeshFactory.createSphere(stacks = 4, slices = 6, insideOut = false)
@@ -86,14 +92,18 @@ class PlayerMeshRenderer(
     }
 
     val dummyTriangleCount: Int = run {
-        val core = (dummyHelmet.vertexCount + helmetCrest.vertexCount + torsoMesh.vertexCount +
-            guardCuirass.vertexCount + beltRing.vertexCount + dummyTabard.vertexCount * 2 +
-            pauldronMesh.vertexCount * 2 + guardTasset.vertexCount * 2 +
-            boxMesh.vertexCount * 2 + cylMesh.vertexCount * 2 + halberdHead.vertexCount) / 3
-        val oneArm = (upperArmMesh.vertexCount + forearmMesh.vertexCount + handMesh.vertexCount +
-            jointSphere.vertexCount * 2) / 3
-        val oneLeg = (thighMesh.vertexCount + shinMesh.vertexCount + jointSphere.vertexCount +
-            bootMesh.vertexCount + bootSole.vertexCount) / 3
+        val core = (headMesh.vertexCount + vikingHelm.vertexCount + vikingBeard.vertexCount +
+            vikingHair.vertexCount + vikingShield.vertexCount + vikingShieldRim.vertexCount +
+            vikingShieldBoss.vertexCount + vikingFurMantle.vertexCount +
+            vikingScaleShoulder.vertexCount * 2 + vikingLoinApron.vertexCount * 2 +
+            torsoMesh.vertexCount + beltRing.vertexCount * 2 +
+            daggerSheath.vertexCount + sheathTip.vertexCount + daggerHilt.vertexCount +
+            boxMesh.vertexCount * 8 + detailSphere.vertexCount * 3 + cylMesh.vertexCount * 3 +
+            vikingSpearHead.vertexCount + vikingHandAxeHead.vertexCount) / 3
+        val oneArm = (upperArmMesh.vertexCount + forearmMesh.vertexCount + forearmStraps.vertexCount +
+            handMesh.vertexCount + jointSphere.vertexCount) / 3
+        val oneLeg = (thighMesh.vertexCount + shinMesh.vertexCount + shinStraps.vertexCount +
+            bootMesh.vertexCount + bootCuff.vertexCount + bootSole.vertexCount) / 3
         core + oneArm * 2 + oneLeg * 2
     }
 
@@ -112,16 +122,30 @@ class PlayerMeshRenderer(
     private val colBrass = floatArrayOf(0.76f, 0.60f, 0.34f, 1f)
     private val colSilver = floatArrayOf(0.74f, 0.77f, 0.82f, 1f)
     private val colSkin = floatArrayOf(0.92f, 0.76f, 0.62f, 1f)
-    private val colHairTint = floatArrayOf(0.86f, 0.77f, 0.62f, 1f)
+    private val colHairTint = floatArrayOf(1.0f, 0.90f, 0.72f, 1f)
     private val colWrapTint = floatArrayOf(0.58f, 0.50f, 0.41f, 1f)
     private val colTrousers = floatArrayOf(0.19f, 0.16f, 0.14f, 1f)
     private val colBoot = floatArrayOf(0.28f, 0.19f, 0.13f, 1f)
     private val colBootSole = floatArrayOf(0.14f, 0.11f, 0.09f, 1f)
     private val colSteel = floatArrayOf(0.84f, 0.87f, 0.92f, 1f)
-    private val colGuardArmor = floatArrayOf(0.36f, 0.38f, 0.43f, 1f)
-    private val colGuardDark = floatArrayOf(0.20f, 0.22f, 0.26f, 1f)
-    private val colGuardCrimson = floatArrayOf(0.60f, 0.19f, 0.18f, 1f)
-    private val colGuardHelm = floatArrayOf(0.26f, 0.28f, 0.33f, 1f)
+
+    // Authentic gritty VIKING 1 Norse warrior palette
+    private val colVikingIron = floatArrayOf(0.46f, 0.46f, 0.44f, 1f)
+    private val colVikingDarkIron = floatArrayOf(0.26f, 0.26f, 0.27f, 1f)
+    private val colVikingMail = floatArrayOf(0.72f, 0.74f, 0.76f, 1f)
+    private val colVikingScale = floatArrayOf(0.30f, 0.24f, 0.20f, 1f)
+    private val colVikingFur = floatArrayOf(0.24f, 0.19f, 0.14f, 1f)
+    private val colVikingBeard = floatArrayOf(0.48f, 0.39f, 0.28f, 1f)
+    private val colVikingHair = floatArrayOf(0.42f, 0.34f, 0.24f, 1f)
+    private val colVikingLeather = floatArrayOf(0.28f, 0.18f, 0.12f, 1f)
+    private val colVikingBracer = floatArrayOf(0.42f, 0.24f, 0.15f, 1f)
+    private val colVikingWood = floatArrayOf(0.48f, 0.34f, 0.22f, 1f)
+    private val colVikingPants = floatArrayOf(0.24f, 0.23f, 0.20f, 1f)
+    private val colVikingSkin = floatArrayOf(0.68f, 0.52f, 0.42f, 1f)
+    private val colVikingEyeBase = floatArrayOf(0.82f, 0.76f, 0.68f, 1f)
+    private val colVikingSeax = floatArrayOf(0.42f, 0.22f, 0.14f, 1f)
+    private val colVikingBronze = floatArrayOf(0.66f, 0.56f, 0.38f, 1f)
+    private val colVikingBoot = floatArrayOf(0.20f, 0.16f, 0.13f, 1f)
     private val colBombBody = floatArrayOf(0.18f, 0.19f, 0.22f, 1f)
     private val colBombSpark = floatArrayOf(1.0f, 0.76f, 0.28f, 1f)
     private val colFuseCord = floatArrayOf(0.74f, 0.60f, 0.36f, 1f)
@@ -553,64 +577,65 @@ class PlayerMeshRenderer(
                 blendSpeed = 14f
             }
 
-            // === REALISTIC ATHLETIC SPRINT ===
+            // === TALL ATHLETIC SPRINT STRIDE (no squat/hunch/waddle) ===
             PlayerActionState.RUN -> {
                 val s = sin(wc)
                 val c = cos(wc)
                 val lFwd = maxOf(0f, s)
                 val rFwd = maxOf(0f, -s)
-                val lSw = maxOf(0f, c)
-                val rSw = maxOf(0f, -c)
+                val lMidFold = maxOf(0f, c)
+                val rMidFold = maxOf(0f, -c)
+                val lPushExt = maxOf(0f, -s) * maxOf(0f, -c)
+                val rPushExt = maxOf(0f, s) * maxOf(0f, c)
 
-                tHipRoll = s * 4.5f
-                tHipYaw = -s * 9.5f
-                tHipX = -c * 0.020f
-                tHipZ = 0.015f
-                tTorsoPitch = 23f + abs(c) * 2.5f
-                tTorsoYaw = s * 13f
-                tTorsoRoll = -lean * 0.75f - s * 3.0f
-                tHeadPitch = -19f
-                tHeadYaw = -s * 5f
+                tHipRoll = s * 2.8f
+                tHipYaw = -s * 8.0f
+                tHipX = -c * 0.012f
+                tHipZ = 0.010f
+                tTorsoPitch = 11.5f + abs(c) * 1.5f
+                tTorsoYaw = s * 10.5f
+                tTorsoRoll = -lean * 0.55f - s * 2.2f
+                tHeadPitch = -9.5f
+                tHeadYaw = -s * 4.0f
 
-                // Athletic high knee drive into crisp rear push-off extension
-                tLLegSwing = 6f + s * 44f
-                tRLegSwing = 6f - s * 44f
-                // High heel recovery fold during swing forward (c>0), uncoiling cleanly into ~22° shock absorption on landing
-                val lStrikeCushion = lFwd * maxOf(0f, -c) * 18f
-                val rStrikeCushion = rFwd * maxOf(0f, c) * 18f
-                tLKneeBend = 14f + lSw * 68f + lFwd * 16f + lStrikeCushion
-                tRKneeBend = 14f + rSw * 68f + rFwd * 16f + rStrikeCushion
-                tLLegSpread = 5.5f
-                tRLegSpread = -5.5f
+                // Tall athletic stride: crisp rear leg extension, clean front knee drive
+                tLLegSwing = 4f + s * 40f
+                tRLegSwing = 4f - s * 40f
+                val lLandCushion = lFwd * maxOf(0f, -c) * 9f
+                val rLandCushion = rFwd * maxOf(0f, c) * 9f
+                tLKneeBend = (6f + lMidFold * 58f + lLandCushion - lPushExt * 3f).coerceIn(4f, 68f)
+                tRKneeBend = (6f + rMidFold * 58f + rLandCushion - rPushExt * 3f).coerceIn(4f, 68f)
+                tLLegSpread = 3.2f
+                tRLegSpread = -3.2f
 
-                val lWorldTilt = lFwd * -10f + rFwd * 24f + lSw * 14f
-                val rWorldTilt = rFwd * -10f + lFwd * 24f + rSw * 14f
+                val lWorldTilt = lFwd * -8f + rFwd * 22f + lMidFold * 10f
+                val rWorldTilt = rFwd * -8f + lFwd * 22f + rMidFold * 10f
                 tLFootPitch = (tLLegSwing - tLKneeBend) + lWorldTilt
                 tRFootPitch = (tRLegSwing - tRKneeBend) + rWorldTilt
 
                 val lDrop = 0.39f * cosDeg(tLLegSwing) + 0.365f * cosDeg(tLLegSwing - tLKneeBend)
                 val rDrop = 0.39f * cosDeg(tRLegSwing) + 0.365f * cosDeg(tRLegSwing - tRKneeBend)
-                tHipY = (0.072f + maxOf(lDrop, rDrop) + maxOf(0f, abs(c) - 0.3f) * 0.032f).coerceIn(0.735f, 0.835f)
+                tHipY = (0.072f + maxOf(lDrop, rDrop) + abs(c) * 0.028f).coerceIn(0.805f, 0.875f)
 
-                // Smooth athletic runner's arm pump (~85° elbow flexion)
+                // Balanced upright runner's arm drive
                 val lArmRaw = 0.5f - 0.5f * s
                 val rArmRaw = 0.5f + 0.5f * s
                 val lArmFwd = lArmRaw * lArmRaw * (3f - 2f * lArmRaw)
                 val rArmFwd = rArmRaw * rArmRaw * (3f - 2f * rArmRaw)
 
-                tLArmPitch = lerp(-34f, 52f, lArmFwd)
-                tRArmPitch = lerp(-34f, 52f, rArmFwd)
-                tLElbowBend = lerp(74f, 98f, lArmFwd)
-                tRElbowBend = lerp(74f, 98f, rArmFwd)
-                tLArmSpread = lerp(18f, 12f, lArmFwd)
-                tRArmSpread = -lerp(18f, 12f, rArmFwd)
-                tLArmYaw = lerp(-4f, 14f, lArmFwd)
-                tRArmYaw = lerp(-4f, 14f, rArmFwd)
+                tLArmPitch = lerp(-30f, 44f, lArmFwd)
+                tRArmPitch = lerp(-30f, 44f, rArmFwd)
+                tLElbowBend = lerp(68f, 92f, lArmFwd)
+                tRElbowBend = lerp(68f, 92f, rArmFwd)
+                tLArmSpread = lerp(13f, 8f, lArmFwd)
+                tRArmSpread = -lerp(13f, 8f, rArmFwd)
+                tLArmYaw = lerp(-3f, 10f, lArmFwd)
+                tRArmYaw = lerp(-3f, 10f, rArmFwd)
 
-                tSkirtFlare = 1.20f + abs(s) * 0.10f
-                tSkirtPitch = 22f + abs(c) * 6f
-                tCowlBob = -0.005f + abs(c) * 0.012f
-                tSheathRock = s * 5.2f
+                tSkirtFlare = 1.07f + abs(s) * 0.04f
+                tSkirtPitch = 9f + abs(c) * 3f
+                tCowlBob = -0.002f + abs(c) * 0.010f
+                tSheathRock = s * 4.0f
                 blendSpeed = 16f
             }
 
@@ -1384,15 +1409,15 @@ class PlayerMeshRenderer(
             // Smooth sculpted anime head with high-res hand-painted eyes, irises, catchlights, brows & nose
             drawPart(shaders, vpMatrix, headMesh, colWhite, ty = 0.072f, texId = faceTex, texStrength = 1.0f, specular = 0.14f)
 
-            // Layered sculpted honey-blonde hair cap + 11 dense overlapping bang/side locks (outward normals!)
+            // Layered sculpted honey-blonde hair cap + 13 full bangs & side locks (outward normals!)
             shaders.setCullFace(false)
-            drawPart(shaders, vpMatrix, hairCap, colHairTint, ty = 0.076f, tz = 0.002f, texId = hairTex, texStrength = 0.96f, specular = 0.28f)
-            drawPart(shaders, vpMatrix, hairLocks, colHairTint, ty = 0.076f, tz = 0.002f, texId = hairTex, texStrength = 0.96f, specular = 0.30f)
+            drawPart(shaders, vpMatrix, hairCap, colHairTint, ty = 0.076f, tz = 0.004f, texId = hairTex, texStrength = 0.94f, specular = 0.30f)
+            drawPart(shaders, vpMatrix, hairLocks, colHairTint, ty = 0.076f, tz = 0.004f, texId = hairTex, texStrength = 0.94f, specular = 0.32f)
 
-            // Tailored deep matte charcoal hood shell (gently flattens back when pressed against cover wall) + thick rim + dark lining
-            drawPart(shaders, vpMatrix, hoodShell, colHoodDark, ty = 0.004f + cowlBob * 0.5f, tz = -0.004f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, texId = clothTex, texStrength = 0.88f, uvX = 2.0f, uvY = 1.6f, specular = 0.05f)
-            drawPart(shaders, vpMatrix, hoodRim, colHoodRim, ty = 0.004f + cowlBob * 0.5f, tz = -0.004f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, texId = clothTex, texStrength = 0.82f, uvX = 2.6f, uvY = 0.6f, specular = 0.07f)
-            drawPart(shaders, vpMatrix, hoodLining, colHoodInner, ty = 0.004f + cowlBob * 0.5f, tz = -0.004f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, specular = 0.02f)
+            // Tailored deep matte charcoal hood shell + thick rim + dark lining
+            drawPart(shaders, vpMatrix, hoodShell, colHoodDark, ty = 0.010f + cowlBob * 0.5f, tz = -0.006f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, texId = clothTex, texStrength = 0.88f, uvX = 2.0f, uvY = 1.6f, specular = 0.05f)
+            drawPart(shaders, vpMatrix, hoodRim, colHoodRim, ty = 0.010f + cowlBob * 0.5f, tz = -0.006f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, texId = clothTex, texStrength = 0.82f, uvX = 2.6f, uvY = 0.6f, specular = 0.07f)
+            drawPart(shaders, vpMatrix, hoodLining, colHoodInner, ty = 0.010f + cowlBob * 0.5f, tz = -0.006f + wallLeanHoodBlend * 0.014f, sz = hoodTailZ, specular = 0.02f)
             shaders.setCullFace(true)
             pop()
         }
@@ -1539,7 +1564,7 @@ class PlayerMeshRenderer(
         pop()
     }
 
-    /** Renders the armored Practice Sentinel Dummy (> 1,000 visible triangles). */
+    /** Renders the high-poly VIKING 1 Norse Sentinel warrior inspired by the concept art reference. */
     fun drawGuard(shaders: GlShaders, vpMatrix: FloatArray, guard: GuardRuntime) {
         sp = 0
         val s = sin(guard.walkCycle)
@@ -1557,37 +1582,84 @@ class PlayerMeshRenderer(
             Matrix.rotateM(modelMat, 0, sin(guard.stunTimer * 14f) * 6f, 0f, 0f, 1f)
             Matrix.rotateM(modelMat, 0, 8f, 1f, 0f, 0f)
         }
-        Matrix.translateM(modelMat, 0, 0f, 0.91f + abs(s) * 0.025f, 0f)
+        Matrix.translateM(modelMat, 0, 0f, 0.91f + abs(s) * 0.022f, 0f)
 
-        drawPart(shaders, vpMatrix, beltRing, colBelt, ty = 0.088f, sx = 1.26f, sy = 1.18f, sz = 1.26f, texId = leatherTex, texStrength = 0.8f)
+        // 1. Chainmail loin apron (front + back) & ragged dark leather hip tassets
         shaders.setCullFace(false)
-        drawPart(shaders, vpMatrix, dummyTabard, colGuardCrimson, ty = 0.06f, rx = -abs(s) * 6f, texId = clothTex, texStrength = 0.78f)
-        drawPart(shaders, vpMatrix, dummyTabard, colGuardCrimson, ty = 0.06f, ry = 180f, rx = -abs(s) * 6f, texId = clothTex, texStrength = 0.78f)
-        drawPart(shaders, vpMatrix, guardTasset, colGuardArmor, ty = 0.06f, rz = -abs(s) * 4f, specular = 0.45f)
-        drawPart(shaders, vpMatrix, guardTasset, colGuardArmor, ty = 0.06f, ry = 180f, rz = -abs(s) * 4f, specular = 0.45f)
+        drawPart(shaders, vpMatrix, vikingLoinApron, colVikingMail, ty = 0.06f, rx = -abs(s) * 6f, texId = chainmailTex, texStrength = 0.95f, uvX = 2.6f, uvY = 2.6f, specular = 0.35f)
+        drawPart(shaders, vpMatrix, vikingLoinApron, colVikingMail, ty = 0.06f, ry = 180f, rx = -abs(s) * 6f, texId = chainmailTex, texStrength = 0.95f, uvX = 2.6f, uvY = 2.6f, specular = 0.35f)
+        drawPart(shaders, vpMatrix, vikingLoinApron, colVikingLeather, tx = 0.135f, ty = 0.05f, ry = -62f, sx = 0.72f, sy = 0.86f, texId = leatherTex, texStrength = 0.88f, specular = 0.18f)
+        drawPart(shaders, vpMatrix, vikingLoinApron, colVikingLeather, tx = -0.135f, ty = 0.05f, ry = 62f, sx = 0.72f, sy = 0.86f, texId = leatherTex, texStrength = 0.88f, specular = 0.18f)
         shaders.setCullFace(true)
 
-        drawPart(shaders, vpMatrix, torsoMesh, colGuardDark, ty = 0.07f, sx = 1.22f, sy = 1.08f, sz = 1.20f)
-        drawPart(shaders, vpMatrix, guardCuirass, colGuardArmor, ty = 0.07f, specular = 0.48f)
-        drawPart(shaders, vpMatrix, boxMesh, colBrass, 0f, 0.41f, 0.165f, 0.30f, 0.045f, 0.03f)
+        // 2. Heavy studded leather waist belt + lower hip strap + brass belt ring + horizontal front seax sheath
+        drawPart(shaders, vpMatrix, beltRing, colVikingLeather, ty = 0.095f, sx = 1.28f, sy = 1.28f, sz = 1.28f, texId = leatherTex, texStrength = 0.90f, uvX = 3f, uvY = 1f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, beltRing, colVikingDarkIron, ty = 0.015f, sx = 1.32f, sy = 0.85f, sz = 1.32f, rz = -8f, texId = leatherTex, texStrength = 0.82f, specular = 0.22f)
+        // Brass/bronze studs & ring on belt front
+        drawPart(shaders, vpMatrix, detailSphere, colVikingBronze, tx = 0.115f, ty = 0.012f, tz = 0.145f, sx = 0.052f, sy = 0.052f, sz = 0.025f, specular = 0.72f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingBronze, 0f, 0.096f, 0.155f, 0.058f, 0.050f, 0.022f, specular = 0.65f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingBronze, -0.095f, 0.096f, 0.142f, 0.024f, 0.024f, 0.018f, specular = 0.65f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingBronze, 0.095f, 0.096f, 0.142f, 0.024f, 0.024f, 0.018f, specular = 0.65f)
+        // Horizontal front Viking seax dagger sheath across waist (signature detail from VIKING 1!)
+        push()
+        Matrix.translateM(modelMat, 0, -0.02f, 0.145f, 0.158f)
+        Matrix.rotateM(modelMat, 0, 82f, 0f, 1f, 0f)
+        Matrix.rotateM(modelMat, 0, -6f, 1f, 0f, 0f)
+        drawPart(shaders, vpMatrix, daggerSheath, colVikingSeax, tz = -0.14f, sx = 0.86f, sy = 0.86f, sz = 0.96f, texId = leatherTex, texStrength = 0.90f, specular = 0.25f)
+        drawPart(shaders, vpMatrix, sheathTip, colVikingDarkIron, tz = -0.14f, sx = 0.86f, sy = 0.86f, sz = 0.96f, specular = 0.50f)
+        drawPart(shaders, vpMatrix, daggerHilt, colVikingWood, tz = -0.16f, sx = 0.9f, sy = 0.9f, sz = 0.9f, texId = leatherTex, texStrength = 0.8f)
+        pop()
 
+        // 3. Broad chainmail hauberk torso + cross-strapped dark leather brigandine harness + circular chest brooch
+        drawPart(shaders, vpMatrix, torsoMesh, colVikingMail, ty = 0.07f, sx = 1.24f, sy = 1.10f, sz = 1.20f, texId = chainmailTex, texStrength = 0.96f, uvX = 3.2f, uvY = 2.6f, specular = 0.38f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingLeather, 0f, 0.32f, 0.152f, 0.28f, 0.055f, 0.026f, rz = 26f, texId = leatherTex, texStrength = 0.88f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingLeather, 0f, 0.32f, 0.152f, 0.28f, 0.055f, 0.026f, rz = -26f, texId = leatherTex, texStrength = 0.88f)
+        drawPart(shaders, vpMatrix, boxMesh, colVikingLeather, 0f, 0.24f, 0.158f, 0.30f, 0.048f, 0.022f, texId = leatherTex, texStrength = 0.88f)
+        // Circular ornate Norse iron/bronze brooch on upper-left chest
+        drawPart(shaders, vpMatrix, detailSphere, colVikingIron, tx = 0.115f, ty = 0.435f, tz = 0.154f, sx = 0.088f, sy = 0.088f, sz = 0.032f, specular = 0.65f)
+        drawPart(shaders, vpMatrix, detailSphere, colVikingBronze, tx = 0.115f, ty = 0.435f, tz = 0.166f, sx = 0.042f, sy = 0.042f, sz = 0.020f, specular = 0.72f)
+
+        // 4. Rugged fur mantle collar & 3-tier overlapping scalloped lamellar shoulder armor
         shaders.setCullFace(false)
-        drawPart(shaders, vpMatrix, pauldronMesh, colGuardHelm, tx = 0.255f, ty = 0.475f, rz = -12f, specular = 0.45f)
-        drawPart(shaders, vpMatrix, pauldronMesh, colGuardHelm, tx = -0.255f, ty = 0.475f, ry = 180f, rz = 12f, specular = 0.45f)
+        drawPart(shaders, vpMatrix, vikingFurMantle, colVikingFur, ty = 0.46f, texId = hairTex, texStrength = 0.75f, uvX = 3f, uvY = 1f, specular = 0.04f)
+        drawPart(shaders, vpMatrix, vikingScaleShoulder, colVikingScale, tx = 0.245f, ty = 0.465f, rz = -14f, texId = leatherTex, texStrength = 0.75f, specular = 0.34f)
+        drawPart(shaders, vpMatrix, vikingScaleShoulder, colVikingScale, tx = -0.245f, ty = 0.465f, ry = 180f, rz = 14f, texId = leatherTex, texStrength = 0.75f, specular = 0.34f)
         shaders.setCullFace(true)
 
-        drawPart(shaders, vpMatrix, cylMesh, colGuardDark, ty = 0.56f, sx = 0.125f, sy = 0.13f, sz = 0.125f)
+        // 5. Large round wooden Viking shield strapped diagonally across his upper back
+        push()
+        Matrix.translateM(modelMat, 0, -0.02f, 0.34f, -0.21f)
+        Matrix.rotateM(modelMat, 0, 8f, 1f, 0f, 0f)
+        Matrix.rotateM(modelMat, 0, -14f, 0f, 0f, 1f)
         shaders.setCullFace(false)
-        drawPart(shaders, vpMatrix, dummyHelmet, colGuardHelm, ty = 0.68f, sx = 1.08f, sy = 1.06f, sz = 1.08f, specular = 0.50f)
+        drawPart(shaders, vpMatrix, vikingShield, colWhite, texId = vikingShieldTex, texStrength = 1.0f, specular = 0.10f)
         shaders.setCullFace(true)
-        drawPart(shaders, vpMatrix, helmetCrest, colGuardCrimson, ty = 0.72f)
-        drawPart(shaders, vpMatrix, boxMesh, colBrass, 0f, 0.70f, 0.170f, 0.18f, 0.042f, 0.028f, emissive = alertGlow)
+        drawPart(shaders, vpMatrix, vikingShieldRim, colVikingDarkIron, specular = 0.42f)
+        drawPart(shaders, vpMatrix, vikingShieldBoss, colVikingIron, specular = 0.56f)
+        pop()
 
-        drawGuardArm(shaders, vpMatrix, side = 1f, swing = -s * 18f, elbowBend = 22f, holdHalberd = false)
-        drawGuardArm(shaders, vpMatrix, side = -1f, swing = 34f, elbowBend = 68f, holdHalberd = true)
-        drawGuardLeg(shaders, vpMatrix, side = 1f, swing = s * 22f, kneeBend = maxOf(8f, -s * 28f))
-        drawGuardLeg(shaders, vpMatrix, side = -1f, swing = -s * 22f, kneeBend = maxOf(8f, s * 28f))
+        // 6. Neck + Viking Head + Rugged Long Hair + Full Bushy Beard & Braids + Gjermundbu Spectacle Helm
+        drawPart(shaders, vpMatrix, cylMesh, colVikingSkin, ty = 0.56f, sx = 0.118f, sy = 0.12f, sz = 0.118f, specular = 0.08f)
+        drawPart(shaders, vpMatrix, headMesh, colVikingSkin, ty = 0.675f, sx = 1.06f, sy = 1.04f, sz = 1.04f, specular = 0.10f)
+        // Subtle recessed eyes inside spectacle eye openings (glowing warm/amber/red only on alert)
+        drawPart(shaders, vpMatrix, detailSphere, colVikingEyeBase, tx = 0.044f, ty = 0.668f, tz = 0.132f, sx = 0.032f, sy = 0.018f, sz = 0.020f, emissive = alertGlow)
+        drawPart(shaders, vpMatrix, detailSphere, colVikingEyeBase, tx = -0.044f, ty = 0.668f, tz = 0.132f, sx = 0.032f, sy = 0.018f, sz = 0.020f, emissive = alertGlow)
+        shaders.setCullFace(false)
+        drawPart(shaders, vpMatrix, vikingHair, colVikingHair, ty = 0.675f, texId = hairTex, texStrength = 0.86f, specular = 0.16f)
+        drawPart(shaders, vpMatrix, vikingBeard, colVikingBeard, ty = 0.680f, texId = hairTex, texStrength = 0.88f, specular = 0.16f)
+        drawPart(shaders, vpMatrix, vikingHelm, colVikingIron, ty = 0.690f, sx = 1.02f, sy = 1.02f, sz = 1.02f, specular = 0.52f)
+        shaders.setCullFace(true)
+
+        // 7. Arms with leather bracers: spear in right hand (-1), bearded hand-axe in left hand (+1)
+        drawGuardArm(shaders, vpMatrix, side = 1f, swing = -s * 16f, elbowBend = 28f, weapon = GuardWeapon.HAND_AXE)
+        drawGuardArm(shaders, vpMatrix, side = -1f, swing = 32f, elbowBend = 68f, weapon = GuardWeapon.SPEAR)
+
+        // 8. Legs with dark weathered trousers + tall strapped Viking leather boots
+        drawGuardLeg(shaders, vpMatrix, side = 1f, swing = s * 22f, kneeBend = maxOf(6f, -s * 26f))
+        drawGuardLeg(shaders, vpMatrix, side = -1f, swing = -s * 22f, kneeBend = maxOf(6f, s * 26f))
     }
+
+    private enum class GuardWeapon { NONE, SPEAR, HAND_AXE }
 
     private fun drawGuardArm(
         shaders: GlShaders,
@@ -1595,30 +1667,43 @@ class PlayerMeshRenderer(
         side: Float,
         swing: Float,
         elbowBend: Float,
-        holdHalberd: Boolean
+        weapon: GuardWeapon
     ) {
         push()
-        Matrix.translateM(modelMat, 0, side * 0.258f, 0.45f, 0f)
+        Matrix.translateM(modelMat, 0, side * 0.258f, 0.445f, 0f)
         Matrix.rotateM(modelMat, 0, side * 12f, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, -swing, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, jointSphere, colGuardDark, sx = 0.145f, sy = 0.145f, sz = 0.145f)
-        drawPart(shaders, vpMatrix, upperArmMesh, colGuardDark, sx = 1.18f, sz = 1.18f)
+        drawPart(shaders, vpMatrix, jointSphere, colVikingDarkIron, sx = 0.138f, sy = 0.138f, sz = 0.138f)
+        drawPart(shaders, vpMatrix, upperArmMesh, colVikingPants, sx = 1.18f, sz = 1.18f, texId = clothTex, texStrength = 0.80f)
 
         Matrix.translateM(modelMat, 0, 0f, -0.285f, 0f)
-        drawPart(shaders, vpMatrix, jointSphere, colGuardArmor, sx = 0.105f, sy = 0.105f, sz = 0.105f)
         Matrix.rotateM(modelMat, 0, -elbowBend, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, forearmMesh, colGuardArmor, sx = 1.14f, sz = 1.14f)
-        drawPart(shaders, vpMatrix, handMesh, colGuardDark, ty = -0.228f, sx = 1.12f, sy = 1.06f, sz = 1.12f)
+        drawPart(shaders, vpMatrix, forearmMesh, colVikingBracer, sx = 1.16f, sz = 1.16f, texId = leatherTex, texStrength = 0.88f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, forearmStraps, colVikingLeather, sx = 1.16f, sz = 1.16f, texId = leatherTex, texStrength = 0.85f)
+        drawPart(shaders, vpMatrix, handMesh, colVikingSkin, ty = -0.228f, sx = 1.12f, sy = 1.06f, sz = 1.12f)
 
-        if (holdHalberd) {
-            push()
-            Matrix.translateM(modelMat, 0, 0f, -0.26f, 0.04f)
-            Matrix.rotateM(modelMat, 0, 102f, 1f, 0f, 0f)
-            drawPart(shaders, vpMatrix, cylMesh, colBelt, ty = 0.25f, sx = 0.045f, sy = 2.05f, sz = 0.045f, texId = leatherTex, texStrength = 0.7f)
-            drawPart(shaders, vpMatrix, halberdHead, colSteel, ty = 1.24f)
-            pop()
+        when (weapon) {
+            GuardWeapon.SPEAR -> {
+                push()
+                Matrix.translateM(modelMat, 0, 0f, -0.26f, 0.04f)
+                Matrix.rotateM(modelMat, 0, 96f, 1f, 0f, 0f)
+                drawPart(shaders, vpMatrix, cylMesh, colVikingWood, ty = 0.24f, sx = 0.042f, sy = 2.15f, sz = 0.042f, texId = leatherTex, texStrength = 0.65f)
+                // Wrapped dark iron bands beneath spearhead socket
+                drawPart(shaders, vpMatrix, cylMesh, colVikingDarkIron, ty = 1.14f, sx = 0.048f, sy = 0.14f, sz = 0.048f, specular = 0.45f)
+                drawPart(shaders, vpMatrix, vikingSpearHead, colSteel, ty = 1.28f, specular = 0.82f)
+                pop()
+            }
+            GuardWeapon.HAND_AXE -> {
+                push()
+                Matrix.translateM(modelMat, 0, 0f, -0.25f, 0.03f)
+                Matrix.rotateM(modelMat, 0, 92f, 1f, 0f, 0f)
+                drawPart(shaders, vpMatrix, cylMesh, colVikingWood, ty = 0.16f, sx = 0.036f, sy = 0.56f, sz = 0.036f, texId = leatherTex, texStrength = 0.72f)
+                drawPart(shaders, vpMatrix, vikingHandAxeHead, colVikingIron, ty = 0.42f, specular = 0.65f)
+                pop()
+            }
+            GuardWeapon.NONE -> Unit
         }
         pop()
     }
@@ -1634,13 +1719,14 @@ class PlayerMeshRenderer(
         Matrix.translateM(modelMat, 0, side * 0.118f, -0.01f, 0f)
         Matrix.rotateM(modelMat, 0, -swing, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, thighMesh, colGuardDark, sx = 1.20f, sz = 1.20f, texId = clothTex, texStrength = 0.75f)
+        drawPart(shaders, vpMatrix, thighMesh, colVikingPants, sx = 1.20f, sz = 1.20f, texId = clothTex, texStrength = 0.84f)
         Matrix.translateM(modelMat, 0, 0f, -0.39f, 0f)
-        drawPart(shaders, vpMatrix, jointSphere, colGuardArmor, sx = 0.135f, sy = 0.135f, sz = 0.140f)
         Matrix.rotateM(modelMat, 0, kneeBend, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, shinMesh, colGuardArmor, sx = 1.18f, sz = 1.18f, specular = 0.45f)
-        drawPart(shaders, vpMatrix, bootMesh, colGuardDark, ty = -0.37f, sx = 1.16f, sz = 1.14f, specular = 0.25f)
+        drawPart(shaders, vpMatrix, shinMesh, colVikingBoot, sx = 1.18f, sz = 1.18f, texId = leatherTex, texStrength = 0.88f, specular = 0.18f)
+        drawPart(shaders, vpMatrix, shinStraps, colVikingLeather, sx = 1.18f, sz = 1.18f, texId = leatherTex, texStrength = 0.85f)
+        drawPart(shaders, vpMatrix, bootMesh, colVikingBoot, ty = -0.37f, sx = 1.16f, sz = 1.14f, texId = leatherTex, texStrength = 0.88f, specular = 0.22f)
+        drawPart(shaders, vpMatrix, bootCuff, colVikingLeather, ty = -0.37f, sx = 1.18f, sz = 1.16f, texId = leatherTex, texStrength = 0.85f)
         drawPart(shaders, vpMatrix, bootSole, colBootSole, ty = -0.37f, sx = 1.16f, sz = 1.14f, specular = 0.12f)
         pop()
     }

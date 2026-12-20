@@ -68,12 +68,19 @@ class SandboxRenderer(
     private val zeroEmissive = floatArrayOf(0f, 0f, 0f)
     private val climbGuideColor = floatArrayOf(0.84f, 0.78f, 0.56f, 1f)
     private val climbGuideEmissive = floatArrayOf(0.10f, 0.09f, 0.04f)
-    private val woodLadderColor = floatArrayOf(0.56f, 0.40f, 0.25f, 1f)
+    private val woodLadderColor = floatArrayOf(0.54f, 0.39f, 0.25f, 1f)
+    private val woodFenceColor = floatArrayOf(0.46f, 0.33f, 0.21f, 1f)
+    private val woodScaffoldColor = floatArrayOf(0.50f, 0.36f, 0.23f, 1f)
     private val brazierIronColor = floatArrayOf(0.18f, 0.19f, 0.21f, 1f)
-    private val greyWallColor = floatArrayOf(0.50f, 0.52f, 0.55f, 1f)
-    private val climbGreyColor = floatArrayOf(0.57f, 0.58f, 0.61f, 1f)
-    private val darkGreyWallColor = floatArrayOf(0.36f, 0.38f, 0.42f, 1f)
-    private val stoneCapColor = floatArrayOf(0.45f, 0.47f, 0.50f, 1f)
+    private val ironPortcullisColor = floatArrayOf(0.20f, 0.21f, 0.23f, 1f)
+    private val greyWallColor = floatArrayOf(0.82f, 0.80f, 0.75f, 1f)
+    private val climbGreyColor = floatArrayOf(0.86f, 0.83f, 0.77f, 1f)
+    private val darkGreyWallColor = floatArrayOf(0.52f, 0.52f, 0.50f, 1f)
+    private val stoneCapColor = floatArrayOf(0.76f, 0.74f, 0.69f, 1f)
+    private val hallFloorTint = floatArrayOf(0.74f, 0.72f, 0.67f, 1f)
+    private val bushDarkColor = floatArrayOf(0.24f, 0.35f, 0.19f, 1f)
+    private val bushMidColor = floatArrayOf(0.32f, 0.44f, 0.24f, 1f)
+    private val bushLightColor = floatArrayOf(0.40f, 0.52f, 0.28f, 1f)
     private val bombBodyColor = floatArrayOf(0.18f, 0.19f, 0.22f, 1f)
     private val dustTieColor = floatArrayOf(0.36f, 0.24f, 0.14f, 1f)
     private val bombSparkEmissive = floatArrayOf(1.0f, 0.58f, 0.14f)
@@ -134,24 +141,34 @@ class SandboxRenderer(
         lowSphereMesh = MeshFactory.createSphere(stacks = 5, slices = 8, insideOut = false)
         coneMesh = MeshFactory.createVisionCone(halfAngleDeg = 38f, segments = 18)
 
-        sortedBlocks = LevelData.blocks.map { block ->
-            val b = block.bounds
-            val texId = when (block.material) {
-                BlockMaterial.WOOD_CRATE -> textures.woodCrateTex
-                BlockMaterial.WOOD_BRIDGE -> textures.woodBridgeTex
-                else -> 0
-            }
-            val color = when (block.material) {
-                BlockMaterial.STONE_WALL, BlockMaterial.LOW_COVER, BlockMaterial.PILLAR -> greyWallColor
-                BlockMaterial.CLIMB_STONE -> climbGreyColor
-                BlockMaterial.DARK_STONE -> darkGreyWallColor
-                BlockMaterial.ROOF_CAP -> stoneCapColor
-                BlockMaterial.WOOD_CRATE, BlockMaterial.WOOD_BRIDGE -> whiteColor
-            }
-            val uvX = if (block.material == BlockMaterial.WOOD_CRATE) 1f else maxOf(1f, b.sizeX * 0.45f)
-            val uvY = if (block.material == BlockMaterial.WOOD_CRATE) 1f else maxOf(1f, b.sizeY * 0.45f)
-            CachedBlockRender(block, texId, color, uvX, uvY)
-        }.sortedBy { it.texId }
+        sortedBlocks = LevelData.blocks
+            .filter { it.id != "hall_east_gate_bars" } // drawn as open wrought iron portcullis bars
+            .map { block ->
+                val b = block.bounds
+                val texId = when (block.material) {
+                    BlockMaterial.WOOD_CRATE -> textures.woodCrateTex
+                    BlockMaterial.WOOD_BRIDGE -> textures.woodBridgeTex
+                    else -> textures.stoneWallTex
+                }
+                val color = when (block.material) {
+                    BlockMaterial.STONE_WALL, BlockMaterial.LOW_COVER, BlockMaterial.PILLAR -> greyWallColor
+                    BlockMaterial.CLIMB_STONE -> climbGreyColor
+                    BlockMaterial.DARK_STONE -> darkGreyWallColor
+                    BlockMaterial.ROOF_CAP -> stoneCapColor
+                    BlockMaterial.WOOD_CRATE, BlockMaterial.WOOD_BRIDGE -> whiteColor
+                }
+                val uvX = when (block.material) {
+                    BlockMaterial.WOOD_CRATE -> 1f
+                    BlockMaterial.WOOD_BRIDGE -> maxOf(1f, b.sizeX * 0.5f)
+                    else -> maxOf(1f, maxOf(b.sizeX, b.sizeZ) * 0.48f)
+                }
+                val uvY = when (block.material) {
+                    BlockMaterial.WOOD_CRATE -> 1f
+                    BlockMaterial.WOOD_BRIDGE -> maxOf(1f, b.sizeZ * 0.5f)
+                    else -> maxOf(1f, b.sizeY * 0.52f)
+                }
+                CachedBlockRender(block, texId, color, uvX, uvY)
+            }.sortedBy { it.texId }
         climbGuideBlocks = LevelData.blocks.filter {
             it.climbFaces.isNotEmpty() && it.material != BlockMaterial.LOW_COVER
         }
@@ -168,7 +185,9 @@ class SandboxRenderer(
             faceTex = textures.faceTex,
             hairTex = textures.hairTex,
             bandageTex = textures.bandageWrapTex,
-            leatherTex = textures.leatherTex
+            leatherTex = textures.leatherTex,
+            chainmailTex = textures.chainmailTex,
+            vikingShieldTex = textures.vikingShieldTex
         )
         engine.playerTriangleCount = playerRenderer.playerTriangleCount
         engine.dummyTriangleCount = playerRenderer.dummyTriangleCount
@@ -334,20 +353,31 @@ class SandboxRenderer(
             drawLitBox(b.centerX, b.centerY, b.centerZ, b.sizeX, b.sizeY, b.sizeZ, entry.texId, entry.color, entry.uvX, entry.uvY)
         }
 
-        // Untextured wooden ladders
+        // Raised flagstone inner floor inside the ruined hall enclosure
+        drawLitBox(6.0f, 0.015f, -1.72f, 4.9f, 0.03f, 7.6f, textures.stoneWallTex, hallFloorTint, 2.5f, 3.8f)
+
+        // Weathered timber top wall trim beams on right hall enclosure (concept art top-right!)
+        drawLitBox(5.95f, 3.56f, -5.60f, 5.85f, 0.14f, 0.24f, textures.woodBridgeTex, woodScaffoldColor, 2.5f, 1f)
+        drawLitBox(8.40f, 3.56f, -4.20f, 0.24f, 0.14f, 2.85f, textures.woodBridgeTex, woodScaffoldColor, 1f, 2f)
+
+        // Watchtower wooden ladder (fixed ID from legacy "tower_base" -> "watch_tower"!)
         for (i in ladderBlocks.indices) {
             val block = ladderBlocks[i]
             val b = block.bounds
-            if (block.id == "tower_base") {
-                for (f in block.climbFaces) {
-                    if (f == ClimbFace.SOUTH) {
-                        drawLadder(b.centerX + 0.85f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
-                    }
-                }
+            if (block.id == "watch_tower") {
+                drawLadder(b.centerX + 0.90f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
             }
         }
 
-        // Untextured static pale-brass climb ledge guides
+        // Concept-art architectural details: fences, merlons, handholds, X-braces, archways, portcullis, bushes
+        drawEntranceFences()
+        drawWatchtowerDetails()
+        drawScaffoldingFrame()
+        drawDoorwayAndPortcullis()
+        drawLeaningPlanks()
+        drawCornerBushes()
+
+        // Static pale-brass climb ledge guides
         if (engine.settings.highlightClimbLedges) {
             for (i in climbGuideBlocks.indices) {
                 val block = climbGuideBlocks[i]
@@ -362,6 +392,163 @@ class SandboxRenderer(
                 }
             }
         }
+    }
+
+    private fun drawEntranceFences() {
+        // Left entrance post-and-rail fence (between (-8.3, 6.2) and (-8.0, 4.4))
+        drawLitBoxRotated(-8.15f, 0.42f, 5.30f, 0.08f, 0.10f, 1.92f, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-8.15f, 0.82f, 5.30f, 0.08f, 0.10f, 1.92f, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
+        // Right entrance post-and-rail fence (between (-4.4, 7.6) and (-2.5, 7.6))
+        drawLitBox(-3.45f, 0.42f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-3.45f, 0.82f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+        // Extra corner return rails matching concept art foreground fence silhouette
+        drawLitBox(-8.95f, 0.42f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-8.95f, 0.82f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-9.50f, 0.52f, 6.20f, 0.20f, 1.05f, 0.20f, textures.woodBridgeTex, woodFenceColor)
+    }
+
+    private fun drawWatchtowerDetails() {
+        // Crenellations / Merlons crowning watchtower (-3.6, 4.3, -3.2, size 3.4 x 3.4)
+        val topY = 4.55f
+        for (ox in floatArrayOf(-1.35f, -0.45f, 0.45f, 1.35f)) {
+            // North & South edges
+            drawLitBox(-3.6f + ox, topY, -4.65f, 0.52f, 0.54f, 0.48f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            if (ox < 0.8f) {
+                drawLitBox(-3.6f + ox, topY, -1.75f, 0.52f, 0.54f, 0.48f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            }
+        }
+        for (oz in floatArrayOf(-0.45f, 0.45f)) {
+            // West edge merlons
+            drawLitBox(-5.05f, topY, -3.2f + oz, 0.48f, 0.54f, 0.52f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+        }
+        // Wooden deck planks crowning top of watchtower
+        drawLitBox(-3.55f, 4.34f, -3.2f, 2.75f, 0.10f, 2.75f, textures.woodBridgeTex, woodScaffoldColor, 2.0f, 2.0f)
+
+        // Protruding climbable stone handholds on SOUTH face (z = -1.50) & WEST side edge
+        val handholdCoords = arrayOf(
+            floatArrayOf(-4.55f, 1.05f, 0.34f, 0.18f),
+            floatArrayOf(-4.05f, 1.55f, 0.28f, 0.18f),
+            floatArrayOf(-4.62f, 2.15f, 0.32f, 0.20f),
+            floatArrayOf(-3.92f, 2.65f, 0.30f, 0.18f),
+            floatArrayOf(-4.48f, 3.25f, 0.34f, 0.20f),
+            floatArrayOf(-3.58f, 1.85f, 0.32f, 0.18f),
+            floatArrayOf(-3.50f, 3.05f, 0.28f, 0.18f),
+            floatArrayOf(-3.45f, 3.72f, 0.30f, 0.18f)
+        )
+        for (h in handholdCoords) {
+            drawLitBox(h[0], h[1], -1.44f, h[2], h[3], 0.18f, textures.stoneWallTex, climbGreyColor, 0.5f, 0.5f)
+        }
+    }
+
+    private fun drawScaffoldingFrame() {
+        // Horizontal timber ledgers connecting watchtower wall (-1.9) to outer posts (-0.42)
+        for (y in floatArrayOf(1.10f, 2.15f, 3.05f)) {
+            drawLitBox(-0.42f, y, -3.0f, 0.16f, 0.14f, 2.55f, textures.woodBridgeTex, woodScaffoldColor)
+            drawLitBox(-1.16f, y, -4.22f, 1.56f, 0.14f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
+            drawLitBox(-1.16f, y, -1.78f, 1.56f, 0.14f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
+        }
+        // Signature X-bracing diagonal timbers across outer east scaffolding face (x = -0.34)
+        drawLitBoxRotated(-0.34f, 1.62f, -3.0f, 0.10f, 0.10f, 3.12f, 39f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBoxRotated(-0.34f, 1.62f, -3.0f, 0.10f, 0.10f, 3.12f, -39f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
+        // Upper wooden handrail posts & rail atop scaffold deck
+        drawLitBox(-0.42f, 3.60f, -4.22f, 0.14f, 0.96f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBox(-0.42f, 3.60f, -1.78f, 0.14f, 0.96f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBox(-0.42f, 4.02f, -3.0f, 0.12f, 0.10f, 2.56f, textures.woodBridgeTex, woodScaffoldColor)
+    }
+
+    private fun drawDoorwayAndPortcullis() {
+        // Semicircular stone voussoir arch stones framing OPEN west hall doorway (x = 3.6, z = -2.0)
+        for (i in 0..8) {
+            val ang = (i.toFloat() / 8f) * Math.PI.toFloat()
+            val az = -2.0f + kotlin.math.cos(ang) * 0.90f
+            val ay = 1.62f + kotlin.math.sin(ang) * 0.80f
+            val tiltX = (ang * 57.2958f) - 90f
+            drawLitBoxRotated(3.15f, ay, az, 0.24f, 0.24f, 0.26f, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
+        }
+        // Decorative stone jamb columns framing west doorway
+        drawLitBox(3.16f, 0.82f, -2.90f, 0.24f, 1.64f, 0.24f, textures.stoneWallTex, stoneCapColor)
+        drawLitBox(3.16f, 0.82f, -1.10f, 0.24f, 1.64f, 0.24f, textures.stoneWallTex, stoneCapColor)
+
+        // East arched iron portcullis gate (x = 8.4, Z in [-2.8, -0.4], Y in [0, 2.45])
+        var gz = -2.62f
+        while (gz <= -0.58f) {
+            drawLitBox(8.40f, 1.22f, gz, 0.08f, 2.44f, 0.08f, 0, ironPortcullisColor)
+            gz += 0.34f
+        }
+        for (gy in floatArrayOf(0.65f, 1.35f, 2.05f)) {
+            drawLitBox(8.40f, gy, -1.60f, 0.11f, 0.08f, 2.38f, 0, ironPortcullisColor)
+        }
+        // Arched stone voussoir ring crowning the east portcullis gate
+        for (i in 0..10) {
+            val ang = (i.toFloat() / 10f) * Math.PI.toFloat()
+            val az = -1.60f + kotlin.math.cos(ang) * 1.18f
+            val ay = 1.65f + kotlin.math.sin(ang) * 0.90f
+            val tiltX = (ang * 57.2958f) - 90f
+            drawLitBoxRotated(7.92f, ay, az, 0.28f, 0.28f, 0.28f, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
+        }
+    }
+
+    private fun drawLeaningPlanks() {
+        // Two weathered wooden planks leaning against the inside of the left stepped ruined wall
+        drawLitBoxRotated(-6.12f, 0.68f, 1.45f, 0.07f, 1.42f, 0.24f, 0f, 0f, 22f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-6.18f, 0.62f, 1.12f, 0.07f, 1.28f, 0.22f, 6f, 0f, 20f, textures.woodBridgeTex, woodScaffoldColor)
+    }
+
+    private fun drawCornerBushes() {
+        // Clustered mossy olive-green bushes tucked in ruined wall corners (matching concept art!)
+        val bushClusters = arrayOf(
+            floatArrayOf(-5.85f, 0.25f, -0.75f, 0.56f),
+            floatArrayOf(-0.20f, 0.22f, -1.15f, 0.48f),
+            floatArrayOf(2.85f, 0.28f, 2.50f, 0.62f),
+            floatArrayOf(7.85f, 0.26f, 2.85f, 0.52f),
+            floatArrayOf(-3.10f, 0.22f, 5.25f, 0.42f),
+            floatArrayOf(-7.55f, 0.24f, 3.85f, 0.46f)
+        )
+        for (bc in bushClusters) {
+            val x = bc[0]; val y = bc[1]; val z = bc[2]; val s = bc[3]
+            drawLitSphere(x, y, z, s * 1.15f, s * 0.72f, s * 1.05f, bushDarkColor)
+            drawLitSphere(x - s * 0.40f, y + s * 0.14f, z + s * 0.18f, s * 0.72f, s * 0.62f, s * 0.68f, bushMidColor)
+            drawLitSphere(x + s * 0.36f, y + s * 0.18f, z - s * 0.15f, s * 0.65f, s * 0.56f, s * 0.62f, bushLightColor)
+        }
+    }
+
+    private fun drawLitSphere(cx: Float, cy: Float, cz: Float, sx: Float, sy: Float, sz: Float, color: FloatArray) {
+        modelMat[0] = sx; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+        modelMat[4] = 0f; modelMat[5] = sy; modelMat[6] = 0f; modelMat[7] = 0f
+        modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+        modelMat[12] = cx; modelMat[13] = cy; modelMat[14] = cz; modelMat[15] = 1f
+        Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.litMvpLoc, 1, false, mvpMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.litModelLoc, 1, false, modelMat, 0)
+        GLES20.glUniform4fv(shaders.litColorLoc, 1, color, 0)
+        GLES20.glUniform1f(shaders.litUseTexLoc, 0f)
+        GLES20.glUniform2f(shaders.litUvScaleLoc, 1f, 1f)
+        GLES20.glUniform3fv(shaders.litEmissiveLoc, 1, zeroEmissive, 0)
+        lowSphereMesh.drawLit(shaders)
+    }
+
+    private fun drawLitBoxRotated(
+        cx: Float, cy: Float, cz: Float,
+        sx: Float, sy: Float, sz: Float,
+        rx: Float, ry: Float, rz: Float,
+        texId: Int,
+        color: FloatArray
+    ) {
+        Matrix.setIdentityM(modelMat, 0)
+        Matrix.translateM(modelMat, 0, cx, cy, cz)
+        if (ry != 0f) Matrix.rotateM(modelMat, 0, ry, 0f, 1f, 0f)
+        if (rx != 0f) Matrix.rotateM(modelMat, 0, rx, 1f, 0f, 0f)
+        if (rz != 0f) Matrix.rotateM(modelMat, 0, rz, 0f, 0f, 1f)
+        Matrix.scaleM(modelMat, 0, sx, sy, sz)
+        Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.litMvpLoc, 1, false, mvpMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.litModelLoc, 1, false, modelMat, 0)
+        GLES20.glUniform4fv(shaders.litColorLoc, 1, color, 0)
+        GLES20.glUniform1f(shaders.litUseTexLoc, if (texId != 0) 1f else 0f)
+        GLES20.glUniform2f(shaders.litUvScaleLoc, 1f, 1f)
+        GLES20.glUniform3fv(shaders.litEmissiveLoc, 1, zeroEmissive, 0)
+        if (texId != 0) shaders.bindTexture0(texId)
+        boxMesh.drawLit(shaders)
     }
 
     private fun drawLadder(xOrZ: Float, minY: Float, maxY: Float, fixedCoord: Float, alongZ: Boolean) {

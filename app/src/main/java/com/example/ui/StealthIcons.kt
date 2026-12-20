@@ -218,6 +218,179 @@ object StealthIcons {
         }
     }
 
+    val HellSweep: ImageVector by lazy {
+        vec("HellSweep") {
+            path(fill = fill) {
+                // Dynamic low crescent sweep kick swoosh + impact spark
+                moveTo(12f, 4f); curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
+                reflectiveCurveToRelative(0.9f, 2f, 2f, 2f); reflectiveCurveToRelative(2f, -0.9f, 2f, -2f)
+                reflectiveCurveToRelative(-0.9f, -2f, -2f, -2f); close()
+                moveTo(15.2f, 9.6f); lineToRelative(-3.4f, -1.2f)
+                curveToRelative(-0.8f, -0.3f, -1.7f, 0.1f, -2.1f, 0.8f)
+                lineTo(7.4f, 13.5f); lineToRelative(-3.6f, 0.9f); lineToRelative(0.5f, 1.9f)
+                lineToRelative(4.7f, -1.2f); lineToRelative(1.6f, -2.9f); lineToRelative(1.4f, 1.8f)
+                lineToRelative(6.5f, 1.8f); lineToRelative(0.5f, -1.9f); lineToRelative(-5.2f, -1.5f)
+                lineToRelative(-0.6f, -1.0f); lineToRelative(2.6f, 0.9f); close()
+                moveTo(3f, 19.2f); curveToRelative(3.6f, 2.0f, 12.6f, 2.2f, 18.0f, -0.4f)
+                lineToRelative(-0.9f, -1.7f); curveToRelative(-4.8f, 2.2f, -12.6f, 2.0f, -16.1f, 0.2f); close()
+            }
+        }
+    }
+
+    val Dagger: ImageVector by lazy {
+        vec("Dagger") {
+            path(fill = fill) {
+                // Diagonal sleek rogue blade + crossguard + pommel
+                moveTo(20.6f, 3.4f); lineTo(16.2f, 4.3f); lineTo(8.8f, 11.7f)
+                lineTo(6.6f, 9.5f); lineTo(5.2f, 10.9f); lineTo(7.4f, 13.1f)
+                lineTo(4.0f, 16.5f); lineTo(2.8f, 19.6f); lineTo(4.4f, 21.2f)
+                lineTo(7.5f, 20.0f); lineTo(10.9f, 16.6f); lineTo(13.1f, 18.8f)
+                lineTo(14.5f, 17.4f); lineTo(12.3f, 15.2f); lineTo(19.7f, 7.8f)
+                close()
+            }
+        }
+    }
+
+    val Finisher: ImageVector by lazy {
+        vec("Finisher") {
+            path(fill = fill) {
+                // Crossed plunging twin daggers icon
+                moveTo(19.8f, 3.0f); lineTo(16.8f, 3.6f); lineTo(12.0f, 8.4f)
+                lineTo(7.2f, 3.6f); lineTo(4.2f, 3.0f); lineTo(4.8f, 6.0f)
+                lineTo(9.6f, 10.8f); lineTo(5.8f, 14.6f); lineTo(4.4f, 13.2f)
+                lineTo(3.0f, 14.6f); lineTo(5.1f, 16.7f); lineTo(3.2f, 18.6f)
+                lineTo(5.4f, 20.8f); lineTo(7.3f, 18.9f); lineTo(9.4f, 21.0f)
+                lineTo(10.8f, 19.6f); lineTo(9.4f, 18.2f); lineTo(12.0f, 15.6f)
+                lineTo(14.6f, 18.2f); lineTo(13.2f, 19.6f); lineTo(14.6f, 21.0f)
+                lineTo(16.7f, 18.9f); lineTo(18.6f, 20.8f); lineTo(20.8f, 18.6f)
+                lineTo(18.9f, 16.7f); lineTo(21.0f, 14.6f); lineTo(19.6f, 13.2f)
+                lineTo(18.2f, 14.6f); lineTo(14.4f, 10.8f); lineTo(19.2f, 6.0f)
+                close()
+            }
+        }
+    }
+
+    val SpinKick: ImageVector by lazy {
+        vec("SpinKick") {
+            path(fill = fill) {
+                // High dynamic martial-arts side kick + curved motion arcs (mockup style)
+                moveTo(7.8f, 3.8f); curveToRelative(-1.15f, 0f, -2.05f, 0.9f, -2.05f, 2.05f)
+                reflectiveCurveToRelative(0.9f, 2.05f, 2.05f, 2.05f)
+                reflectiveCurveToRelative(2.05f, -0.9f, 2.05f, -2.05f)
+                reflectiveCurveToRelative(-0.9f, -2.05f, -2.05f, -2.05f); close()
+                // Torso, bracing left leg, arms, and extended high kick leg
+                moveTo(9.4f, 8.6f); lineToRelative(-3.4f, -0.6f)
+                lineToRelative(-2.0f, 3.8f); lineToRelative(1.7f, 0.9f); lineToRelative(1.4f, -2.4f)
+                lineToRelative(1.4f, 1.4f); lineToRelative(-2.6f, 8.3f); lineToRelative(2.3f, 0.7f)
+                lineToRelative(2.5f, -7.2f); lineToRelative(9.8f, -3.1f)
+                curveToRelative(0.8f, -0.25f, 1.2f, -1.05f, 0.95f, -1.8f)
+                curveToRelative(-0.25f, -0.75f, -1.05f, -1.15f, -1.85f, -0.9f)
+                lineToRelative(-7.9f, 2.3f); lineToRelative(-1.0f, -1.2f)
+                lineToRelative(2.8f, -0.9f); lineToRelative(-0.5f, -1.7f); close()
+                // Dual curved kick sweep streaks underneath leg
+                moveTo(12.2f, 16.0f)
+                curveToRelative(3.4f, -0.3f, 6.2f, -2.0f, 7.9f, -4.6f)
+                lineToRelative(1.3f, 0.85f)
+                curveToRelative(-1.95f, 3.05f, -5.2f, 5.05f, -9.05f, 5.45f); close()
+                moveTo(12.8f, 19.2f)
+                curveToRelative(2.8f, -0.25f, 5.15f, -1.55f, 6.65f, -3.65f)
+                lineToRelative(1.1f, 0.75f)
+                curveToRelative(-1.7f, 2.45f, -4.45f, 3.95f, -7.6f, 4.25f); close()
+            }
+        }
+    }
+
+    val DustPouch: ImageVector by lazy {
+        vec("DustPouch") {
+            path(fill = fill, pathFillType = PathFillType.EvenOdd) {
+                // Drawstring tied leather dust pouch silhouette matching left-side mockup icon
+                moveTo(9.2f, 3.6f); lineTo(14.8f, 3.6f); lineTo(13.8f, 6.8f); lineTo(10.2f, 6.8f); close()
+                moveTo(9.6f, 7.6f); horizontalLineToRelative(4.8f); verticalLineToRelative(1.2f)
+                horizontalLineTo(9.6f); close()
+                moveTo(9.5f, 9.5f); horizontalLineToRelative(5.0f)
+                curveToRelative(2.9f, 1.3f, 4.5f, 3.9f, 4.5f, 6.6f)
+                curveToRelative(0f, 3.1f, -2.6f, 4.9f, -7.0f, 4.9f)
+                reflectiveCurveToRelative(-7.0f, -1.8f, -7.0f, -4.9f)
+                curveToRelative(0f, -2.7f, 1.6f, -5.3f, 4.5f, -6.6f); close()
+                // Subtle cord highlight knot cutout
+                moveTo(11.3f, 12.2f); horizontalLineToRelative(1.4f); verticalLineToRelative(2.8f)
+                horizontalLineToRelative(-1.4f); close()
+            }
+        }
+    }
+
+    val CrossedBlades: ImageVector by lazy {
+        vec("CrossedBlades") {
+            path(fill = fill) {
+                // First sword (bottom-left hilt to top-right tip)
+                moveTo(19.6f, 3.4f); lineTo(15.6f, 4.4f); lineTo(8.5f, 11.5f)
+                lineTo(6.6f, 9.6f); lineTo(5.2f, 11.0f); lineTo(7.1f, 12.9f)
+                lineTo(3.8f, 16.2f); lineTo(2.9f, 19.3f); lineTo(4.7f, 21.1f)
+                lineTo(7.8f, 20.2f); lineTo(11.1f, 16.9f); lineTo(13.0f, 18.8f)
+                lineTo(14.4f, 17.4f); lineTo(12.5f, 15.5f); lineTo(19.6f, 8.4f); close()
+                // Second sword (bottom-right hilt to top-left tip)
+                moveTo(4.4f, 3.4f); lineTo(8.4f, 4.4f); lineTo(15.5f, 11.5f)
+                lineTo(17.4f, 9.6f); lineTo(18.8f, 11.0f); lineTo(16.9f, 12.9f)
+                lineTo(20.2f, 16.2f); lineTo(21.1f, 19.3f); lineTo(19.3f, 21.1f)
+                lineTo(16.2f, 20.2f); lineTo(12.9f, 16.9f); lineTo(11.0f, 18.8f)
+                lineTo(9.6f, 17.4f); lineTo(11.5f, 15.5f); lineTo(4.4f, 8.4f); close()
+            }
+        }
+    }
+
+    val WallLean: ImageVector by lazy {
+        vec("WallLean") {
+            path(fill = fill, pathFillType = PathFillType.EvenOdd) {
+                // Standing figure leaning hand against notched vertical stone wall (mockup style)
+                moveTo(7.4f, 3.6f); curveToRelative(-1.05f, 0f, -1.9f, 0.85f, -1.9f, 1.9f)
+                reflectiveCurveToRelative(0.85f, 1.9f, 1.9f, 1.9f)
+                reflectiveCurveToRelative(1.9f, -0.85f, 1.9f, -1.9f)
+                reflectiveCurveToRelative(-0.85f, -1.9f, -1.9f, -1.9f); close()
+                moveTo(7.4f, 8.2f); lineToRelative(5.6f, 0.6f); verticalLineToRelative(2.1f)
+                lineToRelative(-3.4f, -0.2f); verticalLineToRelative(4.2f)
+                lineToRelative(1.6f, 5.4f); lineToRelative(-2.0f, 0.5f)
+                lineToRelative(-1.4f, -4.4f); lineToRelative(-1.4f, 4.4f); lineToRelative(-2.0f, -0.5f)
+                lineToRelative(1.6f, -5.4f); verticalLineToRelative(-5.1f)
+                curveToRelative(0f, -0.9f, 0.6f, -1.6f, 1.4f, -1.6f); close()
+                // Notched wall column on right
+                moveTo(14.5f, 3.2f); horizontalLineToRelative(3.6f); verticalLineToRelative(17.6f)
+                horizontalLineToRelative(-3.6f); close()
+                moveTo(15.6f, 5.8f); horizontalLineToRelative(2.5f); verticalLineToRelative(1.5f)
+                horizontalLineToRelative(-2.5f); close()
+                moveTo(15.6f, 10.6f); horizontalLineToRelative(2.5f); verticalLineToRelative(1.5f)
+                horizontalLineToRelative(-2.5f); close()
+                moveTo(15.6f, 15.4f); horizontalLineToRelative(2.5f); verticalLineToRelative(1.5f)
+                horizontalLineToRelative(-2.5f); close()
+            }
+        }
+    }
+
+    val CrouchStealth: ImageVector by lazy {
+        vec("CrouchStealth") {
+            path(fill = fill) {
+                // Crouching stealth figure silhouette matching bottom-left medallion
+                moveTo(9.0f, 4.2f); curveToRelative(-1.05f, 0f, -1.9f, 0.85f, -1.9f, 1.9f)
+                reflectiveCurveToRelative(0.85f, 1.9f, 1.9f, 1.9f)
+                reflectiveCurveToRelative(1.9f, -0.85f, 1.9f, -1.9f)
+                reflectiveCurveToRelative(-0.85f, -1.9f, -1.9f, -1.9f); close()
+                moveTo(10.6f, 8.8f); lineToRelative(-3.2f, 0.4f)
+                curveToRelative(-0.7f, 0.1f, -1.3f, 0.6f, -1.5f, 1.3f)
+                lineToRelative(-1.1f, 3.5f); lineToRelative(1.8f, 0.6f)
+                lineToRelative(0.8f, -2.3f); lineToRelative(1.0f, 0.5f)
+                lineToRelative(-2.3f, 4.0f); lineToRelative(1.2f, 3.8f); lineToRelative(2.0f, -0.6f)
+                lineToRelative(-0.9f, -2.7f); lineToRelative(2.2f, -2.8f)
+                lineToRelative(2.4f, 1.5f); lineToRelative(-0.8f, 4.3f); lineToRelative(2.0f, 0.4f)
+                lineToRelative(1.1f, -5.6f); lineToRelative(-3.2f, -2.2f)
+                lineToRelative(2.3f, -1.4f); lineToRelative(-0.9f, -1.6f)
+                lineToRelative(-2.9f, 1.4f); close()
+                // Subtle low crouch stance bar beneath
+                moveTo(16.6f, 12.2f); lineToRelative(2.2f, -2.8f); lineToRelative(2.2f, 2.8f)
+                horizontalLineToRelative(-1.3f); verticalLineToRelative(6.8f); horizontalLineToRelative(-1.8f)
+                verticalLineToRelative(-6.8f); close()
+            }
+        }
+    }
+
     private inline fun vec(name: String, block: ImageVector.Builder.() -> Unit): ImageVector {
         return ImageVector.Builder(
             name = name,

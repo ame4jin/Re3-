@@ -40,20 +40,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerId
@@ -68,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.R
 import com.example.game.ContextPrompt
 import com.example.game.GameEngine
@@ -103,17 +111,18 @@ fun StealthHud(
     engine: GameEngine,
     snapshot: HudSnapshot,
     settings: GameSettings,
+    onToggleWeapons: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var sprintHeld by remember { mutableStateOf(false) }
     var activeLookPos by remember { mutableStateOf<Offset?>(null) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val compactWidth = maxWidth < 520.dp
-        val joystickSize = if (compactWidth) 114.dp else 132.dp
-        val primaryBtnSize = if (compactWidth) 60.dp else 70.dp
+        val compactWidth = maxWidth < 520.dp || maxHeight < 420.dp
+        val joystickSize = if (compactWidth) 114.dp else 138.dp
+        val primaryBtnSize = if (compactWidth) 62.dp else 72.dp
         val secondaryBtnSize = if (compactWidth) 50.dp else 56.dp
+        val leftMedallionSize = if (compactWidth) 48.dp else 54.dp
         val camCd = stringResource(R.string.cd_camera_pad)
 
         // Full-screen true MULTI-TOUCH camera look layer:
@@ -180,7 +189,7 @@ fun StealthHud(
             }
         }
 
-        // Subtle vignette edge framing around top/bottom for readability over twilight sky
+        // Subtle vignette edge framing around top/bottom for readability over dusk sky
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -188,7 +197,7 @@ fun StealthHud(
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0x660B0D12), Color.Transparent)
+                        listOf(Color(0x78090B10), Color.Transparent)
                     )
                 )
         )
@@ -205,41 +214,78 @@ fun StealthHud(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top-Left: Compact title & optional live telemetry
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(
-                        color = CharcoalSurface,
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, SlateBorder)
+                // Top-Left: Compact forged iron badge, optional telemetry, plus stacked Dust & Blades medallions (mockup layout!)
+                val isAimingTopLeft = snapshot.isAimingDustBag
+                val dustTopIcon = if (isAimingTopLeft) Icons.Rounded.Close else StealthIcons.DustPouch
+                val dustTopLabel = if (isAimingTopLeft) {
+                    stringResource(R.string.hud_dust_cancel)
+                } else {
+                    stringResource(R.string.action_dust)
+                }
+                val dustTopColor = if (isAimingTopLeft) MistText else DustSand
+                val bladesOut = settings.weaponsDrawn
+                val sheathColor = if (bladesOut) StealthDetected else BrassPrimary
+
+                Column(verticalArrangement = Arrangement.spacedBy(if (compactWidth) 5.dp else 8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            color = Color(0xCC1B1E24),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF686F7A))
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(BrassPrimary)
-                            )
-                            Text(
-                                text = stringResource(R.string.app_name).uppercase(Locale.getDefault()),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontFamily = com.example.ui.theme.CinzelFontFamily,
-                                    letterSpacing = 1.4.sp
-                                ),
-                                color = ParchmentText
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(BrassPrimary)
+                                )
+                                Text(
+                                    text = stringResource(R.string.app_name).uppercase(Locale.getDefault()),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = com.example.ui.theme.CinzelFontFamily,
+                                        letterSpacing = 1.4.sp
+                                    ),
+                                    color = ParchmentText
+                                )
+                            }
+                        }
+
+                        if (settings.showTelemetry) {
+                            TelemetryChip(snapshot = snapshot)
                         }
                     }
 
-                    if (settings.showTelemetry) {
-                        TelemetryChip(snapshot = snapshot)
-                    }
+                    // Stacked left-side forged iron medallions matching the mockup's Bag & Crossed Swords!
+                    TapActionButton(
+                        icon = dustTopIcon,
+                        label = dustTopLabel,
+                        size = leftMedallionSize,
+                        active = isAimingTopLeft,
+                        activeColor = dustTopColor,
+                        onClick = { engine.toggleDustBagAimOrThrow() },
+                        modifier = Modifier.testTag("dust_bag_button")
+                    )
+
+                    TapActionButton(
+                        icon = StealthIcons.CrossedBlades,
+                        label = stringResource(if (bladesOut) R.string.action_sheathe else R.string.action_draw),
+                        size = leftMedallionSize,
+                        active = bladesOut,
+                        activeColor = sheathColor,
+                        onClick = onToggleWeapons,
+                        modifier = Modifier.testTag("sheathe_toggle_button")
+                    )
                 }
 
                 // Top-Center: Stealth Visibility Eye Pill
@@ -250,9 +296,9 @@ fun StealthHud(
                     modifier = Modifier.testTag("stealth_indicator_pill")
                 )
 
-                // Top-Right: Shoulder Swap, Recenter, Reset, Settings
+                // Top-Right: Shoulder Swap, Lock-On, Reset, Settings (with corner filigree plaque)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TopIconControl(
@@ -262,14 +308,13 @@ fun StealthHud(
                         onClick = { engine.toggleShoulder() },
                         testTag = "shoulder_swap_button"
                     )
-                    if (!compactWidth) {
-                        TopIconControl(
-                            icon = StealthIcons.CenterFocusStrong,
-                            contentDescription = stringResource(R.string.action_recenter),
-                            onClick = { engine.recenterCamera() },
-                            testTag = "recenter_camera_button"
-                        )
-                    }
+                    TopIconControl(
+                        icon = StealthIcons.CenterFocusStrong,
+                        contentDescription = stringResource(R.string.action_lock_on),
+                        active = snapshot.isEnemyLockedOn,
+                        onClick = { engine.toggleEnemyLockOn() },
+                        testTag = "lock_on_button"
+                    )
                     TopIconControl(
                         icon = Icons.Rounded.Refresh,
                         contentDescription = stringResource(R.string.action_reset),
@@ -279,6 +324,7 @@ fun StealthHud(
                     TopIconControl(
                         icon = Icons.Rounded.Settings,
                         contentDescription = stringResource(R.string.action_settings),
+                        isCornerCrest = true,
                         onClick = onOpenSettings,
                         testTag = "settings_button"
                     )
@@ -326,7 +372,7 @@ fun StealthHud(
                     border = androidx.compose.foundation.BorderStroke(1.2.dp, aimAccent),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 26.dp)
+                        .padding(bottom = 72.dp)
                         .minimumInteractiveComponentSize()
                         .clickable { engine.cancelDustBagAim() }
                         .testTag("cancel_aim_button")
@@ -350,16 +396,20 @@ fun StealthHud(
                     }
                 }
             } else if (snapshot.contextPrompt != ContextPrompt.NONE) {
-                // Context Climb/Vault/Cover/Dash/Turn hint chip floating gently near lower center
+                // Context Climb/Vault/Cover/Dash/Turn/Sweep hint chip floating gently near lower center
                 val promptAccent = when (snapshot.contextPrompt) {
                     ContextPrompt.COVER, ContextPrompt.CORNER_TURN -> BrassPrimary
                     ContextPrompt.COVER_DASH -> CoverDashYellow
+                    ContextPrompt.HELL_SWEEP -> StealthDetected
+                    ContextPrompt.FINISHER -> if (snapshot.finisherIsLethal) StealthDetected else BrassPrimary
                     else -> ClimbCyan
                 }
                 val promptIcon = when (snapshot.contextPrompt) {
                     ContextPrompt.COVER -> StealthIcons.Shield
                     ContextPrompt.CORNER_TURN -> if (snapshot.cornerTurnRight) StealthIcons.TurnRight else StealthIcons.TurnLeft
                     ContextPrompt.COVER_DASH -> Icons.AutoMirrored.Rounded.ArrowForward
+                    ContextPrompt.HELL_SWEEP -> StealthIcons.HellSweep
+                    ContextPrompt.FINISHER -> StealthIcons.Finisher
                     else -> StealthIcons.FilterHdr
                 }
                 val promptText = when (snapshot.contextPrompt) {
@@ -368,26 +418,35 @@ fun StealthHud(
                     ContextPrompt.COVER -> stringResource(R.string.hud_cover_prompt)
                     ContextPrompt.CORNER_TURN -> stringResource(R.string.hud_corner_turn_prompt)
                     ContextPrompt.COVER_DASH -> stringResource(R.string.hud_cover_dash_prompt, snapshot.coverDashDistMeters)
+                    ContextPrompt.HELL_SWEEP -> stringResource(R.string.hud_hell_sweep_prompt, snapshot.hellSweepDistMeters)
+                    ContextPrompt.FINISHER -> if (snapshot.finisherIsLethal) {
+                        stringResource(R.string.hud_finisher_lethal_prompt, snapshot.finisherDistMeters)
+                    } else {
+                        stringResource(R.string.hud_finisher_ko_prompt, snapshot.finisherDistMeters)
+                    }
                     ContextPrompt.NONE -> ""
                 }
                 val chipClickable = snapshot.contextPrompt == ContextPrompt.COVER_DASH ||
-                    snapshot.contextPrompt == ContextPrompt.CORNER_TURN
+                    snapshot.contextPrompt == ContextPrompt.CORNER_TURN ||
+                    snapshot.contextPrompt == ContextPrompt.HELL_SWEEP ||
+                    snapshot.contextPrompt == ContextPrompt.FINISHER
                 Surface(
                     color = CharcoalSurface,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(1.2.dp, promptAccent),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 26.dp)
+                        .padding(bottom = 72.dp)
                         .then(
                             if (chipClickable) {
                                 Modifier
                                     .minimumInteractiveComponentSize()
                                     .clickable {
-                                        if (snapshot.contextPrompt == ContextPrompt.CORNER_TURN) {
-                                            engine.triggerCornerTurn()
-                                        } else {
-                                            engine.triggerCoverDash()
+                                        when (snapshot.contextPrompt) {
+                                            ContextPrompt.CORNER_TURN -> engine.triggerCornerTurn()
+                                            ContextPrompt.HELL_SWEEP -> engine.triggerHellSweep()
+                                            ContextPrompt.FINISHER -> engine.triggerFinisher()
+                                            else -> engine.triggerCoverDash()
                                         }
                                     }
                             } else Modifier
@@ -429,10 +488,10 @@ fun StealthHud(
                 snapshot.canCoverDash ||
                 snapshot.canCornerTurn
             val coverBtnIcon = when {
-                isAimingBomb -> StealthIcons.BlurOn
+                isAimingBomb -> StealthIcons.DustPouch
                 snapshot.canCornerTurn -> if (snapshot.cornerTurnRight) StealthIcons.TurnRight else StealthIcons.TurnLeft
                 snapshot.canCoverDash -> Icons.AutoMirrored.Rounded.ArrowForward
-                else -> StealthIcons.Shield
+                else -> StealthIcons.WallLean
             }
             val coverBtnLabel = when {
                 isAimingBomb -> stringResource(R.string.action_fire)
@@ -448,46 +507,41 @@ fun StealthHud(
                 snapshot.isWallLeaning -> BrassPrimary
                 else -> StealthHidden
             }
-            val dustBtnIcon = if (isAimingBomb) Icons.Rounded.Close else StealthIcons.BlurOn
-            val dustBtnLabel = if (isAimingBomb) {
-                stringResource(R.string.hud_dust_cancel)
-            } else {
-                stringResource(R.string.action_dust)
-            }
-            val dustBtnColor = if (isAimingBomb) MistText else DustSand
 
-            // ===== CLASSIC CONTROLS: Left Movement Joystick + Right Action Arc, open screen orbits camera =====
-            VirtualJoystick(
-                size = joystickSize,
-                isCrouching = snapshot.isCrouching,
-                isSprinting = snapshot.isSprinting,
-                onMove = { x, y -> engine.setJoystick(x, y) },
+            // ===== CROUCH ABOVE LEFT COMPASS-ROSE JOYSTICK & RIGHT IRON MEDALLIONS =====
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compactWidth) 5.dp else 8.dp),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 6.dp, bottom = 8.dp)
-                    .testTag("movement_joystick")
-            )
+                    .padding(start = 8.dp, bottom = 6.dp)
+            ) {
+                TapActionButton(
+                    icon = if (snapshot.isLowCeiling) StealthIcons.Lock else StealthIcons.CrouchStealth,
+                    label = stringResource(R.string.action_crouch),
+                    size = secondaryBtnSize,
+                    active = snapshot.isCrouching,
+                    activeColor = StealthHidden,
+                    onClick = { engine.toggleCrouch() },
+                    modifier = Modifier.testTag("crouch_button")
+                )
+
+                VirtualJoystick(
+                    size = joystickSize,
+                    isCrouching = snapshot.isCrouching,
+                    isSprinting = snapshot.isSprinting,
+                    onMove = { x, y -> engine.setJoystick(x, y) },
+                    modifier = Modifier.testTag("movement_joystick")
+                )
+            }
 
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 6.dp, bottom = 8.dp)
-                    .width(if (compactWidth) 216.dp else 244.dp)
-                    .height(if (compactWidth) 142.dp else 160.dp)
+                    .width(if (compactWidth) 268.dp else 306.dp)
+                    .height(if (compactWidth) 164.dp else 180.dp)
             ) {
-                TapActionButton(
-                    icon = dustBtnIcon,
-                    label = dustBtnLabel,
-                    size = secondaryBtnSize,
-                    active = snapshot.isAimingDustBag,
-                    activeColor = dustBtnColor,
-                    onClick = { engine.toggleDustBagAimOrThrow() },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 6.dp, top = 18.dp)
-                        .testTag("dust_bag_button")
-                )
-
                 if (showCoverButton) {
                     TapActionButton(
                         icon = coverBtnIcon,
@@ -497,56 +551,79 @@ fun StealthHud(
                         activeColor = coverBtnColor,
                         onClick = { engine.toggleWallCover() },
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(start = 8.dp)
+                            .align(Alignment.TopEnd)
+                            .padding(end = 6.dp, top = 6.dp)
                             .testTag("cover_button")
                     )
                 }
 
-                HoldActionButton(
-                    icon = StealthIcons.DirectionsRun,
-                    label = stringResource(R.string.action_sprint),
-                    size = secondaryBtnSize,
-                    active = sprintHeld || snapshot.isSprinting,
-                    activeColor = BrassPrimary,
-                    onHeldChange = { held ->
-                        sprintHeld = held
-                        engine.setSprintHeld(held)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 4.dp)
-                        .testTag("sprint_button")
-                )
+                val kickBtnSize = if (compactWidth) 54.dp else 60.dp
+                if (!isAimingBomb && snapshot.actionState != PlayerActionState.CLIMB && snapshot.actionState != PlayerActionState.MANTLE) {
+                    if (snapshot.canFinisher) {
+                        val finColor = if (snapshot.finisherIsLethal) StealthDetected else BrassPrimary
+                        TapActionButton(
+                            icon = StealthIcons.Finisher,
+                            label = stringResource(if (snapshot.finisherIsLethal) R.string.action_finish else R.string.action_ko),
+                            size = kickBtnSize,
+                            active = true,
+                            activeColor = finColor,
+                            emphasized = true,
+                            onClick = { engine.triggerFinisher() },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = primaryBtnSize + kickBtnSize + 24.dp, bottom = 10.dp)
+                                .testTag("finisher_button")
+                        )
+                    } else {
+                        val sweepReady = snapshot.canHellSweep
+                        val sweepActive = sweepReady || snapshot.isHellSweeping
+                        TapActionButton(
+                            icon = StealthIcons.HellSweep,
+                            label = stringResource(R.string.action_sweep),
+                            size = kickBtnSize,
+                            active = sweepActive,
+                            activeColor = StealthDetected,
+                            emphasized = sweepReady,
+                            enabled = sweepReady,
+                            onClick = { engine.triggerHellSweep() },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = primaryBtnSize + kickBtnSize + 24.dp, bottom = 10.dp)
+                                .testTag("hell_sweep_button")
+                        )
+                    }
 
-                TapActionButton(
-                    icon = if (snapshot.isLowCeiling) StealthIcons.Lock else StealthIcons.AccessibilityNew,
-                    label = stringResource(R.string.action_crouch),
-                    size = secondaryBtnSize,
-                    active = snapshot.isCrouching,
-                    activeColor = StealthHidden,
-                    onClick = { engine.toggleCrouch() },
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = 2.dp, start = 48.dp)
-                        .testTag("crouch_button")
-                )
-
-                if (isClimbContext) {
+                    val kickReady = snapshot.canSpinKick
+                    val kickActive = kickReady || snapshot.isSpinKicking
                     TapActionButton(
-                        icon = StealthIcons.FilterHdr,
-                        label = when (snapshot.contextPrompt) {
-                            ContextPrompt.CLIMB -> stringResource(R.string.action_climb)
-                            else -> stringResource(R.string.hud_vault_prompt)
-                        },
-                        size = primaryBtnSize,
-                        active = true,
-                        activeColor = ClimbCyan,
-                        emphasized = true,
-                        onClick = { engine.triggerJumpOrClimb() },
+                        icon = StealthIcons.SpinKick,
+                        label = stringResource(R.string.action_kick),
+                        size = kickBtnSize,
+                        active = kickActive,
+                        activeColor = BrassPrimary,
+                        emphasized = kickReady,
+                        enabled = kickReady,
+                        onClick = { engine.triggerSpinKick() },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .testTag("jump_climb_button")
+                            .padding(end = primaryBtnSize + 12.dp, bottom = 6.dp)
+                            .testTag("kick_attack_button")
+                    )
+                }
+
+                if (!isAimingBomb) {
+                    HoldActionButton(
+                        icon = StealthIcons.DirectionsRun,
+                        label = stringResource(R.string.action_sprint),
+                        size = primaryBtnSize,
+                        active = snapshot.isSprinting || isClimbContext || snapshot.actionState == PlayerActionState.BACK_JUMP,
+                        activeColor = if (isClimbContext) ClimbCyan else BrassPrimary,
+                        emphasized = isClimbContext || snapshot.isSprinting || snapshot.actionState == PlayerActionState.BACK_JUMP,
+                        onHoldChange = { held -> engine.setSprintHeld(held) },
+                        onTap = { engine.triggerBackJump() },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .testTag("sprint_run_button")
                     )
                 }
             }
@@ -567,6 +644,11 @@ private fun TelemetryChip(snapshot: HudSnapshot) {
         PlayerActionState.WALL_LEAN -> stringResource(R.string.hud_state_cover)
         PlayerActionState.WALL_LEAN_CROUCH -> stringResource(R.string.hud_state_cover_crouch)
         PlayerActionState.COVER_DASH -> stringResource(R.string.hud_state_cover_dash)
+        PlayerActionState.HELL_SWEEP -> stringResource(R.string.hud_state_hell_sweep)
+        PlayerActionState.SPIN_KICK -> stringResource(R.string.hud_state_spin_kick)
+        PlayerActionState.FINISHER -> stringResource(R.string.hud_state_finisher)
+        PlayerActionState.STEP_UP -> stringResource(R.string.hud_state_step)
+        PlayerActionState.BACK_JUMP -> stringResource(R.string.hud_state_back_jump)
         PlayerActionState.JUMP, PlayerActionState.FALL -> stringResource(R.string.hud_state_air)
     }
     Surface(
@@ -583,9 +665,10 @@ private fun TelemetryChip(snapshot: HudSnapshot) {
                 text = stateLabel,
                 style = MaterialTheme.typography.labelSmall,
                 color = when (snapshot.actionState) {
-                    PlayerActionState.RUN, PlayerActionState.WALL_LEAN -> BrassPrimary
+                    PlayerActionState.RUN, PlayerActionState.WALL_LEAN, PlayerActionState.SPIN_KICK, PlayerActionState.BACK_JUMP -> BrassPrimary
                     PlayerActionState.COVER_DASH -> CoverDashYellow
-                    PlayerActionState.CLIMB, PlayerActionState.MANTLE -> ClimbCyan
+                    PlayerActionState.HELL_SWEEP, PlayerActionState.FINISHER -> StealthDetected
+                    PlayerActionState.CLIMB, PlayerActionState.MANTLE, PlayerActionState.STEP_UP -> ClimbCyan
                     PlayerActionState.CROUCH_IDLE, PlayerActionState.CROUCH_WALK, PlayerActionState.WALL_LEAN_CROUCH -> StealthHidden
                     else -> ParchmentText
                 }
@@ -706,36 +789,50 @@ private fun TopIconControl(
     icon: ImageVector,
     contentDescription: String,
     badgeText: String? = null,
+    active: Boolean = false,
+    isCornerCrest: Boolean = false,
     onClick: () -> Unit,
     testTag: String
 ) {
-    Surface(
-        color = CharcoalSurface,
-        shape = CircleShape,
-        border = androidx.compose.foundation.BorderStroke(1.dp, SlateBorder)
+    val activeAccent = if (active) StealthDetected else BrassPrimary
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .drawBehind {
+                if (isCornerCrest) {
+                    drawCornerCrestBacking(center = Offset(size.width * 0.5f, size.height * 0.5f), radius = size.minDimension * 0.56f)
+                }
+                drawIronMedallion(
+                    center = Offset(size.width * 0.5f, size.height * 0.5f),
+                    radius = size.minDimension * 0.43f,
+                    active = active,
+                    emphasized = false,
+                    activeColor = activeAccent,
+                    withRivets = false
+                )
+            }
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            IconButton(
-                onClick = onClick,
-                modifier = Modifier.testTag(testTag)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    tint = ParchmentText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            if (badgeText != null) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                    color = BrassPrimary,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 6.dp, bottom = 5.dp)
-                )
-            }
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.testTag(testTag)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (active) activeAccent else Color(0xFFF2EEE6),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        if (badgeText != null) {
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                color = BrassPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 6.dp, bottom = 5.dp)
+            )
         }
     }
 }
@@ -749,13 +846,13 @@ private fun VirtualJoystick(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val maxRadiusPx = with(density) { (size * 0.36f).toPx() }
+    val maxRadiusPx = with(density) { (size * 0.33f).toPx() }
     var knobOffset by remember { mutableStateOf(Offset.Zero) }
     val ringAccent by animateColorAsState(
         when {
             isSprinting -> BrassPrimary
             isCrouching -> StealthHidden
-            else -> ParchmentText.copy(alpha = 0.72f)
+            else -> Color(0xFFD5D9E0)
         },
         label = "joy_accent"
     )
@@ -792,43 +889,151 @@ private fun VirtualJoystick(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val c = Offset(this.size.width * 0.5f, this.size.height * 0.5f)
-            val outerR = this.size.minDimension * 0.48f
-            drawCircle(color = Color(0x78141820), radius = outerR, center = c)
+            val ringR = this.size.minDimension * 0.39f
+            val spikePath = Path()
+
+            // 8 forged medieval compass-rose points projecting from the iron wheel
+            for (i in 0 until 8) {
+                val angleRad = Math.toRadians(i * 45.0 - 90.0)
+                val isMajor = i % 2 == 0
+                val baseR = ringR * 0.96f
+                val tipR = ringR * (if (isMajor) 1.24f else 1.13f)
+                val halfSpreadRad = Math.toRadians(if (isMajor) 9.5 else 6.8)
+                val tip = Offset(
+                    c.x + (cos(angleRad) * tipR).toFloat(),
+                    c.y + (sin(angleRad) * tipR).toFloat()
+                )
+                val leftBase = Offset(
+                    c.x + (cos(angleRad - halfSpreadRad) * baseR).toFloat(),
+                    c.y + (sin(angleRad - halfSpreadRad) * baseR).toFloat()
+                )
+                val rightBase = Offset(
+                    c.x + (cos(angleRad + halfSpreadRad) * baseR).toFloat(),
+                    c.y + (sin(angleRad + halfSpreadRad) * baseR).toFloat()
+                )
+                val midBase = Offset(
+                    c.x + (cos(angleRad) * baseR).toFloat(),
+                    c.y + (sin(angleRad) * baseR).toFloat()
+                )
+
+                // Dark bevel shadow facet
+                spikePath.reset()
+                spikePath.moveTo(tip.x, tip.y)
+                spikePath.lineTo(rightBase.x, rightBase.y)
+                spikePath.lineTo(midBase.x, midBase.y)
+                spikePath.close()
+                drawPath(spikePath, color = Color(0xFF2B2F37))
+
+                // Bright pewter highlight facet
+                spikePath.reset()
+                spikePath.moveTo(tip.x, tip.y)
+                spikePath.lineTo(leftBase.x, leftBase.y)
+                spikePath.lineTo(midBase.x, midBase.y)
+                spikePath.close()
+                drawPath(spikePath, color = Color(0xFF888F9C))
+
+                // Crisp dark iron outline around each compass spike
+                spikePath.reset()
+                spikePath.moveTo(tip.x, tip.y)
+                spikePath.lineTo(leftBase.x, leftBase.y)
+                spikePath.lineTo(rightBase.x, rightBase.y)
+                spikePath.close()
+                drawPath(spikePath, color = Color(0xFF101216), style = Stroke(width = 1.2.dp.toPx()))
+            }
+
+            // Translucent dark interior dish
             drawCircle(
-                color = ringAccent.copy(alpha = 0.42f),
-                radius = outerR,
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x66121419), Color(0xAA191C22)),
+                    center = c,
+                    radius = ringR
+                ),
+                radius = ringR,
+                center = c
+            )
+
+            // Brushed metallic outer wheel rim with recessed dark inner groove
+            drawCircle(
+                color = Color(0xFF101216),
+                radius = ringR,
                 center = c,
-                style = Stroke(width = 1.6.dp.toPx())
+                style = Stroke(width = 9.dp.toPx())
             )
             drawCircle(
-                color = Color(0x30F3ECE0),
-                radius = outerR * 0.62f,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF8C929F), Color(0xFF474C56), Color(0xFF22252C)),
+                    start = Offset(c.x - ringR, c.y - ringR),
+                    end = Offset(c.x + ringR, c.y + ringR)
+                ),
+                radius = ringR,
                 center = c,
-                style = Stroke(width = 1.dp.toPx())
+                style = Stroke(width = 6.5.dp.toPx())
             )
+            drawCircle(
+                color = ringAccent.copy(alpha = if (isSprinting || isCrouching) 0.70f else 0.25f),
+                radius = ringR * 0.87f,
+                center = c,
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+
+            // Subtle cardinal tick marks inside the ring
             for (i in JOYSTICK_TICK_DIRS.indices) {
                 val dir = JOYSTICK_TICK_DIRS[i]
                 drawLine(
-                    color = ringAccent.copy(alpha = 0.45f),
-                    start = c + dir * (outerR * 0.80f),
-                    end = c + dir * (outerR * 0.94f),
-                    strokeWidth = 2.dp.toPx(),
+                    color = ringAccent.copy(alpha = 0.55f),
+                    start = c + dir * (ringR * 0.56f),
+                    end = c + dir * (ringR * 0.80f),
+                    strokeWidth = 1.8.dp.toPx(),
                     cap = StrokeCap.Round
                 )
             }
+
+            // Domed 3D iron shield-boss thumb knob with 4 collar rivets
             val knobCenter = c + knobOffset
-            drawCircle(color = Color(0xAA11141A), radius = outerR * 0.34f, center = knobCenter)
+            val knobR = ringR * 0.42f
             drawCircle(
-                color = ringAccent,
-                radius = outerR * 0.34f,
-                center = knobCenter,
-                style = Stroke(width = 2.2.dp.toPx())
+                color = Color(0x88000000),
+                radius = knobR + 2.dp.toPx(),
+                center = knobCenter + Offset(0f, 2.dp.toPx())
             )
             drawCircle(
-                color = ringAccent.copy(alpha = 0.25f),
-                radius = outerR * 0.22f,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF7B818E), Color(0xFF2E323A)),
+                    start = knobCenter - Offset(knobR, knobR),
+                    end = knobCenter + Offset(knobR, knobR)
+                ),
+                radius = knobR,
                 center = knobCenter
             )
+            drawCircle(
+                color = Color(0xFF101216),
+                radius = knobR,
+                center = knobCenter,
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF9EA5B2), Color(0xFF474C55), Color(0xFF191C22)),
+                    center = knobCenter - Offset(knobR * 0.28f, knobR * 0.28f),
+                    radius = knobR * 1.1f
+                ),
+                radius = knobR * 0.72f,
+                center = knobCenter
+            )
+            drawCircle(
+                color = ringAccent.copy(alpha = 0.55f),
+                radius = knobR * 0.72f,
+                center = knobCenter,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+            val rivetR = knobR * 0.86f
+            for (d in JOYSTICK_TICK_DIRS) {
+                drawCircle(
+                    color = Color(0xFFD6DCE6),
+                    radius = 1.3.dp.toPx(),
+                    center = knobCenter + d * rivetR
+                )
+            }
         }
     }
 }
@@ -841,48 +1046,49 @@ private fun TapActionButton(
     active: Boolean,
     activeColor: Color,
     emphasized: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bgColor by animateColorAsState(
-        if (active) activeColor.copy(alpha = 0.28f) else CharcoalSurface,
-        label = "btn_bg"
-    )
-    val borderColor by animateColorAsState(
-        if (active) activeColor else if (emphasized) BrassPrimary.copy(alpha = 0.65f) else SlateBorder,
-        label = "btn_border"
-    )
     val tint by animateColorAsState(
-        if (active) activeColor else ParchmentText,
+        when {
+            !enabled -> Color(0xAA9DA3AE)
+            active -> activeColor
+            else -> Color(0xFFF3F1EC)
+        },
         label = "btn_tint"
     )
+    val iconSize = (size * 0.52f).coerceIn(22.dp, 38.dp)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
+            .alpha(if (enabled) 1f else 0.44f)
+            .drawBehind {
+                drawIronMedallion(
+                    center = Offset(this.size.width * 0.5f, this.size.height * 0.5f),
+                    radius = this.size.minDimension * 0.49f,
+                    active = active && enabled,
+                    emphasized = emphasized && enabled,
+                    activeColor = activeColor,
+                    withRivets = size >= 56.dp
+                )
+            }
             .clip(CircleShape)
-            .background(bgColor)
-            .border(width = if (emphasized || active) 2.dp else 1.2.dp, color = borderColor, shape = CircleShape)
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = androidx.compose.material3.ripple(bounded = true, color = activeColor),
                 onClick = onClick
             )
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(if (emphasized) 26.dp else 21.dp)
-            )
-            Text(
-                text = label.uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = if (emphasized) 9.sp else 8.sp),
-                color = tint.copy(alpha = 0.92f)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
     }
 }
 
@@ -893,52 +1099,185 @@ private fun HoldActionButton(
     size: Dp,
     active: Boolean,
     activeColor: Color,
-    onHeldChange: (Boolean) -> Unit,
+    emphasized: Boolean = false,
+    onHoldChange: (Boolean) -> Unit,
+    onTap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val bgColor by animateColorAsState(
-        if (active) BrassContainer.copy(alpha = 0.6f) else CharcoalSurface,
-        label = "hold_bg"
-    )
-    val borderColor by animateColorAsState(
-        if (active) activeColor else SlateBorder,
-        label = "hold_border"
-    )
+    var held by remember { mutableStateOf(false) }
+    val currentOnHold by rememberUpdatedState(onHoldChange)
+    val currentOnTap by rememberUpdatedState(onTap)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (held) {
+                held = false
+                currentOnHold(false)
+            }
+        }
+    }
+    val visualActive = held || active
     val tint by animateColorAsState(
-        if (active) activeColor else ParchmentText,
-        label = "hold_tint"
+        when {
+            held || active -> activeColor
+            else -> Color(0xFFF3F1EC)
+        },
+        label = "hold_btn_tint"
     )
+    val iconSize = (size * 0.52f).coerceIn(22.dp, 38.dp)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(bgColor)
-            .border(width = if (active) 2.dp else 1.2.dp, color = borderColor, shape = CircleShape)
             .semantics { contentDescription = label }
+            .drawBehind {
+                drawIronMedallion(
+                    center = Offset(this.size.width * 0.5f, this.size.height * 0.5f),
+                    radius = this.size.minDimension * 0.49f,
+                    active = visualActive,
+                    emphasized = held || emphasized,
+                    activeColor = activeColor,
+                    withRivets = size >= 56.dp
+                )
+            }
+            .clip(CircleShape)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     down.consume()
-                    onHeldChange(true)
-                    waitForUpOrCancellation()
-                    onHeldChange(false)
+                    val pressStartMs = SystemClock.uptimeMillis()
+                    var releasedCleanly = false
+                    held = true
+                    currentOnHold(true)
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val stillPressed = event.changes.any { it.id == down.id && it.pressed }
+                            event.changes.forEach {
+                                if (it.id == down.id) it.consume()
+                            }
+                            if (!stillPressed) {
+                                releasedCleanly = true
+                            }
+                        } while (stillPressed)
+                    } finally {
+                        held = false
+                        currentOnHold(false)
+                        if (releasedCleanly && (SystemClock.uptimeMillis() - pressStartMs) < 220L) {
+                            currentOnTap?.invoke()
+                        }
+                    }
                 }
             }
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(21.dp)
-            )
-            Text(
-                text = label.uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                color = tint.copy(alpha = 0.92f)
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+private fun DrawScope.drawIronMedallion(
+    center: Offset,
+    radius: Float,
+    active: Boolean,
+    emphasized: Boolean,
+    activeColor: Color,
+    withRivets: Boolean
+) {
+    // Soft shadow behind forged medallion
+    drawCircle(
+        color = Color(0x8807080B),
+        radius = radius * 1.03f,
+        center = center + Offset(0f, 2.dp.toPx())
+    )
+    // Outer dark iron bevel base
+    drawCircle(
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF7B818E), Color(0xFF3E424B), Color(0xFF1A1C21)),
+            start = center - Offset(radius, radius),
+            end = center + Offset(radius, radius)
+        ),
+        radius = radius,
+        center = center
+    )
+    drawCircle(
+        color = Color(0xFF0E1014),
+        radius = radius,
+        center = center,
+        style = Stroke(width = 1.6.dp.toPx())
+    )
+    // Recessed dark groove between outer bezel & inner ring
+    drawCircle(
+        color = Color(0xFF111318),
+        radius = radius * 0.87f,
+        center = center,
+        style = Stroke(width = 2.4.dp.toPx())
+    )
+    // Concave brushed gunmetal interior disk
+    val diskCenterCol = if (active) {
+        Color(0xFF282B33).copy(alpha = 0.96f)
+    } else {
+        Color(0xFF343841)
+    }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                if (active) activeColor.copy(alpha = 0.30f) else diskCenterCol,
+                Color(0xFF1B1D23)
+            ),
+            center = center - Offset(radius * 0.18f, radius * 0.18f),
+            radius = radius * 0.95f
+        ),
+        radius = radius * 0.82f,
+        center = center
+    )
+    // Thin bright inner pewter specular bevel (tinted by activeColor when highlighted)
+    drawCircle(
+        color = when {
+            active -> activeColor.copy(alpha = 0.92f)
+            emphasized -> BrassPrimary.copy(alpha = 0.72f)
+            else -> Color(0xAA8D94A2)
+        },
+        radius = radius * 0.81f,
+        center = center,
+        style = Stroke(width = if (active || emphasized) 2.0.dp.toPx() else 1.2.dp.toPx())
+    )
+    if (withRivets) {
+        val rivetR = radius * 0.93f
+        for (dir in JOYSTICK_TICK_DIRS) {
+            drawCircle(
+                color = Color(0xFFBCC3CF),
+                radius = 1.2.dp.toPx(),
+                center = center + dir * rivetR
             )
         }
     }
 }
+
+private fun DrawScope.drawCornerCrestBacking(center: Offset, radius: Float) {
+    // Ornate forged diamond/filigree corner crest matching top-right Pause/Settings plaque
+    val crest = Path().apply {
+        moveTo(center.x, center.y - radius * 1.10f)
+        lineTo(center.x + radius * 1.10f, center.y)
+        lineTo(center.x, center.y + radius * 1.15f)
+        lineTo(center.x - radius * 1.10f, center.y)
+        close()
+    }
+    drawPath(
+        path = crest,
+        brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF727884), Color(0xFF343841), Color(0xFF17191E)),
+            start = center - Offset(radius, radius),
+            end = center + Offset(radius, radius)
+        )
+    )
+    drawPath(
+        path = crest,
+        color = Color(0xFF0E1014),
+        style = Stroke(width = 1.5.dp.toPx())
+    )
+}
+

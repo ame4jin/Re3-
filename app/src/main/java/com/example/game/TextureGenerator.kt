@@ -21,7 +21,7 @@ import java.util.concurrent.FutureTask
  */
 class TextureGenerator private constructor(
     val skyGradientTex: Int,
-    val cobbleTex: Int,
+    val dirtGrassTex: Int,
     val woodCrateTex: Int,
     val woodBridgeTex: Int,
     val tunicClothTex: Int,
@@ -36,10 +36,13 @@ class TextureGenerator private constructor(
     val chainmailTex: Int,
     val vikingShieldTex: Int,
     val vikingBrigandineTex: Int,
-    val vikingFaceTex: Int
+    val vikingFaceTex: Int,
+    val shadowArcTex: Int,
+    val shadowBurstTex: Int,
+    val shadowWispTex: Int
 ) {
     class BitmapBundle(
-        val cobble: Bitmap,
+        val dirtGrass: Bitmap,
         val woodCrate: Bitmap,
         val woodBridge: Bitmap,
         val tunicCloth: Bitmap,
@@ -54,7 +57,10 @@ class TextureGenerator private constructor(
         val chainmail: Bitmap,
         val vikingShield: Bitmap,
         val vikingBrigandine: Bitmap,
-        val vikingFace: Bitmap
+        val vikingFace: Bitmap,
+        val shadowArc: Bitmap,
+        val shadowBurst: Bitmap,
+        val shadowWisp: Bitmap
     )
 
     companion object {
@@ -75,7 +81,7 @@ class TextureGenerator private constructor(
         fun fromBundle(skyTexId: Int, bundle: BitmapBundle): TextureGenerator {
             return TextureGenerator(
                 skyGradientTex = skyTexId,
-                cobbleTex = uploadBitmap(bundle.cobble, repeat = true, mipmap = true),
+                dirtGrassTex = uploadBitmap(bundle.dirtGrass, repeat = true, mipmap = true),
                 woodCrateTex = uploadBitmap(bundle.woodCrate, repeat = false, mipmap = true),
                 woodBridgeTex = uploadBitmap(bundle.woodBridge, repeat = true, mipmap = true),
                 tunicClothTex = uploadBitmap(bundle.tunicCloth, repeat = true, mipmap = true),
@@ -90,13 +96,16 @@ class TextureGenerator private constructor(
                 chainmailTex = uploadBitmap(bundle.chainmail, repeat = true, mipmap = true),
                 vikingShieldTex = uploadBitmap(bundle.vikingShield, repeat = false, mipmap = true),
                 vikingBrigandineTex = uploadBitmap(bundle.vikingBrigandine, repeat = true, mipmap = true),
-                vikingFaceTex = uploadBitmap(bundle.vikingFace, repeat = false, mipmap = true)
+                vikingFaceTex = uploadBitmap(bundle.vikingFace, repeat = false, mipmap = true),
+                shadowArcTex = uploadBitmap(bundle.shadowArc, repeat = false, mipmap = false),
+                shadowBurstTex = uploadBitmap(bundle.shadowBurst, repeat = false, mipmap = false),
+                shadowWispTex = uploadBitmap(bundle.shadowWisp, repeat = false, mipmap = false)
             )
         }
 
         fun buildBitmapBundle(): BitmapBundle {
             return BitmapBundle(
-                cobble = createCobbleBitmap(),
+                dirtGrass = createDirtGrassBitmap(),
                 woodCrate = createWoodCrateBitmap(),
                 woodBridge = createWoodPlanksBitmap(),
                 tunicCloth = createWeatheredTunicBitmap(),
@@ -111,7 +120,10 @@ class TextureGenerator private constructor(
                 chainmail = createChainmailBitmap(),
                 vikingShield = createVikingShieldBitmap(),
                 vikingBrigandine = createVikingBrigandineBitmap(),
-                vikingFace = createVikingFaceBitmap()
+                vikingFace = createVikingFaceBitmap(),
+                shadowArc = createShadowArcBitmap(),
+                shadowBurst = createShadowBurstBitmap(),
+                shadowWisp = createShadowWispBitmap()
             )
         }
 
@@ -137,37 +149,112 @@ class TextureGenerator private constructor(
             return id
         }
 
-    private fun createCobbleBitmap(): Bitmap {
+    /** Seamless tileable packed earth, soil pebbles, and mossy grass turf ground texture. */
+    private fun createDirtGrassBitmap(): Bitmap {
         val size = 256
+        val s = size.toFloat()
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(96, 94, 82)) // warm mossy mortar
+        c.drawColor(Color.rgb(88, 67, 46)) // packed dark earth base
         val rng = Random(42)
-        val rows = 8
-        val cols = 6
-        val rh = size.toFloat() / rows
-        val cw = size.toFloat() / cols
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (r in 0 until rows) {
-            val offset = if (r % 2 == 0) 0f else cw * 0.5f
-            for (col in -1..cols) {
-                val x0 = col * cw + offset + 3f
-                val y0 = r * rh + 3f
-                val x1 = x0 + cw - 6f
-                val y1 = y0 + rh - 6f
-                val shade = 152 + rng.nextInt(-18, 22)
-                val warm = rng.nextInt(4, 16)
-                paint.color = Color.rgb(
-                    (shade + warm).coerceIn(104, 218),
-                    (shade + warm / 2).coerceIn(102, 212),
-                    (shade - warm / 2).coerceIn(84, 188)
-                )
-                c.drawRoundRect(x0, y0, x1, y1, 6f, 6f, paint)
-                paint.color = Color.argb(46, 250, 240, 220)
-                c.drawRoundRect(x0 + 2f, y0 + 2f, x1 - 4f, y0 + 7f, 3f, 3f, paint)
-                if (rng.nextFloat() < 0.34f) {
-                    paint.color = Color.argb(78, 92, 126, 68)
-                    c.drawCircle(x0 + rng.nextFloat() * 16f, y1 - 2f, 6f, paint)
+        val wrapOffsets = floatArrayOf(-s, 0f, s)
+
+        // 1. Subtle packed dirt tone variations (warm clay & damp earth pockets)
+        for (i in 0 until 26) {
+            val bx = rng.nextFloat() * s
+            val by = rng.nextFloat() * s
+            val r = 20f + rng.nextFloat() * 34f
+            val warm = rng.nextBoolean()
+            val col = if (warm) Color.argb(95, 110, 84, 56) else Color.argb(105, 62, 46, 32)
+            for (ox in wrapOffsets) {
+                for (oy in wrapOffsets) {
+                    val cx = bx + ox
+                    val cy = by + oy
+                    if (cx + r < 0f || cx - r > s || cy + r < 0f || cy - r > s) continue
+                    paint.shader = RadialGradient(
+                        cx, cy, r,
+                        intArrayOf(col, Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                    c.drawCircle(cx, cy, r, paint)
+                }
+            }
+        }
+        paint.shader = null
+
+        // 2. Organic mossy forest-grass islands wrapping seamlessly across tile boundaries
+        for (i in 0 until 22) {
+            val bx = rng.nextFloat() * s
+            val by = rng.nextFloat() * s
+            val r = 24f + rng.nextFloat() * 44f
+            val gTone = rng.nextInt(3)
+            val centerCol = when (gTone) {
+                0 -> Color.argb(215, 58, 84, 39)
+                1 -> Color.argb(205, 70, 96, 46)
+                else -> Color.argb(195, 48, 70, 34)
+            }
+            val midCol = Color.argb(130, 56, 76, 38)
+            for (ox in wrapOffsets) {
+                for (oy in wrapOffsets) {
+                    val cx = bx + ox
+                    val cy = by + oy
+                    if (cx + r < 0f || cx - r > s || cy + r < 0f || cy - r > s) continue
+                    paint.shader = RadialGradient(
+                        cx, cy, r,
+                        intArrayOf(centerCol, midCol, Color.TRANSPARENT),
+                        floatArrayOf(0f, 0.56f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                    c.drawCircle(cx, cy, r, paint)
+                }
+            }
+        }
+        paint.shader = null
+
+        // 3. Fine dirt grain, pebbles & small turf tufts
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 240) {
+            val px = rng.nextFloat() * s
+            val py = rng.nextFloat() * s
+            val rad = 1.1f + rng.nextFloat() * 2.4f
+            paint.color = when (rng.nextInt(4)) {
+                0 -> Color.argb(145, 52, 38, 26)
+                1 -> Color.argb(130, 126, 110, 88)
+                2 -> Color.argb(135, 98, 80, 58)
+                else -> Color.argb(120, 62, 86, 42)
+            }
+            for (ox in wrapOffsets) {
+                for (oy in wrapOffsets) {
+                    val cx = px + ox
+                    val cy = py + oy
+                    if (cx + rad < 0f || cx - rad > s || cy + rad < 0f || cy - rad > s) continue
+                    c.drawCircle(cx, cy, rad, paint)
+                }
+            }
+        }
+
+        // 4. Short grass blade tufts for crisp ground texture detail
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        for (i in 0 until 135) {
+            val gx = rng.nextFloat() * s
+            val gy = rng.nextFloat() * s
+            val len = 4f + rng.nextFloat() * 6f
+            val lean = (rng.nextFloat() - 0.5f) * 6f
+            paint.strokeWidth = 1.5f + rng.nextFloat() * 1.1f
+            paint.color = if (rng.nextBoolean()) {
+                Color.argb(160, 84, 112, 54)
+            } else {
+                Color.argb(150, 42, 62, 30)
+            }
+            for (ox in wrapOffsets) {
+                for (oy in wrapOffsets) {
+                    val x0 = gx + ox
+                    val y0 = gy + oy
+                    if (x0 < -10f || x0 > s + 10f || y0 < -10f || y0 > s + 10f) continue
+                    c.drawLine(x0, y0, x0 + lean, y0 - len, paint)
                 }
             }
         }
@@ -342,36 +429,22 @@ class TextureGenerator private constructor(
             c.drawLine(size * 0.50f - 4f, y.toFloat(), size * 0.50f + 4f, y.toFloat(), paint)
         }
 
-        // Crisp front laced V-neck opening at u = 0.25 (+Z front of createTorso)
+        // Clean matte slate-charcoal open U/V tunic neck slit at u = 0.25 (+Z front) matching PROT_BOY_01
         val cx = size * 0.25f
         val vPath = Path().apply {
-            moveTo(cx - 14f, 6f)
-            lineTo(cx, 72f)
-            lineTo(cx + 14f, 6f)
+            moveTo(cx - 16f, 4f)
+            lineTo(cx - 6f, 52f)
+            quadTo(cx, 58f, cx + 6f, 52f)
+            lineTo(cx + 16f, 4f)
             close()
         }
-        // Deep charcoal V-neck collar opening shadow at u = 0.25 (+Z front of createTorso)
         paint.style = Paint.Style.FILL
-        paint.color = Color.rgb(66, 58, 52)
+        paint.color = Color.rgb(120, 122, 128)
         c.drawPath(vPath, paint)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 4.5f
-        paint.color = Color.rgb(38, 30, 24)
+        paint.strokeWidth = 5.5f
+        paint.color = Color.rgb(58, 60, 66)
         c.drawPath(vPath, paint)
-        // Brighter cream-tan lacing cords so they remain clear when tinted with colTunic
-        paint.strokeWidth = 3.6f
-        paint.color = Color.rgb(240, 198, 152)
-        c.drawLine(cx - 11f, 22f, cx + 10f, 36f, paint)
-        c.drawLine(cx + 11f, 22f, cx - 10f, 36f, paint)
-        c.drawLine(cx - 9f, 38f, cx + 8f, 52f, paint)
-        c.drawLine(cx + 9f, 38f, cx - 8f, 52f, paint)
-        // Eyelets
-        paint.style = Paint.Style.FILL
-        paint.color = Color.rgb(48, 38, 30)
-        for (ey in floatArrayOf(22f, 37f, 52f)) {
-            c.drawCircle(cx - 10f, ey, 2.8f, paint)
-            c.drawCircle(cx + 10f, ey, 2.8f, paint)
-        }
         return bmp
     }
 
@@ -391,19 +464,45 @@ class TextureGenerator private constructor(
         c.drawColor(Color.rgb(236, 194, 162))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+        val fcx = w * 0.25f // exact +Z front center (128px)
+        val eyeY = h * 0.525f
+        val eyeOffset = w * 0.068f // crisp anime spacing matching video frame 00:04
+
+        // Shaded wheat-blonde scalp/forehead hair coverage + dark under-hood shadow so no bare bald skin shows
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(
+            0f, h * 0.05f, 0f, h * 0.45f,
+            intArrayOf(Color.rgb(86, 68, 44), Color.rgb(154, 122, 78), Color.rgb(194, 158, 102)),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        // Upper crown & sides completely covered in hair tone
+        c.drawRect(0f, 0f, w.toFloat(), h * 0.375f, paint)
+        // Swept bang silhouette across upper forehead & down temples
+        val hairEdge = Path().apply {
+            moveTo(0f, h * 0.37f)
+            lineTo(fcx - 74f, h * 0.55f)
+            quadTo(fcx - 42f, h * 0.44f, fcx - 12f, h * 0.42f)
+            lineTo(fcx, h * 0.455f)
+            lineTo(fcx + 14f, h * 0.42f)
+            quadTo(fcx + 44f, h * 0.44f, fcx + 76f, h * 0.55f)
+            lineTo(w.toFloat(), h * 0.37f)
+            lineTo(w.toFloat(), 0f)
+            lineTo(0f, 0f)
+            close()
+        }
+        c.drawPath(hairEdge, paint)
+        paint.shader = null
+
         // Deeper soft hood/bang cast shadow across forehead down past brow line
         paint.shader = LinearGradient(
-            0f, h * 0.18f, 0f, h * 0.78f,
-            intArrayOf(Color.argb(165, 42, 26, 20), Color.argb(88, 76, 46, 34), Color.argb(0, 0, 0, 0), Color.argb(46, 134, 82, 60)),
+            0f, h * 0.16f, 0f, h * 0.78f,
+            intArrayOf(Color.argb(215, 28, 22, 18), Color.argb(98, 66, 44, 32), Color.argb(0, 0, 0, 0), Color.argb(46, 134, 82, 60)),
             floatArrayOf(0f, 0.48f, 0.66f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
         paint.shader = null
-
-        val fcx = w * 0.25f // exact +Z front center (128px)
-        val eyeY = h * 0.525f
-        val eyeOffset = w * 0.068f // crisp anime spacing matching video frame 00:04
 
         // Soft cheek blush & under-eye warmth
         for (side in floatArrayOf(-1f, 1f)) {
@@ -552,20 +651,19 @@ class TextureGenerator private constructor(
         return bmp
     }
 
-    /** Muted golden-honey painted anime hair texture with deep shaded roots & soft sheen. */
+    /** Wheat-blonde hair texture calibrated to #D9B782 with shaded roots & soft sheen. */
     private fun createHairStrandBitmap(): Bitmap {
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        // Deeper muted golden-honey blonde so bangs blend naturally under the dark hood
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(
             0f, 0f, 0f, size.toFloat(),
             intArrayOf(
-                Color.rgb(122, 86, 42),
-                Color.rgb(198, 154, 78),
-                Color.rgb(232, 192, 108),
-                Color.rgb(164, 122, 58)
+                Color.rgb(154, 124, 78),
+                Color.rgb(208, 174, 120),
+                Color.rgb(232, 198, 146),
+                Color.rgb(186, 152, 102)
             ),
             floatArrayOf(0f, 0.28f, 0.62f, 1f),
             Shader.TileMode.CLAMP
@@ -574,61 +672,52 @@ class TextureGenerator private constructor(
         paint.shader = null
 
         val rng = Random(83)
-        // Individual vertical dark separator strands & bright golden highlights
-        for (i in 0 until 72) {
+        for (i in 0 until 64) {
             val x = rng.nextFloat() * size
             val dark = i % 2 == 0
-            paint.color = if (dark) Color.argb(82, 88, 58, 26) else Color.argb(72, 248, 224, 156)
-            paint.strokeWidth = 2f + rng.nextFloat() * 4.5f
-            c.drawLine(x, 0f, x + rng.nextFloat() * 14f - 7f, size.toFloat(), paint)
+            paint.color = if (dark) Color.argb(64, 118, 92, 54) else Color.argb(60, 246, 226, 184)
+            paint.strokeWidth = 2f + rng.nextFloat() * 4.0f
+            c.drawLine(x, 0f, x + rng.nextFloat() * 12f - 6f, size.toFloat(), paint)
         }
-        // Soft horizontal anime hair halo shine band
         paint.shader = LinearGradient(
-            0f, size * 0.30f, 0f, size * 0.58f,
-            intArrayOf(Color.TRANSPARENT, Color.argb(84, 255, 238, 184), Color.TRANSPARENT),
+            0f, size * 0.30f, 0f, size * 0.56f,
+            intArrayOf(Color.TRANSPARENT, Color.argb(72, 252, 238, 206), Color.TRANSPARENT),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, size * 0.30f, size.toFloat(), size * 0.58f, paint)
+        c.drawRect(0f, size * 0.30f, size.toFloat(), size * 0.56f, paint)
         return bmp
     }
 
-    /** Crisp criss-cross cloth bandage wrapping texture for forearms & shins. */
+    /** Crisp PS2 khaki-tan cloth wrap texture for fingerless forearm/hand wraps and boot lace highlights. */
     private fun createBandageWrapBitmap(): Bitmap {
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(218, 206, 186))
+        c.drawColor(Color.rgb(224, 214, 198))
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rng = Random(17)
-        // Horizontal wrap bands with shadowed overlap seams
         val bandH = 38f
         var y = 0f
         while (y < size + bandH) {
-            val shade = 205 + rng.nextInt(-18, 16)
-            paint.color = Color.rgb(shade + 8, shade, shade - 14)
+            val shade = 212 + rng.nextInt(-14, 14)
+            paint.color = Color.rgb(shade + 6, shade, shade - 10)
             paint.style = Paint.Style.FILL
             c.drawRect(0f, y, size.toFloat(), y + bandH - 4f, paint)
-            // Soft shadow line under each wrap edge
-            paint.color = Color.rgb(88, 72, 56)
-            c.drawRect(0f, y + bandH - 5f, size.toFloat(), y + bandH, paint)
+            paint.color = Color.rgb(122, 102, 78)
+            c.drawRect(0f, y + bandH - 4.5f, size.toFloat(), y + bandH, paint)
             y += bandH
         }
-        // Bold diagonal criss-cross dark leather lace strips like the concept art
+        // Subtle woven cross-grain lines (3D straps provide crisp geometric criss-crossing)
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
         val step = 64f
         var x = -size.toFloat()
         while (x < size * 2f) {
-            paint.color = Color.argb(185, 62, 48, 36)
-            paint.strokeWidth = 9f
+            paint.color = Color.argb(85, 86, 68, 50)
+            paint.strokeWidth = 6f
             c.drawLine(x, 0f, x + size.toFloat(), size.toFloat(), paint)
             c.drawLine(x + size.toFloat(), 0f, x, size.toFloat(), paint)
-            // Crisp dark edge line
-            paint.color = Color.argb(140, 34, 26, 19)
-            paint.strokeWidth = 2.5f
-            c.drawLine(x + 5f, 0f, x + size.toFloat() + 5f, size.toFloat(), paint)
-            c.drawLine(x + size.toFloat() - 5f, 0f, x - 5f, size.toFloat(), paint)
             x += step
         }
         return bmp
@@ -681,11 +770,11 @@ class TextureGenerator private constructor(
         paint.shader = LinearGradient(
             0f, 0f, 0f, 256f,
             intArrayOf(
-                Color.rgb(92, 128, 172),  // crisp daytime sky blue zenith
-                Color.rgb(134, 166, 200), // upper sky slate-blue
-                Color.rgb(184, 196, 204), // misty light horizon
-                Color.rgb(226, 212, 188), // warm sunlit horizon glow
-                Color.rgb(174, 166, 150)  // soft distant stone haze
+                Color.rgb(34, 45, 68),   // deep dusk slate-indigo zenith
+                Color.rgb(54, 68, 94),   // overcast twilight upper sky
+                Color.rgb(84, 94, 110),  // cool moody slate mist
+                Color.rgb(118, 108, 98), // muted dusk horizon glow
+                Color.rgb(72, 70, 68)    // darkened distant castle haze
             ),
             floatArrayOf(0f, 0.34f, 0.62f, 0.85f, 1f),
             Shader.TileMode.CLAMP
@@ -928,6 +1017,249 @@ class TextureGenerator private constructor(
             paint.strokeWidth = 3.2f
             paint.color = Color.rgb(108, 72, 42)
             c.drawLine(ex - side * 8f, eyeY - 5.5f, ex + side * 8f, eyeY - 8.5f, paint)
+        }
+        return bmp
+    }
+
+    /** Multi-ribbon ink-black shadow sweep slash texture (u=0 tail fades out, u=1 sharp leading tip). */
+    private fun createShadowArcBitmap(): Bitmap {
+        val w = 256
+        val h = 128
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(309)
+
+        // Soft smoky charcoal base wake spanning along the ribbon
+        val basePath = Path().apply {
+            moveTo(0f, h * 0.54f)
+            cubicTo(w * 0.28f, h * 0.22f, w * 0.68f, h * 0.16f, w.toFloat(), h * 0.48f)
+            cubicTo(w * 0.72f, h * 0.80f, w * 0.26f, h * 0.78f, 0f, h * 0.54f)
+            close()
+        }
+        paint.style = Paint.Style.FILL
+        paint.shader = LinearGradient(
+            0f, 0f, w.toFloat(), 0f,
+            intArrayOf(
+                Color.argb(0, 14, 14, 18),
+                Color.argb(95, 22, 22, 28),
+                Color.argb(145, 16, 16, 20),
+                Color.argb(185, 8, 8, 12),
+                Color.argb(0, 8, 8, 12)
+            ),
+            floatArrayOf(0.0f, 0.22f, 0.62f, 0.88f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawPath(basePath, paint)
+        paint.shader = null
+
+        // Layered sharp obsidian ink brushstroke ribbons (matching concept sheet curves)
+        val strokeDefs = arrayOf(
+            floatArrayOf(0.50f, 0.14f, 13f, 235f),
+            floatArrayOf(0.30f, -0.06f, 7f, 210f),
+            floatArrayOf(0.70f, 0.08f, 6.5f, 195f),
+            floatArrayOf(0.18f, 0.03f, 4f, 165f),
+            floatArrayOf(0.84f, -0.05f, 3.8f, 155f)
+        )
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        for (def in strokeDefs) {
+            val yMid = h * def[0]
+            val arch = h * def[1]
+            val sw = def[2]
+            val maxA = def[3].toInt()
+            val segments = 22
+            for (s in 0 until segments) {
+                val t0 = s.toFloat() / segments
+                val t1 = (s + 1).toFloat() / segments
+                val env = kotlin.math.sin(t1 * Math.PI).toFloat().coerceIn(0f, 1f)
+                val headBias = (t1 * 0.82f + 0.18f).coerceIn(0f, 1f)
+                val alpha = (maxA * env * headBias).toInt().coerceIn(0, 255)
+                if (alpha <= 4) continue
+                val x0 = t0 * w
+                val x1 = t1 * w
+                val y0 = yMid - kotlin.math.sin(t0 * Math.PI).toFloat() * arch + kotlin.math.sin(t0 * 11f) * 2.2f
+                val y1 = yMid - kotlin.math.sin(t1 * Math.PI).toFloat() * arch + kotlin.math.sin(t1 * 11f) * 2.2f
+                paint.strokeWidth = (sw * (0.30f + env * 0.90f)).coerceAtLeast(1.2f)
+                paint.color = Color.argb(alpha, 10, 10, 14)
+                c.drawLine(x0, y0, x1, y1, paint)
+            }
+        }
+
+        // Subtle crisp cold-slate highlight streak riding the leading edge of the main slash
+        paint.shader = LinearGradient(
+            w * 0.35f, 0f, w.toFloat(), 0f,
+            intArrayOf(
+                Color.argb(0, 180, 185, 198),
+                Color.argb(90, 190, 196, 210),
+                Color.argb(120, 224, 230, 240),
+                Color.argb(0, 224, 230, 240)
+            ),
+            floatArrayOf(0.0f, 0.48f, 0.86f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        paint.strokeWidth = 2.6f
+        val glint = Path().apply {
+            moveTo(w * 0.36f, h * 0.50f)
+            quadTo(w * 0.68f, h * 0.38f, w * 0.96f, h * 0.48f)
+        }
+        c.drawPath(glint, paint)
+        paint.shader = null
+
+        // Tiny scattered black soot flecks trailing off the wake
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 26) {
+            val fx = rng.nextFloat() * w * 0.86f
+            val fy = h * (0.14f + rng.nextFloat() * 0.72f)
+            val rad = 1.4f + rng.nextFloat() * 3.0f
+            val a = (60 + rng.nextInt(155)) * (fx / w).coerceIn(0.2f, 1f)
+            paint.color = Color.argb(a.toInt().coerceIn(0, 230), 10, 10, 14)
+            c.drawCircle(fx, fy, rad, paint)
+        }
+        return bmp
+    }
+
+    /** Jagged ink-black shadow impact starburst with cold pale-silver center core (Step 4 Hell Sweep Contact). */
+    private fun createShadowBurstBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(404)
+
+        // Outer soft smoky shadow halo
+        paint.shader = RadialGradient(
+            cx, cy, size * 0.46f,
+            intArrayOf(
+                Color.argb(215, 22, 22, 28),
+                Color.argb(140, 18, 18, 22),
+                Color.argb(0, 10, 10, 14)
+            ),
+            floatArrayOf(0.0f, 0.48f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, size * 0.46f, paint)
+        paint.shader = null
+
+        // Outer jagged obsidian ink spikes (24 irregular radiating darts)
+        val outerPath = Path()
+        val spikeCount = 24
+        for (i in 0 until spikeCount * 2) {
+            val ang = (i.toFloat() / (spikeCount * 2)) * 2.0 * Math.PI
+            val isTip = i % 2 == 0
+            val r = if (isTip) {
+                val longSpike = i % 4 == 0
+                size * (if (longSpike) 0.36f + rng.nextFloat() * 0.13f else 0.25f + rng.nextFloat() * 0.09f)
+            } else {
+                size * (0.12f + rng.nextFloat() * 0.07f)
+            }
+            val px = cx + (kotlin.math.cos(ang) * r).toFloat()
+            val py = cy + (kotlin.math.sin(ang) * r).toFloat()
+            if (i == 0) outerPath.moveTo(px, py) else outerPath.lineTo(px, py)
+        }
+        outerPath.close()
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(242, 8, 8, 12)
+        c.drawPath(outerPath, paint)
+
+        // Mid-layer charcoal-slate jagged shock ring (echoes the concept burst framing)
+        val midPath = Path()
+        val midCount = 18
+        for (i in 0 until midCount * 2) {
+            val ang = (i.toFloat() / (midCount * 2)) * 2.0 * Math.PI + 0.11
+            val isTip = i % 2 == 0
+            val r = if (isTip) size * (0.20f + rng.nextFloat() * 0.11f) else size * (0.09f + rng.nextFloat() * 0.04f)
+            val px = cx + (kotlin.math.cos(ang) * r).toFloat()
+            val py = cy + (kotlin.math.sin(ang) * r).toFloat()
+            if (i == 0) midPath.moveTo(px, py) else midPath.lineTo(px, py)
+        }
+        midPath.close()
+        paint.color = Color.argb(225, 118, 122, 134)
+        c.drawPath(midPath, paint)
+
+        // Crisp cold pale-silver / white flash core
+        val corePath = Path()
+        val coreCount = 14
+        for (i in 0 until coreCount * 2) {
+            val ang = (i.toFloat() / (coreCount * 2)) * 2.0 * Math.PI + 0.24
+            val isTip = i % 2 == 0
+            val r = if (isTip) size * (0.12f + rng.nextFloat() * 0.07f) else size * (0.055f + rng.nextFloat() * 0.025f)
+            val px = cx + (kotlin.math.cos(ang) * r).toFloat()
+            val py = cy + (kotlin.math.sin(ang) * r).toFloat()
+            if (i == 0) corePath.moveTo(px, py) else corePath.lineTo(px, py)
+        }
+        corePath.close()
+        paint.color = Color.argb(250, 232, 236, 246)
+        c.drawPath(corePath, paint)
+
+        // Scattered flying obsidian shards & droplets beyond spike tips
+        paint.color = Color.argb(230, 8, 8, 12)
+        for (i in 0 until 22) {
+            val ang = rng.nextFloat() * 2.0 * Math.PI
+            val dist = size * (0.31f + rng.nextFloat() * 0.17f)
+            val sx = cx + (kotlin.math.cos(ang) * dist).toFloat()
+            val sy = cy + (kotlin.math.sin(ang) * dist).toFloat()
+            val rad = 1.8f + rng.nextFloat() * 4.2f
+            c.drawCircle(sx, sy, rad, paint)
+        }
+        return bmp
+    }
+
+    /** Organic dark charcoal shadow smoke wisp with curling ink tendrils (used across Steps 1–10). */
+    private fun createShadowWispBitmap(): Bitmap {
+        val size = 128
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.TRANSPARENT)
+        val cx = size * 0.5f
+        val cy = size * 0.5f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(512)
+
+        // Soft diffused outer dark vapor puff
+        paint.shader = RadialGradient(
+            cx, cy, size * 0.44f,
+            intArrayOf(
+                Color.argb(185, 16, 16, 22),
+                Color.argb(105, 24, 24, 30),
+                Color.argb(0, 16, 16, 20)
+            ),
+            floatArrayOf(0.0f, 0.46f, 1.0f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(cx, cy, size * 0.44f, paint)
+        paint.shader = null
+
+        // Irregular dark ink lobe puffs for smoky silhouette
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 8) {
+            val ang = (i.toFloat() / 8f) * 2.0 * Math.PI + rng.nextFloat() * 0.45
+            val dist = size * (0.10f + rng.nextFloat() * 0.16f)
+            val r = size * (0.12f + rng.nextFloat() * 0.10f)
+            paint.color = Color.argb(95 + rng.nextInt(70), 12, 12, 16)
+            c.drawCircle(
+                cx + (kotlin.math.cos(ang) * dist).toFloat(),
+                cy + (kotlin.math.sin(ang) * dist).toFloat(),
+                r,
+                paint
+            )
+        }
+
+        // Tiny drifting soot specks
+        paint.color = Color.argb(195, 8, 8, 12)
+        for (i in 0 until 10) {
+            val ang = rng.nextFloat() * 2.0 * Math.PI
+            val dist = size * (0.24f + rng.nextFloat() * 0.22f)
+            c.drawCircle(
+                cx + (kotlin.math.cos(ang) * dist).toFloat(),
+                cy + (kotlin.math.sin(ang) * dist).toFloat(),
+                1.2f + rng.nextFloat() * 2.4f,
+                paint
+            )
         }
         return bmp
     }

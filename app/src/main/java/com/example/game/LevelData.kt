@@ -47,7 +47,7 @@ data class PatrolGuardDef(
     val waypoints: List<Vec3>,
     val speed: Float = 1.40f,
     val viewDistance: Float = 7.6f,
-    val viewHalfAngleDeg: Float = 38f
+    val viewHalfAngleDeg: Float = 22f
 )
 
 /**
@@ -196,7 +196,7 @@ object LevelData {
             ),
             speed = 1.38f,
             viewDistance = 7.6f,
-            viewHalfAngleDeg = 38f
+            viewHalfAngleDeg = 22f
         )
     )
 }

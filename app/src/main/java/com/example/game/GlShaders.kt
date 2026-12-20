@@ -234,12 +234,12 @@ class GlShaders {
                 vec3 lighting = mix(uAmbientBot, uAmbientTop, hemi);
 
                 // Directional wrap shading for clear 3D form & PS2 bevel readability
-                float ndl = clamp((dot(N, uSunDir) + 0.30) / 1.30, 0.0, 1.0);
-                lighting += uSunColor * ndl * 0.68;
+                float ndl = clamp((dot(N, uSunDir) + 0.28) / 1.28, 0.0, 1.0);
+                lighting += uSunColor * ndl * 0.62;
 
-                // Soft opposite sky fill so shadow faces retain rich color & detail
+                // Subtle cool sky fill so shadow faces stay readable yet moody
                 float fillNdl = clamp(dot(N, uFillDir) * 0.5 + 0.5, 0.0, 1.0);
-                lighting += vec3(0.46, 0.50, 0.58) * fillNdl * 0.28;
+                lighting += vec3(0.36, 0.40, 0.50) * fillNdl * 0.18;
 
                 // Subtle PS2 rim highlight + Blinn-Phong metallic glint (steel blades, helm, brooches)
                 vec3 H = normalize(uSunDir + V);

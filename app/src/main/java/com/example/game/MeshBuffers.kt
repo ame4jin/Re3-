@@ -190,4 +190,60 @@ object MeshFactory {
         }
         return GlMesh(o.toFloatArray())
     }
+
+    /**
+     * Curved 3D ribbon sweeping around the local Y axis for shadow-slash arcs & vortices.
+     * UV layout: u = 0 (trailing tail) .. 1 (leading blade tip), v = 0 (inner) .. 1 (outer).
+     */
+    fun createSweepRibbonMesh(
+        startAngleDeg: Float,
+        endAngleDeg: Float,
+        innerRadius: Float,
+        outerRadius: Float,
+        yStart: Float,
+        yEnd: Float,
+        yArch: Float = 0f,
+        tiltDeg: Float = 0f,
+        segments: Int = 28
+    ): GlMesh {
+        val o = mutableListOf<Float>()
+        val tiltRad = degToRad(tiltDeg)
+        val ct = cos(tiltRad)
+        val st = sin(tiltRad)
+
+        fun point(t: Float, radialFrac: Float): Triple<Float, Float, Float> {
+            val ang = degToRad(startAngleDeg + (endAngleDeg - startAngleDeg) * t)
+            // Organic ribbon taper: slim at tail, broad through body, sharpened at tip
+            val widthEnv = sin(t * PI).toFloat().let { it * 0.65f + 0.35f }
+            val midR = (innerRadius + outerRadius) * 0.5f
+            val halfW = (outerRadius - innerRadius) * 0.5f * widthEnv
+            val r = midR + (radialFrac - 0.5f) * 2f * halfW
+            val arch = sin(t * PI).toFloat() * yArch
+            val baseY = yStart + (yEnd - yStart) * t + arch
+            val lx = sin(ang) * r
+            val lz = cos(ang) * r
+            // Bank/tilt ribbon subtly along Z so cross-section has 3D thickness from low angles
+            val ry = baseY * ct - lx * st * 0.25f + (radialFrac - 0.5f) * sin(t * PI).toFloat() * 0.08f
+            val rx = lx * ct + baseY * st * 0.12f
+            return Triple(rx, ry, lz)
+        }
+
+        for (i in 0 until segments) {
+            val t0 = i.toFloat() / segments
+            val t1 = (i + 1).toFloat() / segments
+            val (x00, y00, z00) = point(t0, 0f)
+            val (x01, y01, z01) = point(t0, 1f)
+            val (x10, y10, z10) = point(t1, 0f)
+            val (x11, y11, z11) = point(t1, 1f)
+
+            pushVert(o, x00, y00, z00, 0f, 1f, 0f, t0, 0f)
+            pushVert(o, x01, y01, z01, 0f, 1f, 0f, t0, 1f)
+            pushVert(o, x11, y11, z11, 0f, 1f, 0f, t1, 1f)
+
+            pushVert(o, x00, y00, z00, 0f, 1f, 0f, t0, 0f)
+            pushVert(o, x11, y11, z11, 0f, 1f, 0f, t1, 1f)
+            pushVert(o, x10, y10, z10, 0f, 1f, 0f, t1, 0f)
+        }
+        return GlMesh(o.toFloatArray())
+    }
 }

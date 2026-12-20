@@ -114,6 +114,11 @@ private fun ShadeStepGameScreen() {
             engine = engine,
             snapshot = hudSnapshot,
             settings = settings,
+            onToggleWeapons = {
+                val updated = settings.copy(weaponsDrawn = !settings.weaponsDrawn)
+                settings = updated
+                engine.updateSettings(updated)
+            },
             onOpenSettings = { showSettings = true }
         )
 

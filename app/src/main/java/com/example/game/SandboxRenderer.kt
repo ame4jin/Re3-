@@ -6,6 +6,7 @@ import android.opengl.Matrix
 import java.util.concurrent.FutureTask
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -26,7 +27,17 @@ class SandboxRenderer(
     private lateinit var lowSphereMesh: GlMesh
     private lateinit var skySphere: GlMesh
     private lateinit var coneMesh: GlMesh
+    private lateinit var shadowGroundRibbon: GlMesh
+    private lateinit var shadowWaistRibbon: GlMesh
+    private lateinit var shadowSpiralRibbon: GlMesh
+    private lateinit var flameTongueMesh: GlMesh
+    private lateinit var brazierBowlMesh: GlMesh
     private lateinit var playerRenderer: PlayerMeshRenderer
+    // Dynamic real-time wall-clipped vision cone buffer (center + 21 spokes = 22 verts, 8 floats/vert)
+    private var wallConeVbo = 0
+    private val wallConeSpokes = 20
+    private val wallConeFloats = FloatArray((wallConeSpokes + 2) * 8)
+    private lateinit var wallConeBuffer: java.nio.FloatBuffer
 
     private data class CachedBlockRender(
         val block: WorldBlock,
@@ -56,34 +67,36 @@ class SandboxRenderer(
     private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? =
         TextureGenerator.startPrewarmAsync()
 
-    // Warm daylight ruined castle atmosphere palette matching concept art
-    private val fogColor = floatArrayOf(0.68f, 0.72f, 0.74f)
-    private val sunDir = Vec3(0.45f, 0.62f, 0.64f).normalized()
+    // Moody overcast dusk stealth atmosphere palette
+    private val fogColor = floatArrayOf(0.28f, 0.31f, 0.36f)
+    private val sunDir = Vec3(0.42f, 0.50f, 0.68f).normalized()
     private val fillDir = Vec3(-sunDir.x, 0.35f, -sunDir.z).normalized()
-    private val sunColor = floatArrayOf(1.00f, 0.94f, 0.82f)
-    private val ambientTop = floatArrayOf(0.68f, 0.74f, 0.82f)
-    private val ambientBot = floatArrayOf(0.46f, 0.43f, 0.36f)
+    private val sunColor = floatArrayOf(0.76f, 0.71f, 0.64f)
+    private val ambientTop = floatArrayOf(0.38f, 0.43f, 0.52f)
+    private val ambientBot = floatArrayOf(0.23f, 0.22f, 0.20f)
 
     private val whiteColor = floatArrayOf(1f, 1f, 1f, 1f)
     private val zeroEmissive = floatArrayOf(0f, 0f, 0f)
-    private val climbGuideColor = floatArrayOf(0.88f, 0.81f, 0.56f, 1f)
-    private val climbGuideEmissive = floatArrayOf(0.10f, 0.09f, 0.04f)
-    private val woodLadderColor = floatArrayOf(0.64f, 0.47f, 0.30f, 1f)
-    private val woodFenceColor = floatArrayOf(0.62f, 0.44f, 0.28f, 1f)
-    private val woodScaffoldColor = floatArrayOf(0.66f, 0.48f, 0.30f, 1f)
-    private val brazierIronColor = floatArrayOf(0.22f, 0.23f, 0.25f, 1f)
-    private val ironPortcullisColor = floatArrayOf(0.24f, 0.25f, 0.27f, 1f)
-    private val greyWallColor = floatArrayOf(0.90f, 0.86f, 0.78f, 1f)
-    private val climbGreyColor = floatArrayOf(0.95f, 0.90f, 0.80f, 1f)
-    private val darkGreyWallColor = floatArrayOf(0.58f, 0.57f, 0.54f, 1f)
-    private val stoneCapColor = floatArrayOf(0.84f, 0.80f, 0.72f, 1f)
-    private val hallFloorTint = floatArrayOf(0.82f, 0.78f, 0.70f, 1f)
-    private val bushDarkColor = floatArrayOf(0.28f, 0.42f, 0.20f, 1f)
-    private val bushMidColor = floatArrayOf(0.38f, 0.54f, 0.25f, 1f)
-    private val bushLightColor = floatArrayOf(0.48f, 0.64f, 0.30f, 1f)
+    private val climbGuideColor = floatArrayOf(0.84f, 0.76f, 0.50f, 1f)
+    private val climbGuideEmissive = floatArrayOf(0.11f, 0.09f, 0.04f)
+    private val woodLadderColor = floatArrayOf(0.54f, 0.39f, 0.25f, 1f)
+    private val woodFenceColor = floatArrayOf(0.52f, 0.37f, 0.24f, 1f)
+    private val woodScaffoldColor = floatArrayOf(0.56f, 0.41f, 0.26f, 1f)
+    private val brazierIronColor = floatArrayOf(0.18f, 0.19f, 0.21f, 1f)
+    private val ironPortcullisColor = floatArrayOf(0.20f, 0.21f, 0.23f, 1f)
+    private val greyWallColor = floatArrayOf(0.74f, 0.71f, 0.66f, 1f)
+    private val climbGreyColor = floatArrayOf(0.80f, 0.76f, 0.69f, 1f)
+    private val darkGreyWallColor = floatArrayOf(0.45f, 0.45f, 0.44f, 1f)
+    private val stoneCapColor = floatArrayOf(0.70f, 0.67f, 0.62f, 1f)
+    private val hallFloorTint = floatArrayOf(0.68f, 0.65f, 0.59f, 1f)
+    private val bushDarkColor = floatArrayOf(0.20f, 0.31f, 0.15f, 1f)
+    private val bushMidColor = floatArrayOf(0.28f, 0.41f, 0.19f, 1f)
+    private val bushLightColor = floatArrayOf(0.36f, 0.50f, 0.23f, 1f)
     private val bombBodyColor = floatArrayOf(0.18f, 0.19f, 0.22f, 1f)
     private val dustTieColor = floatArrayOf(0.36f, 0.24f, 0.14f, 1f)
     private val bombSparkEmissive = floatArrayOf(1.0f, 0.58f, 0.14f)
+    private val coalColor = floatArrayOf(0.28f, 0.08f, 0.02f, 1f)
+    private val coalEmissive = floatArrayOf(0.95f, 0.30f, 0.03f)
 
     // Packed xyz puff offsets (7 lobes x 3 floats) to avoid per-frame allocations
     private val puffDirs = floatArrayOf(
@@ -134,12 +147,56 @@ class SandboxRenderer(
         }
         textures = TextureGenerator.fromBundle(skyTexId, bundle)
         boxMesh = MeshFactory.createUnitBox()
-        groundMesh = MeshFactory.createGroundQuad(LevelData.ARENA_HALF_SIZE + 0.6f, uvRepeat = 5f)
+        groundMesh = MeshFactory.createGroundQuad(LevelData.ARENA_HALF_SIZE + 0.6f, uvRepeat = 6f)
         quadMesh = MeshFactory.createGroundQuad(0.5f, uvRepeat = 1f)
         cylMesh = MeshFactory.createCylinder(topRadius = 0.5f, bottomRadius = 0.5f, segments = 10)
         sphereMesh = MeshFactory.createSphere(stacks = 10, slices = 14, insideOut = false)
         lowSphereMesh = MeshFactory.createSphere(stacks = 5, slices = 8, insideOut = false)
-        coneMesh = MeshFactory.createVisionCone(halfAngleDeg = 38f, segments = 18)
+        flameTongueMesh = HighPolyCharacterMeshes.createFlameTongueMesh()
+        brazierBowlMesh = HighPolyCharacterMeshes.createBrazierBowlMesh()
+        coneMesh = MeshFactory.createVisionCone(halfAngleDeg = 22f, segments = wallConeSpokes)
+        val bb = java.nio.ByteBuffer.allocateDirect(wallConeFloats.size * 4).order(java.nio.ByteOrder.nativeOrder())
+        wallConeBuffer = bb.asFloatBuffer()
+        val ids = IntArray(1)
+        GLES20.glGenBuffers(1, ids, 0)
+        wallConeVbo = ids[0]
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, wallConeVbo)
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, wallConeFloats.size * 4, null, GLES20.GL_DYNAMIC_DRAW)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        // Curved 3D shadow slash ribbons for the 10-step Hell Sweep dark effect
+        shadowGroundRibbon = MeshFactory.createSweepRibbonMesh(
+            startAngleDeg = -195f,
+            endAngleDeg = 42f,
+            innerRadius = 0.34f,
+            outerRadius = 1.48f,
+            yStart = 0.05f,
+            yEnd = 0.17f,
+            yArch = 0.09f,
+            tiltDeg = 4f,
+            segments = 30
+        )
+        shadowWaistRibbon = MeshFactory.createSweepRibbonMesh(
+            startAngleDeg = -180f,
+            endAngleDeg = 32f,
+            innerRadius = 0.24f,
+            outerRadius = 0.78f,
+            yStart = 0.28f,
+            yEnd = 0.62f,
+            yArch = 0.14f,
+            tiltDeg = 12f,
+            segments = 24
+        )
+        shadowSpiralRibbon = MeshFactory.createSweepRibbonMesh(
+            startAngleDeg = -240f,
+            endAngleDeg = 55f,
+            innerRadius = 0.38f,
+            outerRadius = 1.32f,
+            yStart = 0.10f,
+            yEnd = 1.02f,
+            yArch = 0.28f,
+            tiltDeg = 30f,
+            segments = 34
+        )
 
         sortedBlocks = LevelData.blocks
             .filter {
@@ -270,13 +327,13 @@ class SandboxRenderer(
         GLES20.glUniform3f(shaders.litFillDirLoc, fillDir.x, fillDir.y, fillDir.z)
         GLES20.glUniform3fv(shaders.litSunColorLoc, 1, sunColor, 0)
         GLES20.glUniform3fv(shaders.litFogColorLoc, 1, fogColor, 0)
-        GLES20.glUniform1f(shaders.litFogDensityLoc, 0.017f)
+        GLES20.glUniform1f(shaders.litFogDensityLoc, 0.022f)
         GLES20.glUniform3f(shaders.litCamPosLoc, cp.x, cp.y, cp.z)
         GLES20.glUniform3fv(shaders.litAmbientTopLoc, 1, ambientTop, 0)
         GLES20.glUniform3fv(shaders.litAmbientBotLoc, 1, ambientBot, 0)
         GLES20.glUniform1f(shaders.litSpecularLoc, 0.04f)
 
-        // 3. Cobblestone courtyard ground
+        // 3. Dirt & grass courtyard ground
         drawGround()
 
         // 4. Sandbox structures, climbable blocks, ladders & static handhold highlights
@@ -316,11 +373,19 @@ class SandboxRenderer(
         drawContactShadows()
         drawFootstepRipples()
         drawCoverDashIndicator()
+        drawHellSweepEffects()
         drawDustAimArc()
         if (engine.settings.guardsEnabled) drawGuardVisionCones()
         GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL)
         drawBrazierFlames()
         drawDustClouds()
+        drawHellSweepShadowAtmosphere()
+        drawSpinKickShadowFx()
+        drawBackJumpShadowFx()
+        drawGuardShieldBreakFx()
+        drawFinisherShadowFx()
+        drawHellSweepSlamDust()
+        drawEnemyLockOnReticle()
 
         GLES20.glDepthMask(true)
         shaders.setCullFace(true)
@@ -351,7 +416,7 @@ class SandboxRenderer(
         GLES20.glUniform1f(shaders.litUseTexLoc, 1f)
         GLES20.glUniform2f(shaders.litUvScaleLoc, 1f, 1f)
         GLES20.glUniform3fv(shaders.litEmissiveLoc, 1, zeroEmissive, 0)
-        shaders.bindTexture0(textures.cobbleTex)
+        shaders.bindTexture0(textures.dirtGrassTex)
         groundMesh.drawLit(shaders)
     }
 
@@ -585,9 +650,49 @@ class SandboxRenderer(
     }
 
     private fun drawBrazierPedestals() {
+        val t = engine.worldTime
         for (br in LevelData.braziers) {
-            drawLitBox(br.x, br.y - 0.52f, br.z, 0.36f, 1.04f, 0.36f, 0, darkGreyWallColor)
-            drawLitBox(br.x, br.y + 0.05f, br.z, 0.54f, 0.16f, 0.54f, 0, brazierIronColor)
+            val pulse = 0.88f + 0.16f * sin(t * 5.2f + br.phaseOffset) + 0.08f * sin(t * 11.7f + br.phaseOffset * 2.1f)
+            // Carved dark stone plinth + pedestal cap
+            drawLitBox(br.x, br.y - 0.62f, br.z, 0.36f, 0.86f, 0.36f, textures.stoneWallTex, darkGreyWallColor, 1f, 1.4f)
+            drawLitBox(br.x, br.y - 0.15f, br.z, 0.45f, 0.10f, 0.45f, textures.stoneWallTex, darkGreyWallColor, 1f, 0.4f)
+
+            // Forged iron bowl support stem & 4 cross ribs
+            GLES20.glUniform1f(shaders.litSpecularLoc, 0.42f)
+            drawLitBox(br.x, br.y - 0.04f, br.z, 0.18f, 0.14f, 0.18f, 0, brazierIronColor)
+            drawLitBoxRotated(br.x, br.y + 0.04f, br.z, 0.56f, 0.045f, 0.055f, 0f, 45f, 0f, 0, brazierIronColor)
+            drawLitBoxRotated(br.x, br.y + 0.04f, br.z, 0.56f, 0.045f, 0.055f, 0f, -45f, 0f, 0, brazierIronColor)
+
+            // Sculpted flared forged-iron brazier bowl
+            Matrix.setIdentityM(modelMat, 0)
+            Matrix.translateM(modelMat, 0, br.x, br.y + 0.08f, br.z)
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.litMvpLoc, 1, false, mvpMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.litModelLoc, 1, false, modelMat, 0)
+            GLES20.glUniform4fv(shaders.litColorLoc, 1, brazierIronColor, 0)
+            GLES20.glUniform1f(shaders.litUseTexLoc, 0f)
+            GLES20.glUniform2f(shaders.litUvScaleLoc, 1f, 1f)
+            GLES20.glUniform3fv(shaders.litEmissiveLoc, 1, zeroEmissive, 0)
+            shaders.setCullFace(false)
+            brazierBowlMesh.drawLit(shaders)
+            shaders.setCullFace(true)
+            GLES20.glUniform1f(shaders.litSpecularLoc, 0.04f)
+
+            // Glowing bed of hot coals seated inside the iron bowl
+            coalEmissive[0] = (0.96f * pulse).coerceAtMost(1.25f)
+            coalEmissive[1] = (0.30f * pulse).coerceAtMost(0.45f)
+            coalEmissive[2] = 0.03f
+            modelMat[0] = 0.28f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = 0.075f; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = 0.28f; modelMat[11] = 0f
+            modelMat[12] = br.x; modelMat[13] = br.y + 0.22f; modelMat[14] = br.z; modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.litMvpLoc, 1, false, mvpMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.litModelLoc, 1, false, modelMat, 0)
+            GLES20.glUniform4fv(shaders.litColorLoc, 1, coalColor, 0)
+            GLES20.glUniform1f(shaders.litUseTexLoc, 0f)
+            GLES20.glUniform3fv(shaders.litEmissiveLoc, 1, coalEmissive, 0)
+            lowSphereMesh.drawLit(shaders)
         }
     }
 
@@ -633,10 +738,20 @@ class SandboxRenderer(
 
         if (engine.settings.guardsEnabled) {
             for (g in engine.guards) {
-                modelMat[0] = 1.15f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
-                modelMat[4] = 0f; modelMat[5] = 1f; modelMat[6] = 0f; modelMat[7] = 0f
-                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = 1.15f; modelMat[11] = 0f
-                modelMat[12] = g.pos.x; modelMat[13] = g.pos.y + 0.026f; modelMat[14] = g.pos.z; modelMat[15] = 1f
+                if (g.fallState == GuardFallState.STANDING) {
+                    modelMat[0] = 1.15f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                    modelMat[4] = 0f; modelMat[5] = 1f; modelMat[6] = 0f; modelMat[7] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = 1.15f; modelMat[11] = 0f
+                    modelMat[12] = g.pos.x; modelMat[13] = g.pos.y + 0.026f; modelMat[14] = g.pos.z; modelMat[15] = 1f
+                } else {
+                    val flat = if (g.fallState == GuardFallState.SWEPT_FALLING) g.fallAnimProgress
+                        else if (g.fallState == GuardFallState.GETTING_UP) 1f - g.fallAnimProgress
+                        else 1f
+                    Matrix.setIdentityM(modelMat, 0)
+                    Matrix.translateM(modelMat, 0, g.pos.x - sinDeg(g.yawDeg) * flat * 0.62f, g.pos.y + 0.026f, g.pos.z - cosDeg(g.yawDeg) * flat * 0.62f)
+                    Matrix.rotateM(modelMat, 0, g.yawDeg, 0f, 1f, 0f)
+                    Matrix.scaleM(modelMat, 0, 1.15f + flat * 0.30f, 1f, 1.15f + flat * 1.15f)
+                }
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 quadMesh.drawUnlit(shaders)
@@ -674,45 +789,186 @@ class SandboxRenderer(
     private fun drawGuardVisionCones() {
         shaders.useUnlit()
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        Matrix.setIdentityM(modelMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, vpMat, 0)
+
         for (g in engine.guards) {
+            if (g.fallState != GuardFallState.STANDING) continue
             val alpha = 0.14f + g.alertLevel * 0.18f
             when {
                 g.alertLevel >= 0.8f -> GLES20.glUniform4f(shaders.unlitColorLoc, 0.92f, 0.28f, 0.22f, alpha)
                 g.alertLevel >= 0.18f -> GLES20.glUniform4f(shaders.unlitColorLoc, 0.94f, 0.68f, 0.22f, alpha)
                 else -> GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.88f, 0.58f, alpha)
             }
-            Matrix.setIdentityM(modelMat, 0)
-            Matrix.translateM(modelMat, 0, g.pos.x, g.pos.y + 0.045f, g.pos.z)
-            Matrix.rotateM(modelMat, 0, g.yawDeg, 0f, 1f, 0f)
-            val range = g.def.viewDistance * 0.95f
-            Matrix.scaleM(modelMat, 0, range, 1f, range)
-            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
-            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
-            coneMesh.drawUnlit(shaders)
+
+            val ox = g.pos.x
+            val oy = g.pos.y + 0.045f
+            val oz = g.pos.z
+            val rayY = g.pos.y + 0.92f
+            val maxR = g.def.viewDistance * 0.95f
+            val halfAng = g.def.viewHalfAngleDeg
+
+            // Vertex 0: guard center
+            wallConeFloats[0] = ox; wallConeFloats[1] = oy; wallConeFloats[2] = oz
+            wallConeFloats[3] = 0f; wallConeFloats[4] = 1f; wallConeFloats[5] = 0f
+            wallConeFloats[6] = 0.5f; wallConeFloats[7] = 0f
+
+            for (i in 0..wallConeSpokes) {
+                val frac = i.toFloat() / wallConeSpokes.toFloat()
+                val angDeg = g.yawDeg - halfAng + frac * (halfAng * 2f)
+                val dx = sinDeg(angDeg)
+                val dz = cosDeg(angDeg)
+                var dist = maxR
+                // Clip spoke strictly against solid walls so vision cones never pass over or through walls
+                for (bi in LevelData.blocks.indices) {
+                    val b = LevelData.blocks[bi].bounds
+                    if (b.maxY < g.pos.y + 0.50f) continue
+                    val hit = b.rayIntersectF(ox, rayY, oz, dx, 0f, dz, dist)
+                    if (hit >= 0f && hit < dist) {
+                        dist = hit
+                    }
+                }
+                val base = (i + 1) * 8
+                wallConeFloats[base] = ox + dx * dist
+                wallConeFloats[base + 1] = oy
+                wallConeFloats[base + 2] = oz + dz * dist
+                wallConeFloats[base + 3] = 0f
+                wallConeFloats[base + 4] = 1f
+                wallConeFloats[base + 5] = 0f
+                wallConeFloats[base + 6] = frac
+                wallConeFloats[base + 7] = 1f
+            }
+
+            wallConeBuffer.position(0)
+            wallConeBuffer.put(wallConeFloats)
+            wallConeBuffer.position(0)
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, wallConeVbo)
+            GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, wallConeFloats.size * 4, wallConeBuffer)
+            GLES20.glVertexAttribPointer(shaders.unlitPosLoc, 3, GLES20.GL_FLOAT, false, 32, 0)
+            GLES20.glVertexAttribPointer(shaders.unlitUvLoc, 2, GLES20.GL_FLOAT, false, 32, 24)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN, 0, wallConeSpokes + 2)
         }
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        // Re-sync shader VBO cache after direct dynamic fan draw
+        shaders.useLit()
+        shaders.useUnlit()
     }
 
     private fun drawBrazierFlames() {
+        val t = engine.worldTime
         shaders.useUnlit()
-        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+
+        // 1. Warm amber light pool on ground around each brazier base
+        shaders.bindTexture0(textures.shadowTex)
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
         for (br in LevelData.braziers) {
-            // Steady outer amber glow
-            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.56f, 0.16f, 0.36f)
-            modelMat[0] = 0.44f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
-            modelMat[4] = 0f; modelMat[5] = 0.58f; modelMat[6] = 0f; modelMat[7] = 0f
-            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = 0.44f; modelMat[11] = 0f
-            modelMat[12] = br.x; modelMat[13] = br.y + 0.34f; modelMat[14] = br.z; modelMat[15] = 1f
+            val flicker = 0.90f + 0.12f * sin(t * 7.8f + br.phaseOffset)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.46f, 0.12f, 0.24f * flicker)
+            val glowSize = 3.2f * flicker
+            modelMat[0] = glowSize; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = 1f; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = glowSize; modelMat[11] = 0f
+            modelMat[12] = br.x; modelMat[13] = (br.y - 1.025f).coerceAtLeast(0.025f); modelMat[14] = br.z; modelMat[15] = 1f
             Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
             GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
-            lowSphereMesh.drawUnlit(shaders)
-            // Steady flame core
-            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.88f, 0.46f, 0.86f)
-            modelMat[0] = 0.22f; modelMat[5] = 0.42f; modelMat[10] = 0.22f
-            modelMat[13] = br.y + 0.28f
-            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
-            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
-            lowSphereMesh.drawUnlit(shaders)
+            quadMesh.drawUnlit(shaders)
         }
+
+        // 2. Additive multi-tongue volumetric flames, ambient glow halo & rising sparks
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+
+        for (br in LevelData.braziers) {
+            val ph = br.phaseOffset
+            val fireY = br.y + 0.23f
+            val basePulse = 1.0f + 0.10f * sin(t * 9.5f + ph) + 0.06f * cos(t * 15.2f + ph * 1.7f)
+
+            // Soft additive outer fire glow sphere
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.36f, 0.06f, 0.18f * basePulse)
+            modelMat[0] = 0.44f * basePulse; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = 0.48f * basePulse; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = 0.44f * basePulse; modelMat[11] = 0f
+            modelMat[12] = br.x; modelMat[13] = fireY + 0.22f; modelMat[14] = br.z; modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            lowSphereMesh.drawUnlit(shaders)
+
+            // 4 Outer deep orange-crimson flame tongues licking upward around bowl rim
+            for (i in 0 until 4) {
+                val fi = i.toFloat()
+                val ringAng = fi * (Math.PI.toFloat() * 0.5f) + ph * 0.8f + sin(t * 2.2f + fi) * 0.22f
+                val rad = 0.115f
+                val sway = sin(t * (7.2f + fi * 1.1f) + ph + fi * 1.7f)
+                val flickH = (0.44f + 0.13f * sin(t * 10.4f + fi * 2.3f + ph)) * basePulse
+                val flickW = 0.32f + 0.05f * cos(t * 8.1f + fi * 1.4f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.32f + (i % 2) * 0.08f, 0.05f, 0.72f)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, br.x + cos(ringAng) * rad, fireY - 0.01f, br.z + sin(ringAng) * rad)
+                Matrix.rotateM(modelMat, 0, (ringAng * 180f / Math.PI.toFloat()) + t * 24f, 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, 10f + sway * 11f, 0f, 0f, 1f)
+                Matrix.rotateM(modelMat, 0, sway * 7f, 1f, 0f, 0f)
+                Matrix.scaleM(modelMat, 0, flickW, flickH, flickW)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                flameTongueMesh.drawUnlit(shaders)
+            }
+
+            // 2 Tall central amber-gold swirling main flames
+            for (j in 0 until 2) {
+                val fj = j.toFloat()
+                val flickH = (0.64f + 0.16f * sin(t * (11.5f + fj * 2.3f) + ph + fj * 2.1f)) * basePulse
+                val flickW = 0.38f - fj * 0.05f
+                val swayX = sin(t * (6.8f + fj * 1.7f) + ph) * 10f
+                val swayZ = cos(t * (7.9f + fj * 1.3f) + ph) * 9f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.62f + fj * 0.14f, 0.14f, 0.84f)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, br.x + (j - 0.5f) * 0.03f, fireY, br.z + (0.5f - j) * 0.03f)
+                Matrix.rotateM(modelMat, 0, fj * 115f - t * (32f + fj * 14f), 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, swayX, 0f, 0f, 1f)
+                Matrix.rotateM(modelMat, 0, swayZ, 1f, 0f, 0f)
+                Matrix.scaleM(modelMat, 0, flickW, flickH, flickW)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                flameTongueMesh.drawUnlit(shaders)
+            }
+
+            // 1 Incandescent yellow-white inner core tongue
+            val coreH = (0.40f + 0.09f * cos(t * 14.2f + ph)) * basePulse
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.94f, 0.58f, 0.94f)
+            Matrix.setIdentityM(modelMat, 0)
+            Matrix.translateM(modelMat, 0, br.x, fireY + 0.01f, br.z)
+            Matrix.rotateM(modelMat, 0, t * 48f, 0f, 1f, 0f)
+            Matrix.rotateM(modelMat, 0, sin(t * 9.8f + ph) * 6f, 1f, 0f, 0f)
+            Matrix.scaleM(modelMat, 0, 0.25f, coreH, 0.25f)
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            flameTongueMesh.drawUnlit(shaders)
+
+            // 6 Rising spiraling hot embers / sparks above the flame
+            for (k in 0 until 6) {
+                val fk = k.toFloat()
+                val rawLife = (t * (0.68f + (k % 3) * 0.14f) + ph * 0.31f + fk / 6f)
+                val life = rawLife - kotlin.math.floor(rawLife)
+                val spiralAng = fk * 1.15f + life * 4.8f + t * 1.4f
+                val driftR = 0.06f + sin(life * Math.PI.toFloat()) * 0.15f
+                val sx = br.x + cos(spiralAng) * driftR
+                val sz = br.z + sin(spiralAng) * driftR
+                val sy = fireY + 0.16f + life * 1.12f
+                val alpha = ((1f - life) * 1.25f).coerceIn(0f, 1f) * 0.88f
+                val szSpark = 0.018f * (1f - life * 0.45f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.72f - life * 0.32f, 0.20f, alpha)
+                modelMat[0] = szSpark; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = szSpark * 1.6f; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = szSpark; modelMat[11] = 0f
+                modelMat[12] = sx; modelMat[13] = sy; modelMat[14] = sz; modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                boxMesh.drawUnlit(shaders)
+            }
+        }
+
+        // Restore standard alpha blending cleanly for dust clouds & FX passes after flames
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
     }
 
     private fun drawCoverDashIndicator() {
@@ -915,6 +1171,782 @@ class SandboxRenderer(
             Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
             GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
             lowSphereMesh.drawUnlit(shaders)
+        }
+    }
+
+    /** Draws a camera-facing quad billboard centered at (wx, wy, wz) with exact screen-aligned axes. */
+    private fun drawBillboardQuad(
+        wx: Float, wy: Float, wz: Float,
+        width: Float, height: Float,
+        rollDeg: Float = 0f
+    ) {
+        val rx = viewMat[0]; val ry = viewMat[4]; val rz = viewMat[8]
+        val ux = viewMat[1]; val uy = viewMat[5]; val uz = viewMat[9]
+        val fx = viewMat[2]; val fy = viewMat[6]; val fz = viewMat[10]
+        val rad = degToRad(rollDeg)
+        val c = kotlin.math.cos(rad)
+        val s = sin(rad)
+        val ax = (rx * c + ux * s) * width
+        val ay = (ry * c + uy * s) * width
+        val az = (rz * c + uz * s) * width
+        val bx = (-rx * s + ux * c) * (-height)
+        val by = (-ry * s + uy * c) * (-height)
+        val bz = (-rz * s + uz * c) * (-height)
+        modelMat[0] = ax; modelMat[1] = ay; modelMat[2] = az; modelMat[3] = 0f
+        modelMat[4] = fx; modelMat[5] = fy; modelMat[6] = fz; modelMat[7] = 0f
+        modelMat[8] = bx; modelMat[9] = by; modelMat[10] = bz; modelMat[11] = 0f
+        modelMat[12] = wx; modelMat[13] = wy; modelMat[14] = wz; modelMat[15] = 1f
+        Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+        GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+        quadMesh.drawUnlit(shaders)
+    }
+
+    private fun drawHellSweepEffects() {
+        shaders.useUnlit()
+        // 1. Ground lock-on ring beneath locked enemy (crimson) or sweepable guard (warm amber)
+        val locked = engine.lockedGuard
+        if (locked != null && engine.settings.guardsEnabled) {
+            val pulse = 1.0f + sin(engine.worldTime * 7.2f) * 0.08f
+            shaders.bindTexture0(textures.ringTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.98f, 0.30f, 0.22f, 0.88f)
+            val rad = 1.38f * pulse
+            modelMat[0] = rad; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = 1f; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = rad; modelMat[11] = 0f
+            modelMat[12] = locked.pos.x; modelMat[13] = locked.pos.y + 0.055f; modelMat[14] = locked.pos.z; modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            quadMesh.drawUnlit(shaders)
+        }
+        engine.sweepTargetGuard?.let { target ->
+            if (target !== locked) {
+                val pulse = 1.0f + sin(engine.worldTime * 8.5f) * 0.07f
+                shaders.bindTexture0(textures.ringTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.44f, 0.22f, 0.78f)
+                val rad = 1.25f * pulse
+                modelMat[0] = rad; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = 1f; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = rad; modelMat[11] = 0f
+                modelMat[12] = target.pos.x; modelMat[13] = target.pos.y + 0.052f; modelMat[14] = target.pos.z; modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                quadMesh.drawUnlit(shaders)
+            }
+        }
+
+        // 2. Ground-hugging dark ink shadow pool under the spinning player (Steps 1–9)
+        if (engine.isHellSweeping) {
+            val p = engine.hellSweepProgress.coerceIn(0f, 1f)
+            val poolEnv = sin(p * Math.PI.toFloat()).coerceIn(0f, 1f)
+            val poolSize = 1.35f + poolEnv * 1.15f
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.56f * poolEnv)
+            Matrix.setIdentityM(modelMat, 0)
+            Matrix.translateM(modelMat, 0, engine.playerPos.x, engine.playerPos.y + 0.036f, engine.playerPos.z)
+            Matrix.rotateM(modelMat, 0, engine.playerYaw + engine.hellSweepSpinYaw * 0.6f, 0f, 1f, 0f)
+            Matrix.scaleM(modelMat, 0, poolSize, 1f, poolSize)
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            quadMesh.drawUnlit(shaders)
+        }
+    }
+
+    /** Full 10-step dark shadow effect matching the [SHADOW EFFECT ENABLED] Hell Sweep sheet. */
+    private fun drawHellSweepShadowAtmosphere() {
+        val sweeping = engine.isHellSweeping
+        val p = engine.hellSweepProgress.coerceIn(0f, 1f)
+        val contactTimer = engine.hellSweepContactFlashTimer
+        val aftermathTimer = engine.hellSweepAftermathTimer
+        if (!sweeping && contactTimer <= 0f && aftermathTimer <= 0f) return
+
+        shaders.useUnlit()
+        val px = engine.playerPos.x
+        val py = engine.playerPos.y
+        val pz = engine.playerPos.z
+        val spinYaw = engine.playerYaw + engine.hellSweepSpinYaw
+
+        if (sweeping) {
+            // A. Step 2 (0.10..0.34) & Step 9 (0.76..0.98): Swirling waist-height dark vortex ribbon
+            val waistAlpha = when {
+                p in 0.08f..0.36f -> sin(((p - 0.08f) / 0.28f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.85f
+                p in 0.74f..0.98f -> sin(((p - 0.74f) / 0.24f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.48f
+                else -> 0f
+            }
+            if (waistAlpha > 0.02f) {
+                shaders.bindTexture0(textures.shadowArcTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, waistAlpha)
+                val ws = 0.92f + (1f - waistAlpha) * 0.16f
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.04f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + p * 260f, 0f, 1f, 0f)
+                Matrix.scaleM(modelMat, 0, ws, 1.0f, ws)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowWaistRibbon.drawUnlit(shaders)
+            }
+
+            // B. Steps 3–6 (0.18..0.82): Primary ink-black sweeping ground slash ribbon + inner echo slash
+            if (p in 0.18f..0.82f) {
+                val u = ((p - 0.18f) / 0.64f).coerceIn(0f, 1f)
+                val arcEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
+                shaders.bindTexture0(textures.shadowArcTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+
+                // Main wide outer dark ink ribbon
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.06f, 0.08f, 0.94f * arcEnv)
+                val rScale = 0.94f + u * 0.22f
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.05f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + 24f, 0f, 1f, 0f)
+                Matrix.scaleM(modelMat, 0, rScale, 1.05f, rScale)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowGroundRibbon.drawUnlit(shaders)
+
+                // Layered inner offset ribbon for rich multi-stroke shadow thickness
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.10f, 0.13f, 0.72f * arcEnv)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.12f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw - 42f, 0f, 1f, 0f)
+                Matrix.scaleM(modelMat, 0, rScale * 0.78f, 1.15f, rScale * 0.78f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowGroundRibbon.drawUnlit(shaders)
+
+                // Subtle cold-silver wind edge trailing just inside the dark slash
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.78f, 0.82f, 0.90f, 0.26f * arcEnv)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.10f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + 32f, 0f, 1f, 0f)
+                Matrix.scaleM(modelMat, 0, rScale * 0.90f, 0.65f, rScale * 0.90f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowGroundRibbon.drawUnlit(shaders)
+            }
+
+            // C. Steps 6–8 (0.48..0.88): Dramatic 3D tilted rising vortex spiral (mid-air rotation)
+            if (p in 0.48f..0.88f) {
+                val u = ((p - 0.48f) / 0.40f).coerceIn(0f, 1f)
+                val spiralEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
+                shaders.bindTexture0(textures.shadowArcTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.92f * spiralEnv)
+                val sScale = 0.88f + u * 0.24f
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.08f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + 10f, 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, 14f, 0f, 0f, 1f)
+                Matrix.scaleM(modelMat, 0, sScale, 0.95f + u * 0.28f, sScale)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowSpiralRibbon.drawUnlit(shaders)
+
+                // Counter-angle secondary thin spiral arc for swirling silhouette
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.09f, 0.09f, 0.12f, 0.68f * spiralEnv)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.18f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + 165f, 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, -18f, 1f, 0f, 0f)
+                Matrix.scaleM(modelMat, 0, sScale * 0.78f, 0.86f, sScale * 0.78f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowSpiralRibbon.drawUnlit(shaders)
+            }
+
+            // D. Trailing billowing dark smoke wisps & soot flecks (Steps 1–10 silhouette aura)
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val wispCount = 9
+            val bodyEnv = when {
+                p < 0.15f -> 0.45f + (p / 0.15f) * 0.35f
+                p > 0.82f -> 0.80f - ((p - 0.82f) / 0.18f) * 0.42f
+                else -> 0.85f
+            }
+            for (k in 0 until wispCount) {
+                val frac = k.toFloat() / wispCount
+                val ang = spinYaw + 20f - frac * 215f + engine.worldTime * 42f
+                val rad = when {
+                    p < 0.20f -> 0.26f + frac * 0.38f
+                    p < 0.76f -> 0.48f + (k % 3) * 0.28f
+                    else -> 0.30f + frac * 0.32f
+                }
+                val wy = py + when {
+                    p < 0.18f -> 0.18f + frac * 0.92f
+                    p in 0.48f..0.82f -> 0.16f + (k % 4) * 0.26f
+                    else -> 0.14f + (k % 3) * 0.32f
+                }
+                val wSz = (0.38f + (k % 3) * 0.16f) * (0.72f + bodyEnv * 0.38f)
+                val wa = bodyEnv * (0.34f + (1f - frac) * 0.32f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, wa)
+                drawBillboardQuad(
+                    px + sinDeg(ang) * rad,
+                    wy,
+                    pz + cosDeg(ang) * rad,
+                    wSz, wSz * 0.88f,
+                    rollDeg = k * 47f + engine.worldTime * 65f
+                )
+            }
+
+            // Tiny sharp floating black soot shards chasing the sweeping boot
+            if (p in 0.20f..0.84f) {
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.82f * bodyEnv)
+                for (s in 0 until 7) {
+                    val sa = spinYaw + 28f - s * 22f
+                    val sr = 0.68f + (s % 3) * 0.26f
+                    val sz = 0.036f + (s % 2) * 0.022f
+                    modelMat[0] = sz * 1.3f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                    modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz * 1.3f; modelMat[11] = 0f
+                    modelMat[12] = px + sinDeg(sa) * sr
+                    modelMat[13] = py + 0.14f + (s % 3) * 0.15f + sin(engine.worldTime * 14f + s) * 0.04f
+                    modelMat[14] = pz + cosDeg(sa) * sr
+                    modelMat[15] = 1f
+                    Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                    GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                    lowSphereMesh.drawUnlit(shaders)
+                }
+            }
+        }
+
+        // E. Step 4 Hell Sweep Contact: Jagged ink-black starburst + cold pale-silver center flash
+        if (contactTimer > 0f) {
+            val f = (contactTimer / 0.42f).coerceIn(0f, 1f)
+            val u = 1f - f
+            val c = engine.hellSweepContactPos
+            shaders.bindTexture0(textures.shadowBurstTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val burstSz = 0.62f + kotlin.math.sqrt(u) * 1.18f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 1.25f).coerceIn(0f, 1f))
+            drawBillboardQuad(c.x, c.y + 0.08f, c.z, burstSz, burstSz, rollDeg = u * 28f)
+
+            // Secondary dark layered ink explosion slightly larger and offset in rotation
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.12f, 0.16f, f * 0.65f)
+            drawBillboardQuad(c.x, c.y + 0.06f, c.z, burstSz * 1.24f, burstSz * 1.24f, rollDeg = -22f - u * 18f)
+
+            // Crisp cold-white additive core glint during initial contact pop
+            if (f > 0.62f) {
+                val coreA = ((f - 0.62f) / 0.38f).coerceIn(0f, 1f)
+                GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+                val coreD = 0.22f + (1f - coreA) * 0.38f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.85f * coreA)
+                modelMat[0] = coreD; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = coreD; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = coreD; modelMat[11] = 0f
+                modelMat[12] = c.x; modelMat[13] = c.y + 0.06f; modelMat[14] = c.z; modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                lowSphereMesh.drawUnlit(shaders)
+                GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            }
+
+            // Flying dark ink droplets exploding outward from the ankle impact
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.88f * f)
+            for (d in 0 until 8) {
+                val ang = d * 45f + 12f
+                val dist = 0.16f + u * 0.96f
+                val lift = 0.08f + sin(u * Math.PI.toFloat()) * (0.28f + (d % 3) * 0.12f)
+                val sz = 0.038f + (1f - u) * 0.024f
+                modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+                modelMat[12] = c.x + sinDeg(ang) * dist
+                modelMat[13] = c.y + lift
+                modelMat[14] = c.z + cosDeg(ang) * dist
+                modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                lowSphereMesh.drawUnlit(shaders)
+            }
+        }
+
+        // F. Step 10 Combat Re-Stance Aftermath: fading dark smoke tendrils peeling off shoulders & boots
+        if (!sweeping && aftermathTimer > 0f) {
+            val af = (aftermathTimer / 0.60f).coerceIn(0f, 1f)
+            val rise = 1f - af
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 5) {
+                val ang = engine.playerYaw + k * 72f + rise * 35f
+                val rad = 0.22f + rise * 0.26f + (k % 2) * 0.12f
+                val wy = py + 0.18f + (k % 3) * 0.34f + rise * 0.42f
+                val sz = 0.36f + rise * 0.28f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.44f * af * af)
+                drawBillboardQuad(
+                    px + sinDeg(ang) * rad,
+                    wy,
+                    pz + cosDeg(ang) * rad,
+                    sz, sz,
+                    rollDeg = k * 54f + rise * 40f
+                )
+            }
+        }
+    }
+
+    private fun drawHellSweepSlamDust() {
+        val dtLeft = engine.guardSlamDustTimer
+        if (dtLeft <= 0f) return
+        val u = 1f - (dtLeft / 0.65f).coerceIn(0f, 1f)
+        val alpha = (1f - u) * (1f - u)
+        val c = engine.guardSlamDustPos
+        shaders.useUnlit()
+
+        // Warm cobblestone dust puffs
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        GLES20.glUniform4f(shaders.unlitColorLoc, 0.78f, 0.71f, 0.58f, 0.42f * alpha)
+        for (idx in 0 until 6) {
+            val ang = idx * 60f + 15f
+            val spread = 0.22f + u * 0.74f
+            val r = 0.26f + u * 0.28f
+            modelMat[0] = r; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = r * 0.68f; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = r; modelMat[11] = 0f
+            modelMat[12] = c.x + sinDeg(ang) * spread
+            modelMat[13] = c.y + u * 0.22f
+            modelMat[14] = c.z + cosDeg(ang) * spread
+            modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            lowSphereMesh.drawUnlit(shaders)
+        }
+
+        // Lingering dark shadow-smoke billows mixed into the hard impact (Step 8)
+        shaders.bindTexture0(textures.shadowWispTex)
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+        GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.08f, 0.62f * alpha)
+        for (idx in 0 until 5) {
+            val ang = idx * 72f + 30f
+            val spread = 0.16f + u * 0.66f
+            val sz = 0.48f + u * 0.44f
+            drawBillboardQuad(
+                c.x + sinDeg(ang) * spread,
+                c.y + 0.16f + u * 0.34f,
+                c.z + cosDeg(ang) * spread,
+                sz, sz * 0.85f,
+                rollDeg = idx * 41f + u * 50f
+            )
+        }
+    }
+
+    /** Crisp rotating diamond target reticle floating over the currently locked-on enemy. */
+    private fun drawEnemyLockOnReticle() {
+        val target = engine.lockedGuard ?: return
+        if (!engine.settings.guardsEnabled) return
+        val hOff = if (target.fallState == GuardFallState.KNOCKED_DOWN) 0.48f else 1.24f
+        val pulse = 1.0f + sin(engine.worldTime * 8.0f) * 0.10f
+        shaders.useUnlit()
+        shaders.bindTexture0(textures.ringTex)
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+        GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.34f, 0.24f, 0.92f)
+        val sz = 0.56f * pulse
+        drawBillboardQuad(target.pos.x, target.pos.y + hOff, target.pos.z, sz, sz, rollDeg = engine.worldTime * 48f)
+
+        // Bright center pinpoint
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        val dot = 0.085f
+        GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.92f, 0.72f, 0.95f)
+        drawBillboardQuad(target.pos.x, target.pos.y + hOff, target.pos.z, dot, dot, rollDeg = 45f)
+    }
+
+    /** Full 8-step shadow finisher FX matching [SHADOW FINISHER FX: ON] concept sheet. */
+    private fun drawFinisherShadowFx() {
+        val finishing = engine.isFinishing
+        val p = engine.finisherProgress.coerceIn(0f, 1f)
+        val flashTimer = engine.finisherImpactFlashTimer
+        val afterTimer = engine.finisherAftermathTimer
+        if (!finishing && flashTimer <= 0f && afterTimer <= 0f) return
+
+        shaders.useUnlit()
+        val px = engine.playerPos.x
+        val py = engine.playerPos.y + engine.finisherLeapY
+        val pz = engine.playerPos.z
+
+        // A. Aerial dark smoke trail & drifting ink wisps chasing the leaping rogue (Steps 1–7)
+        if (finishing) {
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val wispCount = 10
+            val trailEnv = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+            for (k in 0 until wispCount) {
+                val frac = k.toFloat() / wispCount
+                val backOff = frac * 0.65f
+                val bx = px - sinDeg(engine.playerYaw) * backOff
+                val bz = pz - cosDeg(engine.playerYaw) * backOff
+                val by = py + 0.14f + (1f - frac) * 0.55f - if (p in 0.12f..0.46f) frac * 0.62f else 0f
+                val sz = 0.36f + frac * 0.32f
+                val alpha = (0.38f + (1f - frac) * 0.36f) * trailEnv
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, alpha)
+                drawBillboardQuad(bx, by.coerceAtLeast(engine.playerPos.y + 0.10f), bz, sz, sz * 0.90f, rollDeg = k * 42f + engine.worldTime * 75f)
+            }
+            // Sweeping dark overhead shadow arc during apex/plunge (Steps 3–6)
+            if (p in 0.24f..0.64f) {
+                val u = ((p - 0.24f) / 0.40f).coerceIn(0f, 1f)
+                val arcEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
+                shaders.bindTexture0(textures.shadowArcTex)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.90f * arcEnv)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.25f, pz)
+                Matrix.rotateM(modelMat, 0, engine.playerYaw - 90f, 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, 78f, 1f, 0f, 0f)
+                Matrix.scaleM(modelMat, 0, 0.88f, 1.0f, 0.96f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowSpiralRibbon.drawUnlit(shaders)
+            }
+        }
+
+        // B. Step 6 Impact: Dramatic dark explosion starburst + flying spikes (lethal vs non-lethal)
+        if (flashTimer > 0f) {
+            val f = (flashTimer / 0.52f).coerceIn(0f, 1f)
+            val u = 1f - f
+            val c = engine.finisherImpactPos
+            shaders.bindTexture0(textures.shadowBurstTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val burstSz = 0.85f + kotlin.math.sqrt(u) * 1.45f
+            if (engine.finisherIsLethal) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 1.25f).coerceIn(0f, 1f))
+            } else {
+                // Softer smoky-charcoal shockburst for non-lethal knockout
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.28f, 0.26f, 0.24f, f * 0.95f)
+            }
+            drawBillboardQuad(c.x, c.y + 0.14f, c.z, burstSz, burstSz, rollDeg = u * 24f)
+
+            // Secondary dark jagged impact silhouette
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.06f, 0.09f, f * 0.78f)
+            drawBillboardQuad(c.x, c.y + 0.08f, c.z, burstSz * 1.32f, burstSz * 1.32f, rollDeg = -18f - u * 16f)
+
+            // Flying dark obsidian shards bursting outward like Step 6 artwork
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.90f * f)
+            for (d in 0 until 10) {
+                val ang = d * 36f + 8f
+                val dist = 0.18f + u * 1.28f
+                val lift = 0.08f + sin(u * Math.PI.toFloat()) * (0.42f + (d % 3) * 0.16f)
+                val sz = 0.042f + (1f - u) * 0.028f
+                modelMat[0] = sz * 1.2f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz * 1.2f; modelMat[11] = 0f
+                modelMat[12] = c.x + sinDeg(ang) * dist
+                modelMat[13] = c.y + lift
+                modelMat[14] = c.z + cosDeg(ang) * dist
+                modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                lowSphereMesh.drawUnlit(shaders)
+            }
+        }
+
+        // C. Step 8 Recovery wisps peeling off the rogue's shoulders and feet
+        if (!finishing && afterTimer > 0f) {
+            val af = (afterTimer / 0.65f).coerceIn(0f, 1f)
+            val rise = 1f - af
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 5) {
+                val ang = engine.playerYaw + k * 72f + rise * 32f
+                val rad = 0.24f + rise * 0.30f
+                val wy = engine.playerPos.y + 0.16f + (k % 3) * 0.34f + rise * 0.44f
+                val sz = 0.38f + rise * 0.28f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.46f * af * af)
+                drawBillboardQuad(
+                    engine.playerPos.x + sinDeg(ang) * rad,
+                    wy,
+                    engine.playerPos.z + cosDeg(ang) * rad,
+                    sz, sz,
+                    rollDeg = k * 52f + rise * 38f
+                )
+            }
+        }
+    }
+
+    /** Shadow crescent sweep + chest starburst (hit) / shield deflection sparks (block) for Spinning Kick. */
+    private fun drawSpinKickShadowFx() {
+        val kicking = engine.isSpinKicking
+        val p = engine.spinKickProgress.coerceIn(0f, 1f)
+        val flashTimer = engine.kickImpactFlashTimer
+        val afterTimer = engine.kickAftermathTimer
+        if (!kicking && flashTimer <= 0f && afterTimer <= 0f) return
+
+        shaders.useUnlit()
+        val px = engine.playerPos.x
+        val py = engine.playerPos.y
+        val pz = engine.playerPos.z
+        val spinYaw = engine.playerYaw + engine.spinKickSpinYaw
+
+        if (kicking) {
+            // A. Mid-height swirling black crescent arc during spin load & launch (Steps 2–5)
+            if (p in 0.14f..0.62f) {
+                val u = ((p - 0.14f) / 0.48f).coerceIn(0f, 1f)
+                val arcEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
+                shaders.bindTexture0(textures.shadowArcTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.92f * arcEnv)
+                val sc = 0.95f + u * 0.25f
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.56f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw + 20f, 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, -8f, 0f, 0f, 1f)
+                Matrix.scaleM(modelMat, 0, sc * 1.12f, 1.0f, sc * 1.12f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowWaistRibbon.drawUnlit(shaders)
+
+                // Outer lower ground echo arc
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.07f, 0.07f, 0.10f, 0.65f * arcEnv)
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, px, py + 0.06f, pz)
+                Matrix.rotateM(modelMat, 0, spinYaw - 26f, 0f, 1f, 0f)
+                Matrix.scaleM(modelMat, 0, sc * 0.88f, 1.0f, sc * 0.88f)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                shadowGroundRibbon.drawUnlit(shaders)
+            }
+
+            // B. Trailing dark shadow wisps around pivoting boots and shoulders
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+            for (k in 0 until 8) {
+                val frac = k.toFloat() / 8f
+                val ang = spinYaw + 15f - frac * 195f
+                val rad = 0.28f + (k % 3) * 0.24f
+                val wy = py + 0.16f + (k % 4) * 0.26f
+                val sz = 0.34f + (k % 2) * 0.16f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, (0.36f + (1f - frac) * 0.30f) * env)
+                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz * 0.88f, rollDeg = k * 46f + engine.worldTime * 68f)
+            }
+        }
+
+        // C. Step 4 Impact FX: Warm shield deflection sparks (BLOCKED 60%) vs Silver-black shadow starburst (HIT 40%)
+        if (flashTimer > 0f) {
+            val f = (flashTimer / 0.44f).coerceIn(0f, 1f)
+            val u = 1f - f
+            val c = engine.kickContactPos
+            if (engine.kickImpactWasBlocked) {
+                // Shield Block Impact: bright orange-gold + white starburst & flying shield sparks
+                shaders.bindTexture0(textures.shadowBurstTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                val burstSz = 0.72f + kotlin.math.sqrt(u) * 1.15f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.72f, 0.28f, (f * 1.25f).coerceIn(0f, 1f))
+                drawBillboardQuad(c.x, c.y, c.z, burstSz, burstSz, rollDeg = u * 32f)
+
+                GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.94f, 0.76f, f * 0.92f)
+                drawBillboardQuad(c.x, c.y, c.z, burstSz * 0.68f, burstSz * 0.68f, rollDeg = -18f - u * 24f)
+                GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+
+                // Hot amber spark shards + deflected shadow droplets scattering off the shield boss
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+                for (d in 0 until 10) {
+                    val ang = d * 36f + 15f
+                    val dist = 0.14f + u * 0.92f
+                    val lift = sin(u * Math.PI.toFloat()) * (0.28f + (d % 3) * 0.14f) - u * 0.22f
+                    val sz = 0.032f + (1f - u) * 0.020f
+                    if (d % 3 == 0) {
+                        GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.08f, 0.85f * f)
+                    } else {
+                        GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.78f, 0.32f, 0.92f * f)
+                    }
+                    modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                    modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+                    modelMat[12] = c.x + sinDeg(ang) * dist
+                    modelMat[13] = c.y + lift
+                    modelMat[14] = c.z + cosDeg(ang) * dist
+                    modelMat[15] = 1f
+                    Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                    GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                    lowSphereMesh.drawUnlit(shaders)
+                }
+            } else {
+                // Direct Hit Impact: jagged black-and-silver shadow starburst + flying ink droplets
+                shaders.bindTexture0(textures.shadowBurstTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                val burstSz = 0.76f + kotlin.math.sqrt(u) * 1.24f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 1.25f).coerceIn(0f, 1f))
+                drawBillboardQuad(c.x, c.y, c.z, burstSz, burstSz, rollDeg = u * 26f)
+
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.10f, 0.14f, f * 0.72f)
+                drawBillboardQuad(c.x, c.y, c.z, burstSz * 1.28f, burstSz * 1.28f, rollDeg = -20f - u * 16f)
+
+                if (f > 0.58f) {
+                    val coreA = ((f - 0.58f) / 0.42f).coerceIn(0f, 1f)
+                    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+                    GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+                    val coreD = 0.24f + (1f - coreA) * 0.36f
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.85f * coreA)
+                    modelMat[0] = coreD; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                    modelMat[4] = 0f; modelMat[5] = coreD; modelMat[6] = 0f; modelMat[7] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = coreD; modelMat[11] = 0f
+                    modelMat[12] = c.x; modelMat[13] = c.y; modelMat[14] = c.z; modelMat[15] = 1f
+                    Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                    GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                    lowSphereMesh.drawUnlit(shaders)
+                    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+                }
+
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.88f * f)
+                for (d in 0 until 8) {
+                    val ang = d * 45f + 10f
+                    val dist = 0.16f + u * 1.05f
+                    val lift = sin(u * Math.PI.toFloat()) * (0.30f + (d % 3) * 0.14f)
+                    val sz = 0.040f + (1f - u) * 0.024f
+                    modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                    modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+                    modelMat[12] = c.x + sinDeg(ang) * dist
+                    modelMat[13] = c.y + lift
+                    modelMat[14] = c.z + cosDeg(ang) * dist
+                    modelMat[15] = 1f
+                    Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                    GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                    lowSphereMesh.drawUnlit(shaders)
+                }
+            }
+        }
+
+        // D. Re-stance aftermath wisps
+        if (!kicking && afterTimer > 0f) {
+            val af = (afterTimer / 0.50f).coerceIn(0f, 1f)
+            val rise = 1f - af
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 5) {
+                val ang = engine.playerYaw + k * 72f + rise * 30f
+                val rad = 0.22f + rise * 0.26f
+                val wy = py + 0.18f + (k % 3) * 0.34f + rise * 0.38f
+                val sz = 0.34f + rise * 0.24f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.42f * af * af)
+                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz, rollDeg = k * 48f + rise * 36f)
+            }
+        }
+    }
+
+    /** Shadowy evade dash wisps and afterimage streak during locked-on combat back-jump. */
+    private fun drawBackJumpShadowFx() {
+        val dashing = engine.isBackJumping && engine.backJumpIsShadowDash
+        val afterTimer = engine.backJumpAftermathTimer
+        if (!dashing && (!engine.backJumpIsShadowDash || afterTimer <= 0f)) return
+
+        shaders.useUnlit()
+        val px = engine.playerPos.x
+        val py = engine.playerPos.y
+        val pz = engine.playerPos.z
+        val fwdX = sinDeg(engine.playerYaw)
+        val fwdZ = cosDeg(engine.playerYaw)
+        val rightX = -fwdZ
+        val rightZ = fwdX
+
+        if (dashing) {
+            val p = engine.backJumpProgress.coerceIn(0f, 1f)
+            val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+            if (p < 0.48f) {
+                val f = 1f - (p / 0.48f)
+                shaders.bindTexture0(textures.shadowBurstTex)
+                GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.07f, 0.10f, 0.85f * f)
+                val bSz = 0.78f + (1f - f) * 0.92f
+                drawBillboardQuad(px + fwdX * 0.55f, py + 0.52f, pz + fwdZ * 0.55f, bSz, bSz, rollDeg = p * 36f)
+            }
+
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 9) {
+                val frac = k / 8f
+                val forwardTrail = 0.14f + frac * 1.45f
+                val lat = ((k % 3) - 1) * (0.20f + frac * 0.12f)
+                val wy = py + 0.18f + (k % 4) * 0.25f
+                val sz = 0.42f + (1f - frac) * 0.26f
+                val alpha = (0.48f - frac * 0.26f) * env
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, alpha.coerceIn(0f, 1f))
+                drawBillboardQuad(
+                    px + fwdX * forwardTrail + rightX * lat,
+                    wy,
+                    pz + fwdZ * forwardTrail + rightZ * lat,
+                    sz, sz * 0.86f,
+                    rollDeg = k * 40f + engine.worldTime * 80f
+                )
+            }
+        }
+
+        if (afterTimer > 0f && engine.backJumpIsShadowDash) {
+            val af = (afterTimer / 0.44f).coerceIn(0f, 1f)
+            val rise = 1f - af
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 6) {
+                val ang = engine.playerYaw + k * 60f + rise * 36f
+                val rad = 0.22f + rise * 0.34f
+                val wy = py + 0.14f + (k % 3) * 0.30f + rise * 0.40f
+                val sz = 0.34f + rise * 0.26f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, 0.48f * af * af)
+                drawBillboardQuad(
+                    px + sinDeg(ang) * rad,
+                    wy,
+                    pz + cosDeg(ang) * rad,
+                    sz, sz,
+                    rollDeg = k * 54f + rise * 42f
+                )
+            }
+        }
+    }
+
+    /** Splintered oak planks and broken iron rim shards bursting outward when a guard's shield shatters. */
+    private fun drawGuardShieldBreakFx() {
+        for (gi in engine.guards.indices) {
+            val g = engine.guards[gi]
+            if (g.shieldBreakTimer <= 0f) continue
+            val f = (g.shieldBreakTimer / GameEngine.SHIELD_BREAK_FX_DURATION).coerceIn(0f, 1f)
+            val u = 1f - f
+            val c = g.shieldBreakPos
+
+            shaders.useUnlit()
+            // Warm oak-dust impact flash
+            shaders.bindTexture0(textures.shadowBurstTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            val puffSz = 0.65f + kotlin.math.sqrt(u) * 1.10f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.82f, 0.64f, 0.40f, f * 0.88f)
+            drawBillboardQuad(c.x, c.y, c.z, puffSz, puffSz, rollDeg = u * 42f)
+
+            // Flying wooden plank splinters + broken iron rim chunks with gravity arc
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+            for (i in 0 until 14) {
+                val isIron = i >= 10
+                val ang = i * 25.7f + 12f
+                val dist = (0.16f + u * (0.95f + (i % 3) * 0.28f))
+                val vy0 = 0.48f + (i % 4) * 0.18f
+                val lift = vy0 * sin(u * Math.PI.toFloat() * 0.85f) - u * u * 0.72f
+                val sx = if (isIron) 0.08f else 0.18f + (i % 3) * 0.05f
+                val sy = if (isIron) 0.032f else 0.042f + (i % 2) * 0.014f
+                val sz = 0.024f
+                val sxPos = c.x + sinDeg(ang) * dist
+                val syPos = (c.y + lift).coerceAtLeast(g.pos.y + 0.04f)
+                val szPos = c.z + cosDeg(ang) * dist
+
+                if (isIron) {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.48f, 0.51f, 0.56f, f * 0.96f)
+                } else if (i % 2 == 0) {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.56f, 0.39f, 0.22f, f * 0.96f)
+                } else {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.40f, 0.26f, 0.14f, f * 0.96f)
+                }
+                Matrix.setIdentityM(modelMat, 0)
+                Matrix.translateM(modelMat, 0, sxPos, syPos, szPos)
+                Matrix.rotateM(modelMat, 0, ang + u * (160f + i * 24f), 0f, 1f, 0f)
+                Matrix.rotateM(modelMat, 0, u * (240f + i * 35f), 1f, 0f, 0f)
+                Matrix.rotateM(modelMat, 0, i * 33f + u * 180f, 0f, 0f, 1f)
+                Matrix.scaleM(modelMat, 0, sx, sy, sz)
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                boxMesh.drawUnlit(shaders)
+            }
         }
     }
 }

@@ -162,12 +162,12 @@ class GameEngine {
         const val COVER_DASH_MAX_DIST = 4.5f
         const val COVER_DASH_MIN_AIM_DOT = 0.44f
         const val COVER_DASH_STICKY_DOT = 0.36f
-        const val MAX_JUMP_GRAB_HEIGHT = 2.0f
-        const val SHORT_WALL_AUTO_MANTLE_MAX = 0.95f
-        const val CLIMB_STAND_OFF = 0.345f
-        const val CAM_COLLISION_RADIUS = 0.22f
         const val STAND_HEIGHT = 1.58f
         const val CROUCH_HEIGHT = 0.96f
+        const val MAX_JUMP_GRAB_HEIGHT = STAND_HEIGHT * 1.40f
+        const val SHORT_WALL_AUTO_MANTLE_MAX = STAND_HEIGHT * 1.05f
+        const val CLIMB_STAND_OFF = 0.345f
+        const val CAM_COLLISION_RADIUS = 0.22f
 
         const val WALK_SPEED = 2.95f
         const val RUN_SPEED = 6.35f
@@ -1168,6 +1168,57 @@ class GameEngine {
         var best: CoverDashTarget? = null
         var bestScore = Float.NEGATIVE_INFINITY
 
+        // Reject any face that belongs to the same continuous coplanar wall as sourceBlock
+        // (e.g., mid_ruin_rubble <-> mid_ruin_e <-> mid_ruin_c, hall_south_w <-> hall_south_e).
+        val activeFace = activeCoverFace
+        val sameWallFlags = BooleanArray(LevelData.blocks.size)
+        if (activeFace != null) {
+            val srcIdx = LevelData.blocks.indexOf(sourceBlock)
+            if (srcIdx >= 0) {
+                sameWallFlags[srcIdx] = true
+                var changed = true
+                while (changed) {
+                    changed = false
+                    for (i in LevelData.blocks.indices) {
+                        if (!sameWallFlags[i]) continue
+                        val a = LevelData.blocks[i]
+                        if (!a.allowWallCover) continue
+                        val ab = a.bounds
+                        val aPlane = when (activeFace) {
+                            ClimbFace.SOUTH -> ab.maxZ
+                            ClimbFace.NORTH -> ab.minZ
+                            ClimbFace.EAST -> ab.maxX
+                            ClimbFace.WEST -> ab.minX
+                        }
+                        for (j in LevelData.blocks.indices) {
+                            if (sameWallFlags[j]) continue
+                            val bObj = LevelData.blocks[j]
+                            if (!bObj.allowWallCover) continue
+                            val bb = bObj.bounds
+                            if (bb.maxY - playerPos.y < 0.85f || bb.minY > playerPos.y + 0.15f) continue
+                            val bPlane = when (activeFace) {
+                                ClimbFace.SOUTH -> bb.maxZ
+                                ClimbFace.NORTH -> bb.minZ
+                                ClimbFace.EAST -> bb.maxX
+                                ClimbFace.WEST -> bb.minX
+                            }
+                            if (abs(aPlane - bPlane) > 0.42f) continue
+                            val touchesAlongWall = when (activeFace) {
+                                ClimbFace.NORTH, ClimbFace.SOUTH ->
+                                    bb.minX <= ab.maxX + 0.25f && bb.maxX >= ab.minX - 0.25f
+                                ClimbFace.EAST, ClimbFace.WEST ->
+                                    bb.minZ <= ab.maxZ + 0.25f && bb.maxZ >= ab.minZ - 0.25f
+                            }
+                            if (touchesAlongWall) {
+                                sameWallFlags[j] = true
+                                changed = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         for (bi in LevelData.blocks.indices) {
             val block = LevelData.blocks[bi]
             if (!block.allowWallCover || block === sourceBlock) continue
@@ -1177,6 +1228,11 @@ class GameEngine {
 
             for (fi in allClimbFaces.indices) {
                 val face = allClimbFaces[fi]
+                // Never dash onto the same face of a connected/coplanar segment of the current cover wall
+                if (activeFace != null && face == activeFace && sameWallFlags[bi]) continue
+                val sb = sourceBlock.bounds
+                val directlyAttached = b.minX <= sb.maxX + 0.12f && b.maxX >= sb.minX - 0.12f &&
+                    b.minZ <= sb.maxZ + 0.12f && b.maxZ >= sb.minZ - 0.12f
                 val span = when (face) {
                     ClimbFace.NORTH, ClimbFace.SOUTH -> b.sizeX
                     ClimbFace.EAST, ClimbFace.WEST -> b.sizeZ
@@ -1247,6 +1303,7 @@ class GameEngine {
                     val toZ = az - playerPos.z
                     val dist = hypot(toX, toZ)
                     if (dist < COVER_DASH_MIN_DIST || dist > COVER_DASH_MAX_DIST) continue
+                    if (directlyAttached && activeFace != null && face == activeFace && dist < 1.35f) continue
 
                     // Verify anchor point isn't wedged inside another obstacle or past courtyard walls
                     resolveHorizontalCollisionsInto(
@@ -1731,12 +1788,12 @@ class GameEngine {
             if (climb != null && !underLowCeiling) {
                 val topDelta = climb.block.bounds.maxY - playerPos.y
                 val onLadder = isPlayerOnLadderFace(climb.block, climb.face, playerPos.x, playerPos.z)
-                if (topDelta in 0.30f..SHORT_WALL_AUTO_MANTLE_MAX && climb.block.autoMantle) {
+                if (topDelta in 0.25f..SHORT_WALL_AUTO_MANTLE_MAX && climb.block.autoMantle) {
                     landingRecoverTimer = 0f
                     fallElapsed = 0f
                     startMantle(climb.block, climb.face, climb.normal)
                     return
-                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && (onLadder || topDelta <= MAX_JUMP_GRAB_HEIGHT)) {
+                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && (onLadder || topDelta < MAX_JUMP_GRAB_HEIGHT)) {
                     landingRecoverTimer = 0f
                     fallElapsed = 0f
                     startClimb(climb)
@@ -1766,7 +1823,7 @@ class GameEngine {
                     fallElapsed = 0f
                     startMantle(airClimb.block, airClimb.face, airClimb.normal)
                     return
-                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && playerVel.y < 3.5f && (onLadder || topDelta <= MAX_JUMP_GRAB_HEIGHT)) {
+                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && playerVel.y < 3.5f && (onLadder || topDelta < MAX_JUMP_GRAB_HEIGHT)) {
                     fallElapsed = 0f
                     startClimb(airClimb)
                     return
@@ -2276,13 +2333,53 @@ class GameEngine {
         }
     }
 
+    private fun isSurfaceClimbable(block: WorldBlock): Boolean {
+        if (block.climbFaces.isNotEmpty()) return true
+        if (block.material == BlockMaterial.ROOF_CAP) return false
+        if (block.id.startsWith("wall_")) return false
+        if (block.id.startsWith("fence_")) return false
+        if (block.id.startsWith("scaffold_post_")) return false
+        if (block.id == "hall_east_gate_bars") return false
+        return true
+    }
+
+    private fun hasLedgeLandingClearance(block: WorldBlock, face: ClimbFace): Boolean {
+        val b = block.bounds
+        val depthAcross = when (face) {
+            ClimbFace.NORTH, ClimbFace.SOUTH -> b.sizeZ
+            ClimbFace.EAST, ClimbFace.WEST -> b.sizeX
+        }
+        val inset = min(0.45f, depthAcross * 0.5f)
+        val spanPadX = min(0.28f, b.sizeX * 0.42f)
+        val spanPadZ = min(0.28f, b.sizeZ * 0.42f)
+        val tx = when (face) {
+            ClimbFace.WEST -> min(b.minX + inset, b.centerX)
+            ClimbFace.EAST -> max(b.maxX - inset, b.centerX)
+            else -> clamp(playerPos.x, b.minX + spanPadX, b.maxX - spanPadX)
+        }
+        val tz = when (face) {
+            ClimbFace.NORTH -> min(b.minZ + inset, b.centerZ)
+            ClimbFace.SOUTH -> max(b.maxZ - inset, b.centerZ)
+            else -> clamp(playerPos.z, b.minZ + spanPadZ, b.maxZ - spanPadZ)
+        }
+        val topY = b.maxY
+        for (other in LevelData.blocks) {
+            if (other === block) continue
+            val ob = other.bounds
+            if (ob.intersectsXZ(tx, tz, PLAYER_RADIUS * 0.5f) && ob.minY < topY + 0.90f && ob.maxY > topY + 0.25f) {
+                return false
+            }
+        }
+        return true
+    }
+
     private fun findClimbCandidate(moveDir: Vec3, maxDist: Float): ClimbCandidate? {
         var best: ClimbCandidate? = null
         var bestScore = Float.MAX_VALUE
         val lookDir = if (moveDir.lengthXZ() > 0.2f) moveDir else Vec3(sinDeg(playerYaw), 0f, cosDeg(playerYaw))
 
         for (block in LevelData.blocks) {
-            if (block.climbFaces.isEmpty()) continue
+            if (!isSurfaceClimbable(block)) continue
             val b = block.bounds
             // Don't grab floating overhead lintels while standing under them in a crouch archway
             if (underLowCeiling && b.minY > playerPos.y + 0.8f) continue
@@ -2292,10 +2389,11 @@ class GameEngine {
 
             val topDelta = b.maxY - playerPos.y
 
-            for (face in block.climbFaces) {
-                // Enforce realistic jump-height grab cap unless standing at a ladder
+            for (face in allClimbFaces) {
+                // Enforce 140% jump-height grab cap unless standing directly at the watchtower ladder
                 val onLadder = isPlayerOnLadderFace(block, face, playerPos.x, playerPos.z)
-                if (!onLadder && topDelta > MAX_JUMP_GRAB_HEIGHT) continue
+                if (!onLadder && topDelta >= MAX_JUMP_GRAB_HEIGHT) continue
+                if (!onLadder && !hasLedgeLandingClearance(block, face)) continue
 
                 val withinSpan: Boolean
                 val dist: Float

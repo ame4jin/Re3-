@@ -111,7 +111,7 @@ object LevelData {
 
         // === Left Stepped Ruined Stone Wall (sloping down toward SW entrance) ===
         box("left_ruin_s1", -6.8f, 0f, 3.4f, 0.90f, 0.95f, 1.10f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),
-        box("left_ruin_s2", -6.8f, 0f, 2.3f, 0.90f, 1.65f, 1.10f, BlockMaterial.STONE_WALL, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("left_ruin_s2", -6.8f, 0f, 2.3f, 0.90f, 1.65f, 1.10f, BlockMaterial.STONE_WALL),
         box("left_ruin_s3", -6.8f, 0f, 1.1f, 0.90f, 2.40f, 1.30f, BlockMaterial.STONE_WALL),
         box("left_ruin_s4", -6.8f, 0f, -0.2f, 0.90f, 3.10f, 1.30f, BlockMaterial.STONE_WALL),
         box("left_ruin_s5", -6.8f, 0f, -1.5f, 0.90f, 2.25f, 1.30f, BlockMaterial.STONE_WALL),
@@ -145,7 +145,7 @@ object LevelData {
         box("hall_north", 5.95f, 0f, -5.60f, 5.80f, 3.50f, 0.90f, BlockMaterial.STONE_WALL),
         // West wall facing courtyard with OPEN ARCHED DOORWAY (Z in [-2.9, -1.1], clear height 2.35m)
         box("hall_west_n", 3.60f, 0f, -4.25f, 0.90f, 3.00f, 2.70f, BlockMaterial.STONE_WALL),
-        box("hall_west_s", 3.60f, 0f, 0.55f, 0.90f, 1.55f, 3.30f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),
+        box("hall_west_s", 3.60f, 0f, 0.55f, 0.90f, 1.55f, 3.30f, BlockMaterial.STONE_WALL),
         box("hall_west_lintel", 3.60f, 2.35f, -2.00f, 0.90f, 0.65f, 1.80f, BlockMaterial.ROOF_CAP, allowWallCover = false),
         // East wall with ARCHED IRON PORTCULLIS GATE (Z in [-2.8, -0.4])
         box("hall_east_n", 8.40f, 0f, -4.20f, 0.90f, 3.50f, 2.80f, BlockMaterial.STONE_WALL),
@@ -153,8 +153,8 @@ object LevelData {
         box("hall_east_lintel", 8.40f, 2.45f, -1.60f, 0.90f, 1.05f, 2.40f, BlockMaterial.ROOF_CAP, allowWallCover = false),
         box("hall_east_gate_bars", 8.40f, 0f, -1.60f, 0.28f, 2.45f, 2.40f, BlockMaterial.DARK_STONE, allowWallCover = false),
         // Broken front south wall enclosing the hall yard
-        box("hall_south_w", 4.70f, 0f, 2.15f, 2.20f, 1.38f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH)),
-        box("hall_south_e", 7.20f, 0f, 2.15f, 2.80f, 1.85f, 0.90f, BlockMaterial.LOW_COVER, setOf(ClimbFace.NORTH, ClimbFace.SOUTH))
+        box("hall_south_w", 4.70f, 0f, 2.15f, 2.20f, 1.38f, 0.90f, BlockMaterial.STONE_WALL),
+        box("hall_south_e", 7.20f, 0f, 2.15f, 2.80f, 1.85f, 0.90f, BlockMaterial.STONE_WALL)
     )
 
     val grassPatches: List<GrassPatch> = listOf(

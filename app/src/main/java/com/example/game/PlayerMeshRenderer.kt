@@ -1492,30 +1492,30 @@ class PlayerMeshRenderer(
         shaders.setCullFace(true)
 
         // Snug dark espresso waist belt + angled hip strap + brass buckle + silver keeper loop + compact front straps
-        drawPart(shaders, vpMatrix, beltRing, colBelt, ty = 0.088f, texId = leatherTex, texStrength = 0.80f, uvX = 3f, uvY = 1f, specular = 0.26f)
-        drawPart(shaders, vpMatrix, crossStrap, colBelt, ty = 0.040f, rz = -10f, texId = leatherTex, texStrength = 0.80f, uvX = 3f, uvY = 1f, specular = 0.26f)
-        drawPart(shaders, vpMatrix, boxMesh, colBrass, 0.01f, 0.088f, 0.112f, 0.060f, 0.050f, 0.020f, specular = 0.72f)
-        drawPart(shaders, vpMatrix, boxMesh, colBelt, 0.01f, 0.088f, 0.117f, 0.036f, 0.030f, 0.015f, specular = 0.24f)
-        drawPart(shaders, vpMatrix, boxMesh, colSilver, -0.040f, 0.088f, 0.112f, 0.016f, 0.058f, 0.022f, specular = 0.80f)
-        drawPart(shaders, vpMatrix, boxMesh, colBelt, 0.038f, -0.058f, 0.114f, 0.030f, 0.19f, 0.014f, rz = 6f, texId = leatherTex, texStrength = 0.78f, specular = 0.24f)
-        drawPart(shaders, vpMatrix, boxMesh, colSilver, 0.048f, -0.150f, 0.114f, 0.032f, 0.034f, 0.016f, rz = 6f, specular = 0.78f)
-        drawPart(shaders, vpMatrix, boxMesh, colBelt, -0.038f, -0.075f, 0.111f, 0.026f, 0.21f, 0.013f, rz = -13f, texId = leatherTex, texStrength = 0.78f, specular = 0.24f)
-        drawPart(shaders, vpMatrix, boxMesh, colSilver, -0.063f, -0.175f, 0.111f, 0.028f, 0.032f, 0.015f, rz = -13f, specular = 0.78f)
+        drawPart(shaders, vpMatrix, beltRing, colBelt, ty = 0.088f, sx = 0.96f, sz = 1.00f, texId = leatherTex, texStrength = 0.80f, uvX = 3f, uvY = 1f, specular = 0.26f)
+        drawPart(shaders, vpMatrix, crossStrap, colBelt, ty = 0.040f, sx = 0.96f, sz = 1.00f, rz = -10f, texId = leatherTex, texStrength = 0.80f, uvX = 3f, uvY = 1f, specular = 0.26f)
+        drawPart(shaders, vpMatrix, boxMesh, colBrass, 0.01f, 0.088f, 0.110f, 0.058f, 0.049f, 0.020f, specular = 0.72f)
+        drawPart(shaders, vpMatrix, boxMesh, colBelt, 0.01f, 0.088f, 0.115f, 0.035f, 0.029f, 0.015f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, boxMesh, colSilver, -0.038f, 0.088f, 0.110f, 0.016f, 0.056f, 0.021f, specular = 0.80f)
+        drawPart(shaders, vpMatrix, boxMesh, colBelt, 0.036f, -0.058f, 0.112f, 0.029f, 0.19f, 0.014f, rz = 6f, texId = leatherTex, texStrength = 0.78f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, boxMesh, colSilver, 0.045f, -0.150f, 0.112f, 0.031f, 0.033f, 0.015f, rz = 6f, specular = 0.78f)
+        drawPart(shaders, vpMatrix, boxMesh, colBelt, -0.036f, -0.075f, 0.109f, 0.025f, 0.21f, 0.013f, rz = -13f, texId = leatherTex, texStrength = 0.78f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, boxMesh, colSilver, -0.060f, -0.175f, 0.109f, 0.027f, 0.031f, 0.014f, rz = -13f, specular = 0.78f)
 
         // Detailed right-hip leather satchel pouch (-X) with overhanging lid flap, dark closure strap & brass clasp
-        drawPart(shaders, vpMatrix, pouchMesh, colPouch, -0.156f, -0.008f, 0.028f, rz = 10f, texId = leatherTex, texStrength = 0.86f, specular = 0.24f)
+        drawPart(shaders, vpMatrix, pouchMesh, colPouch, -0.144f, -0.008f, 0.027f, rz = 9f, texId = leatherTex, texStrength = 0.86f, specular = 0.24f)
         shaders.setCullFace(false)
-        drawPart(shaders, vpMatrix, pouchFlap, colPouchFlap, -0.156f, -0.008f, 0.028f, rz = 10f, texId = leatherTex, texStrength = 0.88f, specular = 0.28f)
+        drawPart(shaders, vpMatrix, pouchFlap, colPouchFlap, -0.144f, -0.008f, 0.027f, rz = 9f, texId = leatherTex, texStrength = 0.88f, specular = 0.28f)
         shaders.setCullFace(true)
-        drawPart(shaders, vpMatrix, boxMesh, colBelt, -0.208f, 0.016f, 0.028f, 0.012f, 0.066f, 0.026f, rz = 10f, texId = leatherTex, texStrength = 0.80f, specular = 0.28f)
-        drawPart(shaders, vpMatrix, detailSphere, colBrass, -0.212f, -0.014f, 0.028f, 0.021f, 0.021f, 0.021f, specular = 0.75f)
+        drawPart(shaders, vpMatrix, boxMesh, colBelt, -0.196f, 0.016f, 0.027f, 0.012f, 0.066f, 0.026f, rz = 9f, texId = leatherTex, texStrength = 0.80f, specular = 0.28f)
+        drawPart(shaders, vpMatrix, detailSphere, colBrass, -0.200f, -0.014f, 0.027f, 0.021f, 0.021f, 0.021f, specular = 0.75f)
 
         // Stowed single right-hip dagger sheath (matches PS2 run sheet); hidden when dual daggers are drawn
         if (!weaponsDrawn) {
             drawHipSheath(shaders, vpMatrix, side = -1f, tiltPitch = 34f + sheathRock, showHilt = true)
         }
 
-        // ---- Slimmer Torso + Snug Cowl + Hooded Anime Head + Seamless Limbs ----
+        // ---- Nimble Athletic Torso + Compact Cowl + Hooded Anime Head + Seamless Limbs ----
         push()
         Matrix.translateM(modelMat, 0, 0f, 0.088f, 0f)
         Matrix.rotateM(modelMat, 0, torsoPitch, 1f, 0f, 0f)
@@ -1525,15 +1525,15 @@ class PlayerMeshRenderer(
         drawPart(shaders, vpMatrix, torsoMesh, colTunic, texId = tunicChestTex, texStrength = 0.90f, uvX = 1.0f, uvY = 1.0f, specular = 0.05f)
 
         // Subtle 3D V-neck skin throat + sleek thin leather lace cords hugging chest collar
-        drawPart(shaders, vpMatrix, boxMesh, colSkin, 0f, 0.392f, 0.112f, 0.028f, 0.068f, 0.009f, specular = 0.06f)
-        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.386f, 0.119f, 0.038f, 0.0045f, 0.0045f, rz = 28f, specular = 0.14f)
-        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.386f, 0.119f, 0.038f, 0.0045f, 0.0045f, rz = -28f, specular = 0.14f)
-        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.362f, 0.119f, 0.032f, 0.0045f, 0.0045f, rz = 24f, specular = 0.14f)
-        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.362f, 0.119f, 0.032f, 0.0045f, 0.0045f, rz = -24f, specular = 0.14f)
+        drawPart(shaders, vpMatrix, boxMesh, colSkin, 0f, 0.392f, 0.108f, 0.027f, 0.066f, 0.009f, specular = 0.06f)
+        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.386f, 0.114f, 0.037f, 0.0045f, 0.0045f, rz = 28f, specular = 0.14f)
+        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.386f, 0.114f, 0.037f, 0.0045f, 0.0045f, rz = -28f, specular = 0.14f)
+        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.362f, 0.114f, 0.031f, 0.0045f, 0.0045f, rz = 24f, specular = 0.14f)
+        drawPart(shaders, vpMatrix, boxMesh, colLace, 0f, 0.362f, 0.114f, 0.031f, 0.0045f, 0.0045f, rz = -24f, specular = 0.14f)
 
-        // Snug draped V-back shoulder cowl
+        // Compact neck-base hood collar drape
         shaders.setCullFace(false)
-        drawPart(shaders, vpMatrix, shoulderCowl, colHoodDark, ty = 0.408f + cowlBob, texId = clothTex, texStrength = 0.88f, uvX = 2.2f, uvY = 1.0f, specular = 0.05f)
+        drawPart(shaders, vpMatrix, shoulderCowl, colHoodDark, ty = 0.420f + cowlBob, texId = clothTex, texStrength = 0.88f, uvX = 2.2f, uvY = 1.0f, specular = 0.05f)
         shaders.setCullFace(true)
 
         // ---- Hand-Painted Anime Face + Layered Blonde Hair Cap & 11 Overlapping Bang Locks + Tailored Hood ----
@@ -1547,7 +1547,7 @@ class PlayerMeshRenderer(
             Matrix.translateM(modelMat, 0, 0f, 0.538f, 0.016f)
             Matrix.rotateM(modelMat, 0, headYaw, 0f, 1f, 0f)
             Matrix.rotateM(modelMat, 0, headPitch, 1f, 0f, 0f)
-            val hs = 1.13f
+            val hs = 1.07f
             val hoodTailZ = lerp(1.0f, 0.90f, wallLeanHoodBlend)
             Matrix.scaleM(modelMat, 0, hs, hs * 0.99f, hs)
 
@@ -1587,7 +1587,7 @@ class PlayerMeshRenderer(
         showHilt: Boolean
     ) {
         push()
-        Matrix.translateM(modelMat, 0, side * 0.158f, 0.056f, -0.015f)
+        Matrix.translateM(modelMat, 0, side * 0.146f, 0.056f, -0.015f)
         Matrix.rotateM(modelMat, 0, -side * 14f, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, 180f, 0f, 1f, 0f)
         Matrix.rotateM(modelMat, 0, tiltPitch, 1f, 0f, 0f)
@@ -1618,7 +1618,7 @@ class PlayerMeshRenderer(
         holdDustBag: Boolean = false
     ) {
         push()
-        Matrix.translateM(modelMat, 0, side * 0.200f, 0.392f, 0f)
+        Matrix.translateM(modelMat, 0, side * 0.176f, 0.390f, 0f)
         if (shoulderYaw != 0f) Matrix.rotateM(modelMat, 0, -side * shoulderYaw, 0f, 1f, 0f)
         Matrix.rotateM(modelMat, 0, shoulderSpread, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, -shoulderPitch, 1f, 0f, 0f)
@@ -1626,14 +1626,14 @@ class PlayerMeshRenderer(
         shaders.setCullFace(false)
         drawPart(shaders, vpMatrix, shortSleeve, colTunic, texId = clothTex, texStrength = 0.86f, uvX = 1.6f, uvY = 1.0f)
         shaders.setCullFace(true)
-        drawPart(shaders, vpMatrix, upperArmMesh, colSkin)
+        drawPart(shaders, vpMatrix, upperArmMesh, colSkin, sx = 1.06f, sz = 1.06f)
 
         // Seamless overlapping elbow transition (no clunky ball cap!)
         Matrix.translateM(modelMat, 0, 0f, -0.285f, 0f)
         Matrix.rotateM(modelMat, 0, -elbowBend, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, forearmMesh, colWrapTint, texId = bandageTex, texStrength = 0.94f, uvX = 2.0f, uvY = 1.6f)
-        drawPart(shaders, vpMatrix, forearmStraps, colBelt, texId = leatherTex, texStrength = 0.80f, uvX = 2.0f, uvY = 1.0f, specular = 0.28f)
+        drawPart(shaders, vpMatrix, forearmMesh, colWrapTint, sx = 1.06f, sz = 1.06f, texId = bandageTex, texStrength = 0.94f, uvX = 2.0f, uvY = 1.6f)
+        drawPart(shaders, vpMatrix, forearmStraps, colBelt, sx = 1.06f, sz = 1.06f, texId = leatherTex, texStrength = 0.80f, uvX = 2.0f, uvY = 1.0f, specular = 0.28f)
 
         // Sculpted open splayed hand
         val palmTwistY = lerp(0f, side * 85f, handFlat)
@@ -1692,14 +1692,14 @@ class PlayerMeshRenderer(
         Matrix.rotateM(modelMat, 0, hipSpread, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, -hipPitch, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, thighMesh, colTrousers, texId = clothTex, texStrength = 0.84f, uvX = 1.6f, uvY = 1.4f, specular = 0.05f)
+        drawPart(shaders, vpMatrix, thighMesh, colTrousers, sx = 1.06f, sz = 1.06f, texId = clothTex, texStrength = 0.84f, uvX = 1.6f, uvY = 1.4f, specular = 0.05f)
 
         // Seamless overlapping knee bend (no bulbous sphere cap!)
         Matrix.translateM(modelMat, 0, 0f, -0.39f, 0f)
         Matrix.rotateM(modelMat, 0, kneeBend, 1f, 0f, 0f)
 
-        drawPart(shaders, vpMatrix, shinMesh, colWrapTint, texId = bandageTex, texStrength = 0.96f, uvX = 2.0f, uvY = 2.2f, specular = 0.08f)
-        drawPart(shaders, vpMatrix, shinStraps, colBelt, texId = leatherTex, texStrength = 0.80f, uvX = 2.0f, uvY = 1.0f, specular = 0.28f)
+        drawPart(shaders, vpMatrix, shinMesh, colWrapTint, sx = 1.05f, sz = 1.05f, texId = bandageTex, texStrength = 0.96f, uvX = 2.0f, uvY = 2.2f, specular = 0.08f)
+        drawPart(shaders, vpMatrix, shinStraps, colBelt, sx = 1.05f, sz = 1.05f, texId = leatherTex, texStrength = 0.80f, uvX = 2.0f, uvY = 1.0f, specular = 0.28f)
         push()
         Matrix.translateM(modelMat, 0, 0f, -0.365f, 0f)
         Matrix.rotateM(modelMat, 0, footPitch, 1f, 0f, 0f)
@@ -2005,20 +2005,20 @@ class PlayerMeshRenderer(
 
         drawGhostPart(shaders, vpMatrix, underTunicSkirt, ty = 0.04f, sx = gSkirtFlare, sz = gSkirtFlare, rx = gSkirtPitch * 0.85f)
         drawGhostPart(shaders, vpMatrix, tunicSkirt, ty = 0.05f, sx = gSkirtFlare, sz = gSkirtFlare, rx = gSkirtPitch)
-        drawGhostPart(shaders, vpMatrix, beltRing, ty = 0.088f)
-        drawGhostPart(shaders, vpMatrix, pouchMesh, tx = -0.156f, ty = -0.008f, tz = 0.028f, rz = 10f)
+        drawGhostPart(shaders, vpMatrix, beltRing, ty = 0.088f, sx = 0.96f, sz = 1.00f)
+        drawGhostPart(shaders, vpMatrix, pouchMesh, tx = -0.144f, ty = -0.008f, tz = 0.027f, rz = 9f)
 
         push()
         Matrix.translateM(modelMat, 0, 0f, 0.088f, 0f)
         Matrix.rotateM(modelMat, 0, gTorsoPitch, 1f, 0f, 0f)
         drawGhostPart(shaders, vpMatrix, torsoMesh)
-        drawGhostPart(shaders, vpMatrix, shoulderCowl, ty = 0.408f)
+        drawGhostPart(shaders, vpMatrix, shoulderCowl, ty = 0.420f)
 
         // Hooded head silhouette
         push()
         Matrix.translateM(modelMat, 0, 0f, 0.538f, 0.016f)
         Matrix.rotateM(modelMat, 0, gHeadPitch, 1f, 0f, 0f)
-        val hs = 1.13f
+        val hs = 1.07f
         Matrix.scaleM(modelMat, 0, hs, hs * 0.99f, hs)
         drawGhostPart(shaders, vpMatrix, headMesh, ty = 0.072f)
         drawGhostPart(shaders, vpMatrix, hoodShell, ty = 0.010f, tz = -0.006f)
@@ -2042,7 +2042,7 @@ class PlayerMeshRenderer(
         elbowBend: Float
     ) {
         push()
-        Matrix.translateM(modelMat, 0, side * 0.200f, 0.392f, 0f)
+        Matrix.translateM(modelMat, 0, side * 0.176f, 0.390f, 0f)
         Matrix.rotateM(modelMat, 0, shoulderSpread, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, -shoulderPitch, 1f, 0f, 0f)
         drawGhostPart(shaders, vpMatrix, shortSleeve)
@@ -2065,7 +2065,7 @@ class PlayerMeshRenderer(
         footRoll: Float
     ) {
         push()
-        Matrix.translateM(modelMat, 0, side * 0.092f, -0.02f, 0f)
+        Matrix.translateM(modelMat, 0, side * 0.082f, -0.02f, 0f)
         Matrix.rotateM(modelMat, 0, hipSpread, 0f, 0f, 1f)
         Matrix.rotateM(modelMat, 0, -hipPitch, 1f, 0f, 0f)
         drawGhostPart(shaders, vpMatrix, thighMesh)

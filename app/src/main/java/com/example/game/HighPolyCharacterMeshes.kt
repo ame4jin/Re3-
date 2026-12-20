@@ -255,81 +255,87 @@ object HighPolyCharacterMeshes {
     }
 
     /**
-     * Snug flat-shaded PS2-faceted hood shell hugging headMesh + hairCap closely:
-     * fully closed rear seam (zero back hole), brow pulled low and forward over bangs.
+     * Roomy boxy-faceted PS2 hood hugging the skull with generous 3-4.8cm clearance over hairCap
+     * and hairLocks (zero hair clipping!), closed vertical rear seam (zero back hole/radial pinch),
+     * and lowered brow shading the upper forehead.
      */
     fun createHoodShell(): GlMesh {
         val rings = 9
         val segs = 14
         val grid = Array(rings) { r ->
-            val t = r.toFloat() / (rings - 1) // 0 = closed back center, 1 = front rim
+            val t = r.toFloat() / (rings - 1) // 0 = vertical closed rear seam, 1 = front rim
             val zCenter = when {
-                t < 0.25f -> lerp(-0.156f, -0.136f, t / 0.25f)
-                t < 0.72f -> lerp(-0.136f, 0.056f, (t - 0.25f) / 0.47f)
+                t < 0.24f -> lerp(-0.172f, -0.152f, t / 0.24f)
+                t < 0.72f -> lerp(-0.152f, 0.056f, (t - 0.24f) / 0.48f)
                 else -> lerp(0.056f, 0.128f, (t - 0.72f) / 0.28f)
             }
             val yCenter = when {
-                t < 0.25f -> lerp(0.088f, 0.098f, t / 0.25f)
-                t < 0.72f -> lerp(0.098f, 0.094f, (t - 0.25f) / 0.47f)
-                else -> lerp(0.094f, 0.072f, (t - 0.72f) / 0.28f)
+                t < 0.24f -> lerp(0.098f, 0.106f, t / 0.24f)
+                t < 0.72f -> lerp(0.106f, 0.102f, (t - 0.24f) / 0.48f)
+                else -> lerp(0.102f, 0.088f, (t - 0.72f) / 0.28f)
             }
             val archW = when {
-                t < 0.22f -> lerp(0.0f, 0.114f, t / 0.22f)
-                t < 0.50f -> lerp(0.114f, 0.144f, (t - 0.22f) / 0.28f)
-                t < 0.80f -> lerp(0.144f, 0.140f, (t - 0.50f) / 0.30f)
-                else -> lerp(0.140f, 0.132f, (t - 0.80f) / 0.20f)
+                t < 0.20f -> lerp(0.0f, 0.156f, t / 0.20f)
+                t < 0.50f -> lerp(0.156f, 0.168f, (t - 0.20f) / 0.30f)
+                t < 0.80f -> lerp(0.168f, 0.162f, (t - 0.50f) / 0.30f)
+                else -> lerp(0.162f, 0.154f, (t - 0.80f) / 0.20f)
             }
             val archH = when {
-                t < 0.22f -> lerp(0.0f, 0.116f, t / 0.22f)
-                t < 0.50f -> lerp(0.116f, 0.144f, (t - 0.22f) / 0.28f)
-                t < 0.80f -> lerp(0.144f, 0.134f, (t - 0.50f) / 0.30f)
-                else -> lerp(0.134f, 0.118f, (t - 0.80f) / 0.20f)
+                t < 0.20f -> lerp(0.132f, 0.148f, t / 0.20f)
+                t < 0.50f -> lerp(0.148f, 0.156f, (t - 0.20f) / 0.30f)
+                t < 0.80f -> lerp(0.156f, 0.144f, (t - 0.50f) / 0.30f)
+                else -> lerp(0.144f, 0.132f, (t - 0.80f) / 0.20f)
             }
-            val angLimit = lerp(PI.toFloat(), 2.38f, ((t - 0.28f) / 0.72f).coerceIn(0f, 1f))
-            val backNapeT = ((0.68f - t) / 0.68f).coerceIn(0f, 1f)
+            val angLimit = lerp(PI.toFloat(), 2.18f, ((t - 0.28f) / 0.72f).coerceIn(0f, 1f))
+            val backNapeT = ((0.62f - t) / 0.62f).coerceIn(0f, 1f)
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
                 val ang = lerp(-angLimit, angLimit, u)
-                val crownBevel = if (cos(ang) > 0.62f) (cos(ang) - 0.62f) * 0.018f else 0f
-                // Pull front center brow gently downward over forehead so crown/scalp stays hidden
-                val browDip = if (t > 0.62f && cos(ang) > 0.25f) {
-                    -0.028f * ((t - 0.62f) / 0.38f) * cos(ang)
+                val absSin = abs(sin(ang))
+                val cosAng = cos(ang)
+                // Gentle boxy PS2 crown ridge (keeps overhead hair generously covered)
+                val crownBevel = if (cosAng > 0.58f) (cosAng - 0.58f) * 0.016f else 0f
+                val browDip = if (t > 0.68f && cosAng > 0.28f) {
+                    -0.022f * ((t - 0.68f) / 0.32f) * cosAng
                 } else 0f
+                // Smooth side drape instead of a sharp temple notch
+                val sideFactor = ((absSin - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                val sideDrop = sideFactor * sideFactor * 0.036f * t
                 val x = sin(ang) * archW
-                var y = yCenter + cos(ang) * archH + crownBevel + browDip
-                if (abs(sin(ang)) > 0.54f && t > 0.18f) {
-                    y -= 0.046f * ((t - 0.18f) / 0.82f)
+                var y = yCenter + cosAng * archH + crownBevel + browDip - sideDrop
+                if (cosAng < 0f && backNapeT > 0f) {
+                    y -= backNapeT * (-cosAng) * 0.068f
                 }
-                if (cos(ang) < 0f && backNapeT > 0f) {
-                    y -= backNapeT * (-cos(ang)) * 0.088f
-                }
-                val browPeek = if (t > 0.64f && cos(ang) > 0.25f) 0.034f * ((t - 0.64f) / 0.36f) * cos(ang) else 0f
-                val z = zCenter - abs(sin(ang)) * (0.030f * (0.5f + 0.5f * t)) + browPeek
+                val browPeek = if (t > 0.66f && cosAng > 0.25f) 0.028f * ((t - 0.66f) / 0.34f) * cosAng else 0f
+                val z = zCenter - absSin * (0.024f * (0.45f + 0.55f * t)) + browPeek
                 floatArrayOf(x, y, z)
             }
         }
         return emitGridMesh(grid, uWrap = false, flipWinding = false, flatShaded = true)
     }
 
-    /** Crisp faceted rolled cloth trim framing the snug PS2 hood opening. */
+    /** Crisp faceted rolled cloth trim matching the roomy PS2 hood opening. */
     fun createHoodRim(): GlMesh {
         val major = 14
         val minor = 6
         val grid = Array(major) { i ->
             val u = i.toFloat() / (major - 1)
-            val ang = lerp(-2.38f, 2.38f, u)
-            val archW = 0.132f
-            val archH = 0.118f
-            val yDrop = if (abs(sin(ang)) > 0.54f) -0.046f else 0f
-            val crownBevel = if (cos(ang) > 0.62f) (cos(ang) - 0.62f) * 0.018f else 0f
-            val browDip = if (cos(ang) > 0.25f) -0.028f * cos(ang) else 0f
-            val peak = if (cos(ang) > 0.25f) 0.034f * cos(ang) else 0f
+            val ang = lerp(-2.18f, 2.18f, u)
+            val absSin = abs(sin(ang))
+            val cosAng = cos(ang)
+            val archW = 0.154f
+            val archH = 0.132f
+            val sideFactor = ((absSin - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            val sideDrop = sideFactor * sideFactor * 0.036f
+            val crownBevel = if (cosAng > 0.58f) (cosAng - 0.58f) * 0.016f else 0f
+            val browDip = if (cosAng > 0.28f) -0.022f * cosAng else 0f
+            val peak = if (cosAng > 0.25f) 0.028f * cosAng else 0f
             val cx = sin(ang) * archW
-            val cy = 0.072f + cos(ang) * archH + yDrop + crownBevel + browDip
-            val cz = 0.128f - abs(sin(ang)) * 0.030f + peak
+            val cy = 0.088f + cosAng * archH - sideDrop + crownBevel + browDip
+            val cz = 0.128f - absSin * 0.024f + peak
             val radX = sin(ang)
-            val radY = cos(ang)
-            val tubeR = 0.013f
+            val radY = cosAng
+            val tubeR = 0.011f
             Array(minor) { j ->
                 val phi = (j.toFloat() / minor) * 2.0 * PI
                 floatArrayOf(
@@ -342,33 +348,36 @@ object HighPolyCharacterMeshes {
         return emitGridMesh(grid, uWrap = true, flipWinding = false, flatShaded = true)
     }
 
-    /** Closed deep dark inner hood lining hugging the snug opening edge & concealing scalp. */
+    /** Closed deep dark inner hood lining strictly inside hoodShell (zero scalp glow or bleed). */
     fun createHoodLining(): GlMesh {
         val rings = 6
         val segs = 14
         val grid = Array(rings) { r ->
             val t = r.toFloat() / (rings - 1)
-            val zCenter = lerp(-0.146f, 0.124f, t)
-            val yCenter = lerp(0.088f, 0.072f, t)
+            val zCenter = lerp(-0.162f, 0.124f, t)
+            val yCenter = lerp(0.098f, 0.088f, t)
             val archW = when {
-                t < 0.22f -> lerp(0.0f, 0.118f, t / 0.22f)
-                else -> lerp(0.118f, 0.126f, (t - 0.22f) / 0.78f)
+                t < 0.22f -> lerp(0.0f, 0.146f, t / 0.22f)
+                else -> lerp(0.146f, 0.146f, (t - 0.22f) / 0.78f)
             }
             val archH = when {
-                t < 0.22f -> lerp(0.0f, 0.128f, t / 0.22f)
-                else -> lerp(0.128f, 0.112f, (t - 0.22f) / 0.78f)
+                t < 0.22f -> lerp(0.124f, 0.144f, t / 0.22f)
+                else -> lerp(0.144f, 0.126f, (t - 0.22f) / 0.78f)
             }
-            val angLimit = lerp(PI.toFloat(), 2.34f, ((t - 0.25f) / 0.75f).coerceIn(0f, 1f))
+            val angLimit = lerp(PI.toFloat(), 2.16f, ((t - 0.25f) / 0.75f).coerceIn(0f, 1f))
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
                 val ang = lerp(-angLimit, angLimit, u)
-                val yDrop = if (abs(sin(ang)) > 0.54f && t > 0.22f) -0.044f * t else 0f
-                val browDip = if (t > 0.55f && cos(ang) > 0.25f) -0.026f * ((t - 0.55f) / 0.45f) * cos(ang) else 0f
-                val peak = if (t > 0.55f && cos(ang) > 0.25f) 0.032f * ((t - 0.55f) / 0.45f) * cos(ang) else 0f
+                val absSin = abs(sin(ang))
+                val cosAng = cos(ang)
+                val sideFactor = ((absSin - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                val sideDrop = sideFactor * sideFactor * 0.034f * t
+                val browDip = if (t > 0.62f && cosAng > 0.28f) -0.020f * ((t - 0.62f) / 0.38f) * cosAng else 0f
+                val peak = if (t > 0.62f && cosAng > 0.25f) 0.025f * ((t - 0.62f) / 0.38f) * cosAng else 0f
                 floatArrayOf(
                     sin(ang) * archW,
-                    yCenter + cos(ang) * archH + yDrop + browDip,
-                    zCenter - abs(sin(ang)) * 0.030f + peak
+                    yCenter + cosAng * archH - sideDrop + browDip,
+                    zCenter - absSin * 0.024f + peak
                 )
             }
         }
@@ -410,32 +419,32 @@ object HighPolyCharacterMeshes {
     }
 
     /**
-     * Full sculpted honey-blonde hair cap wrapping cleanly outside headMesh with OUTWARD normals
-     * (verified: p10-p00=(0,-1,0), p01-p00=(+1,0,0) => cross=(0,0,+1) outward with flipWinding=false!).
+     * Sculpted honey-blonde hair cap tucked cleanly inside the roomy hood shell
+     * (max radius 0.113 vs hood 0.168 => zero clipping anywhere!).
      */
     fun createHairCap(): GlMesh {
         val rings = 11
         val segs = 26
         val grid = Array(rings) { r ->
             val t = r.toFloat() / (rings - 1) // 0 = crown, 1 = curved fringe & temple edge
-            val phi = lerp(0.04f, 1.58f, t)
-            val baseY = cos(phi) * 0.146f + 0.010f
+            val phi = lerp(0.06f, 1.54f, t)
+            val baseY = cos(phi) * 0.140f + 0.008f
             val baseR = sin(phi).coerceAtLeast(0.01f)
             Array(segs) { s ->
                 val u = s.toFloat() / (segs - 1)
-                val ang = lerp(-2.90f, 2.90f, u)
+                val ang = lerp(-2.35f, 2.35f, u)
                 val isFront = cos(ang).coerceAtLeast(0f)
                 val toothWave = abs(sin(u * PI * 7.0 + 0.35)).toFloat()
-                val sideLock = if (abs(ang) > 1.15f) 0.076f else 0f
-                val fringeDrop = if (t > 0.40f) {
-                    val edgeT = (t - 0.40f) / 0.60f
-                    edgeT * (0.032f * toothWave + sideLock + isFront * 0.038f)
+                val sideLock = if (abs(ang) > 1.15f) 0.066f else 0f
+                val fringeDrop = if (t > 0.42f) {
+                    val edgeT = (t - 0.42f) / 0.58f
+                    edgeT * (0.028f * toothWave + sideLock + isFront * 0.034f)
                 } else 0f
-                val volumeWave = 1f + sin(u * PI * 6.0).toFloat() * 0.028f * t
+                val volumeWave = 1f + sin(u * PI * 6.0).toFloat() * 0.022f * t
                 floatArrayOf(
-                    sin(ang) * (baseR * 0.118f * volumeWave),
+                    sin(ang) * (baseR * 0.110f * volumeWave),
                     baseY - fringeDrop,
-                    cos(ang) * (baseR * 0.128f * volumeWave)
+                    cos(ang) * (baseR * 0.118f * volumeWave)
                 )
             }
         }
@@ -443,29 +452,26 @@ object HighPolyCharacterMeshes {
     }
 
     /**
-     * Full layered honey-blonde anime bangs, cheek side locks, and temple tufts clearly clearing
-     * headMesh (baseRad = 0.124f vs head front 0.110f — zero forehead Z-clipping!).
+     * Layered honey-blonde anime bangs & cheek wisps tucked cleanly inside the hood
+     * (baseRad = 0.112f vs head 0.110f & hood sides 0.154–0.168f).
      */
     fun createHairLocks(): GlMesh {
         val out = mutableListOf<Float>()
         // Each lock: (startAngleRad, startY, endY, lenZOut, swayX, halfW, halfThick)
         val specs = arrayOf(
-            // Thick layered forehead bangs sweeping clearly down to brows under hood shadow
-            floatArrayOf(-1.04f, 0.098f, -0.008f, 0.016f, 0.016f, 0.035f, 0.0100f),
-            floatArrayOf(-0.78f, 0.110f, -0.012f, 0.018f, 0.020f, 0.036f, 0.0105f),
-            floatArrayOf(-0.50f, 0.116f, -0.014f, 0.022f, 0.020f, 0.036f, 0.0110f),
-            floatArrayOf(-0.24f, 0.120f, -0.006f, 0.024f, 0.014f, 0.037f, 0.0115f),
-            floatArrayOf( 0.02f, 0.122f, -0.016f, 0.025f, -0.010f, 0.037f, 0.0115f),
-            floatArrayOf( 0.28f, 0.118f, -0.006f, 0.023f, -0.016f, 0.037f, 0.0110f),
-            floatArrayOf( 0.54f, 0.112f, -0.014f, 0.020f, -0.018f, 0.036f, 0.0105f),
-            floatArrayOf( 0.78f, 0.106f, -0.006f, 0.017f, -0.016f, 0.035f, 0.0100f),
-            floatArrayOf( 1.04f, 0.096f, -0.008f, 0.015f, -0.016f, 0.034f, 0.0095f),
-            // Sweeping cheek & temple side locks framing the jawline clearly under hood flaps
-            floatArrayOf(-1.20f, 0.092f, -0.096f, 0.012f, 0.026f, 0.034f, 0.0115f),
-            floatArrayOf( 1.20f, 0.092f, -0.096f, 0.012f, -0.026f, 0.034f, 0.0115f),
-            // Rear-side hair fullness peeking softly past cheeks & ears
-            floatArrayOf(-1.70f, 0.078f, -0.098f, 0.006f, 0.014f, 0.034f, 0.0120f),
-            floatArrayOf( 1.70f, 0.078f, -0.098f, 0.006f, -0.014f, 0.034f, 0.0120f)
+            // Forehead bangs sweeping beneath the dark hood brow
+            floatArrayOf(-0.96f, 0.094f, -0.006f, 0.012f, 0.014f, 0.032f, 0.0085f),
+            floatArrayOf(-0.72f, 0.104f, -0.010f, 0.014f, 0.016f, 0.033f, 0.0090f),
+            floatArrayOf(-0.46f, 0.110f, -0.012f, 0.017f, 0.016f, 0.034f, 0.0092f),
+            floatArrayOf(-0.22f, 0.114f, -0.006f, 0.019f, 0.012f, 0.034f, 0.0095f),
+            floatArrayOf( 0.02f, 0.116f, -0.014f, 0.020f, -0.008f, 0.034f, 0.0095f),
+            floatArrayOf( 0.26f, 0.112f, -0.006f, 0.018f, -0.014f, 0.034f, 0.0092f),
+            floatArrayOf( 0.50f, 0.108f, -0.012f, 0.016f, -0.016f, 0.033f, 0.0090f),
+            floatArrayOf( 0.74f, 0.102f, -0.006f, 0.014f, -0.014f, 0.032f, 0.0085f),
+            floatArrayOf( 0.96f, 0.092f, -0.006f, 0.012f, -0.014f, 0.031f, 0.0082f),
+            // Sweeping cheek side wisps framed nicely inside the hood opening
+            floatArrayOf(-1.18f, 0.084f, -0.086f, 0.008f, 0.020f, 0.028f, 0.0090f),
+            floatArrayOf( 1.18f, 0.084f, -0.086f, 0.008f, -0.020f, 0.028f, 0.0090f)
         )
         val rings = 6
         val segs = 6
@@ -474,7 +480,7 @@ object HighPolyCharacterMeshes {
             val zOut = sp[3]; val swayX = sp[4]; val baseW = sp[5]; val baseTh = sp[6]
             val dirX = sin(ang); val dirZ = cos(ang)
             val tanX = dirZ; val tanZ = -dirX
-            val baseRad = 0.122f
+            val baseRad = 0.112f
             val grid = Array(rings) { r ->
                 val t = r.toFloat() / (rings - 1)
                 val y = lerp(y0, y1, t)
@@ -517,84 +523,84 @@ object HighPolyCharacterMeshes {
         return emitGridMesh(grid, uWrap = false, flipWinding = false)
     }
 
-    /** Draped snug V-pointed shoulder mantle matching concept art scarf folds. */
+    /** Compact hood-base collar drape balanced to the head & nimble shoulders. */
     fun createShoulderCowl(): GlMesh {
-        val rings = 10
-        val segs = 26
+        val rings = 8
+        val segs = 22
         val grid = Array(rings) { r ->
             val t = r.toFloat() / (rings - 1)
-            val yBase = lerp(0.132f, -0.082f, t)
-            val rx = lerp(0.118f, 0.246f, sin(t * PI * 0.64).toFloat().coerceAtLeast(0f))
-            val rz = lerp(0.110f, 0.186f, sin(t * PI * 0.64).toFloat().coerceAtLeast(0f))
+            val yBase = lerp(0.118f, -0.052f, t)
+            val rx = lerp(0.112f, 0.198f, sin(t * PI * 0.64).toFloat().coerceAtLeast(0f))
+            val rz = lerp(0.106f, 0.154f, sin(t * PI * 0.64).toFloat().coerceAtLeast(0f))
             Array(segs) { s ->
                 val th = (s.toFloat() / segs) * 2.0 * PI
                 val isBack = (-sin(th)).toFloat().coerceAtLeast(0f)
-                val pleat = 1f + sin(th * 6.0).toFloat() * 0.040f + sin(th * 12.0 + t * 2.0).toFloat() * 0.012f
-                val vDrop = isBack * isBack * 0.096f * t
-                val frontDrop = sin(th).toFloat().coerceAtLeast(0f) * 0.028f * t
+                val pleat = 1f + sin(th * 6.0).toFloat() * 0.016f
+                val vDrop = isBack * isBack * 0.058f * t
+                val frontDrop = sin(th).toFloat().coerceAtLeast(0f) * 0.022f * t
                 floatArrayOf(
                     cos(th).toFloat() * rx * pleat,
                     yBase - vDrop - frontDrop,
-                    sin(th).toFloat() * rz * pleat - 0.016f * t
+                    sin(th).toFloat() * rz * pleat - 0.012f * t
                 )
             }
         }
         return emitGridMesh(grid, uWrap = true, flipWinding = true)
     }
 
-    /** Athletic rogue torso loft with realistic anatomical V-taper, pectoral contours, and bloused waist fabric. */
+    /** Slim, nimble yet solidly proportioned rogue torso balanced to head size (clean subtle cloth folds). */
     fun createTorso(): GlMesh {
         return createLoft(
             profileY = floatArrayOf(
                 0.48f, 0.44f, 0.39f, 0.33f, 0.26f, 0.19f, 0.13f, 0.085f, 0.04f, -0.01f, -0.05f
             ),
             radiusX = floatArrayOf(
-                0.126f, 0.170f, 0.208f, 0.202f, 0.185f, 0.168f, 0.158f, 0.152f, 0.142f, 0.138f, 0.146f
+                0.118f, 0.154f, 0.180f, 0.172f, 0.158f, 0.148f, 0.142f, 0.138f, 0.134f, 0.134f, 0.140f
             ),
             radiusZ = floatArrayOf(
-                0.100f, 0.118f, 0.134f, 0.138f, 0.132f, 0.122f, 0.115f, 0.110f, 0.104f, 0.100f, 0.106f
+                0.098f, 0.112f, 0.124f, 0.124f, 0.118f, 0.112f, 0.108f, 0.106f, 0.102f, 0.100f, 0.106f
             ),
             offsetZ = floatArrayOf(
-                0f, 0.003f, 0.008f, 0.014f, 0.012f, 0.008f, 0.005f, 0.002f, 0f, -0.002f, -0.004f
+                0f, 0.002f, 0.006f, 0.009f, 0.008f, 0.006f, 0.004f, 0.002f, 0f, -0.001f, -0.002f
             ),
-            segments = 28,
-            waveAmp = 0.024f,
-            waveFreq = 6f,
+            segments = 24,
+            waveAmp = 0.008f,
+            waveFreq = 5f,
             capTop = true,
             capBottom = false
         )
     }
 
-    /** Asymmetric ragged charcoal tunic skirt with sharp sawtooth tattered cloth hem. */
+    /** Straight-hanging short charcoal rogue tunic hem balanced to the slimmer-athletic torso. */
     fun createTunicSkirt(): GlMesh {
         return createLoft(
-            profileY = floatArrayOf(0.065f, 0.015f, -0.045f, -0.110f, -0.175f, -0.235f),
-            radiusX = floatArrayOf(0.152f, 0.168f, 0.188f, 0.208f, 0.228f, 0.246f),
-            radiusZ = floatArrayOf(0.110f, 0.120f, 0.132f, 0.146f, 0.160f, 0.174f),
-            segments = 36,
-            waveAmp = 0.062f,
-            waveFreq = 7f,
-            hemDropAmp = 0.024f,
-            hemDropFreq = 5f,
-            jaggedHemAmp = 0.062f,
+            profileY = floatArrayOf(0.065f, 0.015f, -0.045f, -0.105f, -0.165f, -0.220f),
+            radiusX = floatArrayOf(0.140f, 0.149f, 0.159f, 0.169f, 0.179f, 0.188f),
+            radiusZ = floatArrayOf(0.104f, 0.111f, 0.118f, 0.125f, 0.132f, 0.138f),
+            segments = 28,
+            waveAmp = 0.018f,
+            waveFreq = 5f,
+            hemDropAmp = 0.010f,
+            hemDropFreq = 4f,
+            jaggedHemAmp = 0.028f,
             jaggedHemSeed = 0.8f,
             capTop = false,
             capBottom = false
         )
     }
 
-    /** Warm taupe-olive inner under-tunic skirt with ragged notched hem peeking under charcoal skirt. */
+    /** Trim warm taupe inner under-tunic peeking slightly beneath the charcoal tunic. */
     fun createUnderTunicSkirt(): GlMesh {
         return createLoft(
-            profileY = floatArrayOf(0.01f, -0.065f, -0.145f, -0.225f, -0.305f),
-            radiusX = floatArrayOf(0.148f, 0.165f, 0.184f, 0.204f, 0.220f),
-            radiusZ = floatArrayOf(0.106f, 0.118f, 0.130f, 0.144f, 0.156f),
-            segments = 32,
-            waveAmp = 0.040f,
-            waveFreq = 6f,
-            hemDropAmp = 0.016f,
+            profileY = floatArrayOf(0.01f, -0.065f, -0.140f, -0.215f, -0.290f),
+            radiusX = floatArrayOf(0.134f, 0.143f, 0.153f, 0.163f, 0.172f),
+            radiusZ = floatArrayOf(0.100f, 0.107f, 0.114f, 0.121f, 0.128f),
+            segments = 26,
+            waveAmp = 0.014f,
+            waveFreq = 5f,
+            hemDropAmp = 0.008f,
             hemDropFreq = 4f,
-            jaggedHemAmp = 0.042f,
+            jaggedHemAmp = 0.020f,
             jaggedHemSeed = 2.4f,
             capTop = false,
             capBottom = false
@@ -654,18 +660,18 @@ object HighPolyCharacterMeshes {
         return emitGridMesh(grid, uWrap = false, flipWinding = true)
     }
 
-    /** Sleek fitted short sleeve cuff with sharp tattered jagged edge (frames 00:03, 00:04). */
+    /** Trim fitted short sleeve cuff balanced to the nimble athletic arm. */
     fun createShortSleeve(): GlMesh {
         return createLoft(
             profileY = floatArrayOf(0.045f, 0.010f, -0.035f, -0.090f, -0.145f),
-            radiusX = floatArrayOf(0.066f, 0.067f, 0.069f, 0.073f, 0.078f),
-            radiusZ = floatArrayOf(0.068f, 0.069f, 0.071f, 0.075f, 0.080f),
-            segments = 22,
-            waveAmp = 0.044f,
+            radiusX = floatArrayOf(0.062f, 0.064f, 0.066f, 0.068f, 0.072f),
+            radiusZ = floatArrayOf(0.064f, 0.066f, 0.068f, 0.070f, 0.074f),
+            segments = 20,
+            waveAmp = 0.016f,
             waveFreq = 5f,
-            hemDropAmp = 0.010f,
+            hemDropAmp = 0.008f,
             hemDropFreq = 4f,
-            jaggedHemAmp = 0.026f,
+            jaggedHemAmp = 0.016f,
             jaggedHemSeed = 1.5f,
             capTop = true,
             capBottom = false

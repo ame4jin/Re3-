@@ -56,31 +56,31 @@ class SandboxRenderer(
     private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? =
         TextureGenerator.startPrewarmAsync()
 
-    // Static balanced atmosphere palette (consistent shading without dynamic lights)
-    private val fogColor = floatArrayOf(0.32f, 0.31f, 0.34f)
+    // Warm daylight ruined castle atmosphere palette matching concept art
+    private val fogColor = floatArrayOf(0.68f, 0.72f, 0.74f)
     private val sunDir = Vec3(0.45f, 0.62f, 0.64f).normalized()
     private val fillDir = Vec3(-sunDir.x, 0.35f, -sunDir.z).normalized()
-    private val sunColor = floatArrayOf(0.98f, 0.90f, 0.78f)
-    private val ambientTop = floatArrayOf(0.56f, 0.59f, 0.66f)
-    private val ambientBot = floatArrayOf(0.38f, 0.35f, 0.32f)
+    private val sunColor = floatArrayOf(1.00f, 0.94f, 0.82f)
+    private val ambientTop = floatArrayOf(0.68f, 0.74f, 0.82f)
+    private val ambientBot = floatArrayOf(0.46f, 0.43f, 0.36f)
 
     private val whiteColor = floatArrayOf(1f, 1f, 1f, 1f)
     private val zeroEmissive = floatArrayOf(0f, 0f, 0f)
-    private val climbGuideColor = floatArrayOf(0.84f, 0.78f, 0.56f, 1f)
+    private val climbGuideColor = floatArrayOf(0.88f, 0.81f, 0.56f, 1f)
     private val climbGuideEmissive = floatArrayOf(0.10f, 0.09f, 0.04f)
-    private val woodLadderColor = floatArrayOf(0.54f, 0.39f, 0.25f, 1f)
-    private val woodFenceColor = floatArrayOf(0.46f, 0.33f, 0.21f, 1f)
-    private val woodScaffoldColor = floatArrayOf(0.50f, 0.36f, 0.23f, 1f)
-    private val brazierIronColor = floatArrayOf(0.18f, 0.19f, 0.21f, 1f)
-    private val ironPortcullisColor = floatArrayOf(0.20f, 0.21f, 0.23f, 1f)
-    private val greyWallColor = floatArrayOf(0.82f, 0.80f, 0.75f, 1f)
-    private val climbGreyColor = floatArrayOf(0.86f, 0.83f, 0.77f, 1f)
-    private val darkGreyWallColor = floatArrayOf(0.52f, 0.52f, 0.50f, 1f)
-    private val stoneCapColor = floatArrayOf(0.76f, 0.74f, 0.69f, 1f)
-    private val hallFloorTint = floatArrayOf(0.74f, 0.72f, 0.67f, 1f)
-    private val bushDarkColor = floatArrayOf(0.24f, 0.35f, 0.19f, 1f)
-    private val bushMidColor = floatArrayOf(0.32f, 0.44f, 0.24f, 1f)
-    private val bushLightColor = floatArrayOf(0.40f, 0.52f, 0.28f, 1f)
+    private val woodLadderColor = floatArrayOf(0.64f, 0.47f, 0.30f, 1f)
+    private val woodFenceColor = floatArrayOf(0.62f, 0.44f, 0.28f, 1f)
+    private val woodScaffoldColor = floatArrayOf(0.66f, 0.48f, 0.30f, 1f)
+    private val brazierIronColor = floatArrayOf(0.22f, 0.23f, 0.25f, 1f)
+    private val ironPortcullisColor = floatArrayOf(0.24f, 0.25f, 0.27f, 1f)
+    private val greyWallColor = floatArrayOf(0.90f, 0.86f, 0.78f, 1f)
+    private val climbGreyColor = floatArrayOf(0.95f, 0.90f, 0.80f, 1f)
+    private val darkGreyWallColor = floatArrayOf(0.58f, 0.57f, 0.54f, 1f)
+    private val stoneCapColor = floatArrayOf(0.84f, 0.80f, 0.72f, 1f)
+    private val hallFloorTint = floatArrayOf(0.82f, 0.78f, 0.70f, 1f)
+    private val bushDarkColor = floatArrayOf(0.28f, 0.42f, 0.20f, 1f)
+    private val bushMidColor = floatArrayOf(0.38f, 0.54f, 0.25f, 1f)
+    private val bushLightColor = floatArrayOf(0.48f, 0.64f, 0.30f, 1f)
     private val bombBodyColor = floatArrayOf(0.18f, 0.19f, 0.22f, 1f)
     private val dustTieColor = floatArrayOf(0.36f, 0.24f, 0.14f, 1f)
     private val bombSparkEmissive = floatArrayOf(1.0f, 0.58f, 0.14f)
@@ -142,7 +142,14 @@ class SandboxRenderer(
         coneMesh = MeshFactory.createVisionCone(halfAngleDeg = 38f, segments = 18)
 
         sortedBlocks = LevelData.blocks
-            .filter { it.id != "hall_east_gate_bars" } // drawn as open wrought iron portcullis bars
+            .filter {
+                it.id != "hall_east_gate_bars" &&
+                    it.id != "fence_sw_rail_1" &&
+                    it.id != "fence_sw_rail_2" &&
+                    it.id != "fence_se_rail" &&
+                    it.id != "fence_sw_return_rail" &&
+                    it.id != "fence_sw_corner_post"
+            } // portcullis & fence rails drawn with custom open geometry while keeping solid colliders
             .map { block ->
                 val b = block.bounds
                 val texId = when (block.material) {
@@ -187,7 +194,9 @@ class SandboxRenderer(
             bandageTex = textures.bandageWrapTex,
             leatherTex = textures.leatherTex,
             chainmailTex = textures.chainmailTex,
-            vikingShieldTex = textures.vikingShieldTex
+            vikingShieldTex = textures.vikingShieldTex,
+            vikingBrigandineTex = textures.vikingBrigandineTex,
+            vikingFaceTex = textures.vikingFaceTex
         )
         engine.playerTriangleCount = playerRenderer.playerTriangleCount
         engine.dummyTriangleCount = playerRenderer.dummyTriangleCount
@@ -261,10 +270,11 @@ class SandboxRenderer(
         GLES20.glUniform3f(shaders.litFillDirLoc, fillDir.x, fillDir.y, fillDir.z)
         GLES20.glUniform3fv(shaders.litSunColorLoc, 1, sunColor, 0)
         GLES20.glUniform3fv(shaders.litFogColorLoc, 1, fogColor, 0)
-        GLES20.glUniform1f(shaders.litFogDensityLoc, 0.024f)
+        GLES20.glUniform1f(shaders.litFogDensityLoc, 0.017f)
         GLES20.glUniform3f(shaders.litCamPosLoc, cp.x, cp.y, cp.z)
         GLES20.glUniform3fv(shaders.litAmbientTopLoc, 1, ambientTop, 0)
         GLES20.glUniform3fv(shaders.litAmbientBotLoc, 1, ambientBot, 0)
+        GLES20.glUniform1f(shaders.litSpecularLoc, 0.04f)
 
         // 3. Cobblestone courtyard ground
         drawGround()
@@ -401,10 +411,10 @@ class SandboxRenderer(
         // Right entrance post-and-rail fence (between (-4.4, 7.6) and (-2.5, 7.6))
         drawLitBox(-3.45f, 0.42f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
         drawLitBox(-3.45f, 0.82f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        // Extra corner return rails matching concept art foreground fence silhouette
+        // Extra corner return rails matching concept art foreground fence silhouette (colliders live in LevelData)
         drawLitBox(-8.95f, 0.42f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
         drawLitBox(-8.95f, 0.82f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBox(-9.50f, 0.52f, 6.20f, 0.20f, 1.05f, 0.20f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-9.50f, 0.525f, 6.20f, 0.24f, 1.05f, 0.24f, textures.woodBridgeTex, woodFenceColor)
     }
 
     private fun drawWatchtowerDetails() {
@@ -745,6 +755,7 @@ class SandboxRenderer(
         val projs = engine.dustProjectiles
         if (projs.isEmpty()) return
         shaders.useLit()
+        GLES20.glUniform1f(shaders.litSpecularLoc, 0.16f)
         for (i in projs.indices) {
             val p = projs[i]
             // Spinning dark bomb sphere

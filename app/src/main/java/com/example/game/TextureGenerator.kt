@@ -34,7 +34,9 @@ class TextureGenerator private constructor(
     val ringTex: Int,
     val stoneWallTex: Int,
     val chainmailTex: Int,
-    val vikingShieldTex: Int
+    val vikingShieldTex: Int,
+    val vikingBrigandineTex: Int,
+    val vikingFaceTex: Int
 ) {
     class BitmapBundle(
         val cobble: Bitmap,
@@ -50,7 +52,9 @@ class TextureGenerator private constructor(
         val ring: Bitmap,
         val stoneWall: Bitmap,
         val chainmail: Bitmap,
-        val vikingShield: Bitmap
+        val vikingShield: Bitmap,
+        val vikingBrigandine: Bitmap,
+        val vikingFace: Bitmap
     )
 
     companion object {
@@ -84,7 +88,9 @@ class TextureGenerator private constructor(
                 ringTex = uploadBitmap(bundle.ring, repeat = false, mipmap = false),
                 stoneWallTex = uploadBitmap(bundle.stoneWall, repeat = true, mipmap = true),
                 chainmailTex = uploadBitmap(bundle.chainmail, repeat = true, mipmap = true),
-                vikingShieldTex = uploadBitmap(bundle.vikingShield, repeat = false, mipmap = true)
+                vikingShieldTex = uploadBitmap(bundle.vikingShield, repeat = false, mipmap = true),
+                vikingBrigandineTex = uploadBitmap(bundle.vikingBrigandine, repeat = true, mipmap = true),
+                vikingFaceTex = uploadBitmap(bundle.vikingFace, repeat = false, mipmap = true)
             )
         }
 
@@ -103,7 +109,9 @@ class TextureGenerator private constructor(
                 ring = createRippleRingBitmap(),
                 stoneWall = createStoneWallBitmap(),
                 chainmail = createChainmailBitmap(),
-                vikingShield = createVikingShieldBitmap()
+                vikingShield = createVikingShieldBitmap(),
+                vikingBrigandine = createVikingBrigandineBitmap(),
+                vikingFace = createVikingFaceBitmap()
             )
         }
 
@@ -133,7 +141,7 @@ class TextureGenerator private constructor(
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(66, 68, 72)) // mortar
+        c.drawColor(Color.rgb(96, 94, 82)) // warm mossy mortar
         val rng = Random(42)
         val rows = 8
         val cols = 6
@@ -147,21 +155,19 @@ class TextureGenerator private constructor(
                 val y0 = r * rh + 3f
                 val x1 = x0 + cw - 6f
                 val y1 = y0 + rh - 6f
-                val shade = 112 + rng.nextInt(-18, 22)
-                val warm = rng.nextInt(-5, 9)
+                val shade = 152 + rng.nextInt(-18, 22)
+                val warm = rng.nextInt(4, 16)
                 paint.color = Color.rgb(
-                    (shade + warm).coerceIn(60, 190),
-                    (shade + warm / 2).coerceIn(60, 190),
-                    (shade - warm / 3).coerceIn(60, 190)
+                    (shade + warm).coerceIn(104, 218),
+                    (shade + warm / 2).coerceIn(102, 212),
+                    (shade - warm / 2).coerceIn(84, 188)
                 )
                 c.drawRoundRect(x0, y0, x1, y1, 6f, 6f, paint)
-                // Top bevel highlight
-                paint.color = Color.argb(38, 240, 232, 215)
+                paint.color = Color.argb(46, 250, 240, 220)
                 c.drawRoundRect(x0 + 2f, y0 + 2f, x1 - 4f, y0 + 7f, 3f, 3f, paint)
-                // Moss speck occasionally in corner
-                if (rng.nextFloat() < 0.28f) {
-                    paint.color = Color.argb(65, 78, 108, 66)
-                    c.drawCircle(x0 + rng.nextFloat() * 14f, y1 - 2f, 5f, paint)
+                if (rng.nextFloat() < 0.34f) {
+                    paint.color = Color.argb(78, 92, 126, 68)
+                    c.drawCircle(x0 + rng.nextFloat() * 16f, y1 - 2f, 6f, paint)
                 }
             }
         }
@@ -207,16 +213,16 @@ class TextureGenerator private constructor(
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(72, 49, 32))
+        c.drawColor(Color.rgb(92, 62, 38))
         val paint = Paint()
         val rng = Random(77)
         val count = 6
         val ph = size.toFloat() / count
         for (i in 0 until count) {
             val y = i * ph
-            paint.color = Color.rgb(138 + rng.nextInt(-14, 14), 98 + rng.nextInt(-10, 10), 62 + rng.nextInt(-8, 8))
+            paint.color = Color.rgb(174 + rng.nextInt(-16, 16), 124 + rng.nextInt(-12, 12), 78 + rng.nextInt(-10, 10))
             c.drawRect(0f, y + 3f, size.toFloat(), y + ph - 3f, paint)
-            paint.color = Color.argb(40, 255, 224, 178)
+            paint.color = Color.argb(46, 255, 232, 192)
             c.drawRect(0f, y + 5f, size.toFloat(), y + 9f, paint)
         }
         return bmp
@@ -675,11 +681,11 @@ class TextureGenerator private constructor(
         paint.shader = LinearGradient(
             0f, 0f, 0f, 256f,
             intArrayOf(
-                Color.rgb(24, 34, 52),   // zenith dusk indigo
-                Color.rgb(48, 60, 82),   // upper twilight slate
-                Color.rgb(108, 96, 102), // misty dusk violet
-                Color.rgb(186, 134, 92), // warm golden-hour horizon
-                Color.rgb(122, 92, 74)   // lower haze
+                Color.rgb(92, 128, 172),  // crisp daytime sky blue zenith
+                Color.rgb(134, 166, 200), // upper sky slate-blue
+                Color.rgb(184, 196, 204), // misty light horizon
+                Color.rgb(226, 212, 188), // warm sunlit horizon glow
+                Color.rgb(174, 166, 150)  // soft distant stone haze
             ),
             floatArrayOf(0f, 0.34f, 0.62f, 0.85f, 1f),
             Shader.TileMode.CLAMP
@@ -701,12 +707,12 @@ class TextureGenerator private constructor(
         return bmp
     }
 
-    /** Weathered castle limestone ashlar masonry with mortar recesses and soft moss accents. */
+    /** Sunlit warm weathered limestone ashlar masonry with olive moss matching the castle concept art. */
     private fun createStoneWallBitmap(): Bitmap {
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
-        c.drawColor(Color.rgb(92, 90, 84)) // warm recessed mortar
+        c.drawColor(Color.rgb(112, 106, 94)) // warm recessed mortar
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val rng = Random(109)
         val rows = 6
@@ -721,32 +727,28 @@ class TextureGenerator private constructor(
                 val y0 = r * rh + 3f
                 val x1 = x0 + cw - 6f + jitterW
                 val y1 = y0 + rh - 6f
-                val base = 178 + rng.nextInt(-22, 22)
-                val warm = rng.nextInt(-6, 12)
+                val base = 200 + rng.nextInt(-18, 22)
+                val warm = rng.nextInt(4, 16)
                 paint.style = Paint.Style.FILL
                 paint.color = Color.rgb(
-                    (base + warm).coerceIn(118, 224),
-                    (base + warm / 2).coerceIn(116, 220),
-                    (base - warm / 2).coerceIn(106, 206)
+                    (base + warm).coerceIn(148, 240),
+                    (base + warm / 2).coerceIn(144, 234),
+                    (base - warm / 2).coerceIn(124, 214)
                 )
                 c.drawRoundRect(x0, y0, x1, y1, 5f, 5f, paint)
-                // Top weathered edge highlight
-                paint.color = Color.argb(46, 248, 244, 232)
+                paint.color = Color.argb(54, 255, 248, 234)
                 c.drawRoundRect(x0 + 2f, y0 + 2f, x1 - 4f, y0 + 8f, 3f, 3f, paint)
-                // Lower subtle shadow edge
-                paint.color = Color.argb(42, 48, 46, 42)
+                paint.color = Color.argb(46, 56, 50, 42)
                 c.drawRect(x0 + 2f, y1 - 6f, x1 - 2f, y1, paint)
-                // Occasional weathered cracks
                 if (rng.nextFloat() < 0.35f) {
-                    paint.color = Color.argb(85, 68, 66, 60)
+                    paint.color = Color.argb(85, 78, 72, 62)
                     paint.strokeWidth = 1.6f
                     val cx0 = x0 + rng.nextFloat() * (x1 - x0) * 0.7f
                     val cy0 = y0 + rng.nextFloat() * (y1 - y0) * 0.5f
                     c.drawLine(cx0, cy0, cx0 + rng.nextFloat() * 18f - 9f, cy0 + rng.nextFloat() * 16f, paint)
                 }
-                // Soft olive moss patches matching ruined castle concept art
-                if (rng.nextFloat() < 0.42f) {
-                    paint.color = Color.argb(82, 86, 114, 62)
+                if (rng.nextFloat() < 0.44f) {
+                    paint.color = Color.argb(86, 94, 126, 62)
                     c.drawCircle(x0 + rng.nextFloat() * (x1 - x0), y1 - 4f, 6f + rng.nextFloat() * 9f, paint)
                 }
             }
@@ -788,58 +790,145 @@ class TextureGenerator private constructor(
         return bmp
     }
 
-    /** Weathered Norse round wooden plank shield face matching VIKING 1 muted sage/oak finish. */
+    /** Warm weathered vertical oak shield planks matching the PS2 Viking Guard back view. */
     private fun createVikingShieldBitmap(): Bitmap {
         val size = 256
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val rng = Random(77)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Base muted sage-oak weathered boards
-        c.drawColor(Color.rgb(138, 134, 108))
-        val planks = 7
+        // Base warm golden-oak wood boards
+        c.drawColor(Color.rgb(154, 118, 78))
+        val planks = 6
         val pw = size.toFloat() / planks
         for (i in 0 until planks) {
             val x = i * pw
             val delta = rng.nextInt(-18, 18)
             paint.color = Color.rgb(
-                (142 + delta).coerceIn(85, 195),
-                (136 + delta).coerceIn(82, 188),
-                (108 + delta).coerceIn(66, 160)
+                (156 + delta).coerceIn(96, 200),
+                (118 + delta).coerceIn(72, 162),
+                (76 + delta).coerceIn(48, 118)
             )
             c.drawRect(x + 1.5f, 0f, x + pw - 1.5f, size.toFloat(), paint)
-            // Vertical dark plank seam
-            paint.color = Color.rgb(54, 48, 36)
-            c.drawRect(x, 0f, x + 2.5f, size.toFloat(), paint)
-            // Subtle wood grain & scratches
-            for (g in 0..8) {
+            // Crisp dark wood plank groove seam
+            paint.color = Color.rgb(52, 36, 24)
+            c.drawRect(x, 0f, x + 3.0f, size.toFloat(), paint)
+            // Wood grain streaks
+            for (g in 0..10) {
                 val gx = x + 3f + rng.nextFloat() * (pw - 6f)
-                paint.color = Color.argb(40, 74, 62, 46)
-                paint.strokeWidth = 1.5f
-                c.drawLine(gx, 0f, gx + rng.nextFloat() * 4f - 2f, size.toFloat(), paint)
+                paint.color = Color.argb(46, 68, 44, 24)
+                paint.strokeWidth = 1.6f
+                c.drawLine(gx, 0f, gx + rng.nextFloat() * 5f - 2.5f, size.toFloat(), paint)
             }
         }
-        // Dark weathered outer rim vignette & scratched edge wear
+        // Subtle darker rim bevel shading around shield perimeter
         val cx = size * 0.5f
         val cy = size * 0.5f
         paint.shader = RadialGradient(
             cx, cy, size * 0.52f,
             intArrayOf(
-                Color.argb(12, 0, 0, 0),
-                Color.argb(10, 210, 196, 162),
-                Color.argb(110, 48, 44, 34),
-                Color.argb(180, 28, 26, 22)
+                Color.argb(20, 0, 0, 0),
+                Color.argb(0, 255, 232, 196),
+                Color.argb(95, 42, 28, 18),
+                Color.argb(170, 24, 18, 12)
             ),
-            floatArrayOf(0f, 0.55f, 0.86f, 1f),
+            floatArrayOf(0f, 0.58f, 0.85f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawCircle(cx, cy, size * 0.52f, paint)
+        return bmp
+    }
+
+    /** Riveted square brown-leather lamellar/brigandine plates matching PS2 Viking Guard sheet. */
+    private fun createVikingBrigandineBitmap(): Bitmap {
+        val size = 256
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(66, 40, 26)) // dark seam backing
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rng = Random(91)
+        val rows = 6
+        val cols = 6
+        val rh = size.toFloat() / rows
+        val cw = size.toFloat() / cols
+        for (r in 0 until rows) {
+            for (col in 0 until cols) {
+                val x0 = col * cw + 2.5f
+                val y0 = r * rh + 2.5f
+                val x1 = (col + 1) * cw - 2.5f
+                val y1 = (r + 1) * rh - 2.5f
+                val d = rng.nextInt(-14, 14)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.rgb(
+                    (156 + d).coerceIn(108, 194),
+                    (104 + d * 2 / 3).coerceIn(68, 138),
+                    (70 + d / 2).coerceIn(44, 98)
+                )
+                c.drawRoundRect(x0, y0, x1, y1, 3f, 3f, paint)
+                paint.color = Color.argb(66, 236, 194, 148)
+                c.drawRect(x0 + 2f, y0 + 2f, x1 - 2f, y0 + 5.5f, paint)
+                paint.color = Color.argb(74, 34, 18, 10)
+                c.drawRect(x0 + 2f, y1 - 5f, x1 - 2f, y1 - 2f, paint)
+                val rx = (x0 + x1) * 0.5f
+                val ry = (y0 + y1) * 0.5f
+                paint.color = Color.rgb(38, 28, 22)
+                c.drawCircle(rx, ry + 1.0f, 3.9f, paint)
+                paint.color = Color.rgb(218, 210, 194)
+                c.drawCircle(rx, ry, 3.0f, paint)
+                paint.color = Color.argb(136, 190, 148, 104)
+                paint.strokeWidth = 1.8f
+                c.drawLine(x0 + 1f, ry, x0 + 5f, ry, paint)
+                c.drawLine(x1 - 5f, ry, x1 - 1f, ry, paint)
+            }
+        }
+        return bmp
+    }
+
+    /** Stern fair-skinned Norse warrior face painted directly onto headMesh UV layout (u = 0.25 = +Z). */
+    private fun createVikingFaceBitmap(): Bitmap {
+        val w = 256
+        val h = 256
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(208, 162, 130))
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Shadow under helmet brow & spectacle eye guard
+        paint.shader = LinearGradient(
+            0f, h * 0.25f, 0f, h * 0.72f,
+            intArrayOf(Color.argb(190, 32, 22, 18), Color.argb(110, 56, 36, 26), Color.argb(0, 0, 0, 0)),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
         paint.shader = null
-        // Diagonal painted aged Norse cross / sun bands peeking under weathering
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 18f
-        paint.color = Color.argb(65, 92, 98, 72)
-        c.drawCircle(cx, cy, size * 0.34f, paint)
+        val fcx = w * 0.25f
+        val eyeY = h * 0.525f
+        val eyeOff = w * 0.064f
+        for (side in floatArrayOf(-1f, 1f)) {
+            val ex = fcx + side * eyeOff
+            // Deep-set shadowed eye socket
+            paint.shader = RadialGradient(
+                ex, eyeY, 13f,
+                intArrayOf(Color.argb(150, 34, 22, 18), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawCircle(ex, eyeY, 13f, paint)
+            paint.shader = null
+            // Narrow stern warrior eye
+            paint.style = Paint.Style.FILL
+            paint.color = Color.rgb(228, 222, 212)
+            c.drawOval(ex - 7f, eyeY - 3.6f, ex + 7f, eyeY + 3.6f, paint)
+            paint.color = Color.rgb(46, 56, 68)
+            c.drawCircle(ex, eyeY, 3.2f, paint)
+            paint.color = Color.rgb(16, 18, 22)
+            c.drawCircle(ex, eyeY, 1.8f, paint)
+            // Furrowed golden-brown brow
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 3.2f
+            paint.color = Color.rgb(108, 72, 42)
+            c.drawLine(ex - side * 8f, eyeY - 5.5f, ex + side * 8f, eyeY - 8.5f, paint)
+        }
         return bmp
     }
     }

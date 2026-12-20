@@ -31,6 +31,7 @@ class GlShaders {
     val litAmbientTopLoc: Int
     val litAmbientBotLoc: Int
     val litEmissiveLoc: Int
+    val litSpecularLoc: Int
 
     // Unlit shader handles
     val unlitPosLoc: Int
@@ -66,8 +67,10 @@ class GlShaders {
         litAmbientTopLoc = GLES20.glGetUniformLocation(litProgram, "uAmbientTop")
         litAmbientBotLoc = GLES20.glGetUniformLocation(litProgram, "uAmbientBot")
         litEmissiveLoc = GLES20.glGetUniformLocation(litProgram, "uEmissive")
+        litSpecularLoc = GLES20.glGetUniformLocation(litProgram, "uSpecular")
         GLES20.glUseProgram(litProgram)
         GLES20.glUniform1i(litTexLoc, 0)
+        GLES20.glUniform1f(litSpecularLoc, 0.08f)
 
         unlitProgram = linkProgram(UNLIT_VERT, UNLIT_FRAG)
         unlitPosLoc = GLES20.glGetAttribLocation(unlitProgram, "aPos")
@@ -216,6 +219,7 @@ class GlShaders {
             uniform vec3 uAmbientTop;
             uniform vec3 uAmbientBot;
             uniform vec3 uEmissive;
+            uniform float uSpecular;
             varying vec3 vWorldPos;
             varying vec3 vNormal;
             varying vec2 vUv;
@@ -223,22 +227,29 @@ class GlShaders {
                 vec4 tex = (uUseTex > 0.01) ? mix(vec4(1.0), texture2D(uTex, vUv), uUseTex) : vec4(1.0);
                 vec3 base = uColor.rgb * tex.rgb;
                 vec3 N = normalize(vNormal);
+                vec3 V = normalize(uCamPos - vWorldPos);
 
-                // Static hemisphere ambient fill (consistent sky/ground tone, no dynamic lights)
+                // Hemisphere ambient fill
                 float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
                 vec3 lighting = mix(uAmbientBot, uAmbientTop, hemi);
 
-                // Gentle fixed directional wrap shading for clear 3D form readability
-                float ndl = clamp((dot(N, uSunDir) + 0.35) / 1.35, 0.0, 1.0);
-                lighting += uSunColor * ndl * 0.62;
+                // Directional wrap shading for clear 3D form & PS2 bevel readability
+                float ndl = clamp((dot(N, uSunDir) + 0.30) / 1.30, 0.0, 1.0);
+                lighting += uSunColor * ndl * 0.68;
 
-                // Soft fixed opposite fill so shadowed sides stay clean and evenly readable
+                // Soft opposite sky fill so shadow faces retain rich color & detail
                 float fillNdl = clamp(dot(N, uFillDir) * 0.5 + 0.5, 0.0, 1.0);
-                lighting += vec3(0.42, 0.46, 0.54) * fillNdl * 0.30;
+                lighting += vec3(0.46, 0.50, 0.58) * fillNdl * 0.28;
 
-                vec3 color = base * lighting + uEmissive;
+                // Subtle PS2 rim highlight + Blinn-Phong metallic glint (steel blades, helm, brooches)
+                vec3 H = normalize(uSunDir + V);
+                float specPow = mix(10.0, 32.0, clamp(uSpecular, 0.0, 1.0));
+                float spec = pow(max(dot(N, H), 0.0), specPow) * uSpecular * 0.72;
+                float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * (0.06 + uSpecular * 0.14);
+
+                vec3 color = base * lighting + uSunColor * (spec + rim) + uEmissive;
                 float camDist = length(uCamPos - vWorldPos);
-                float fogFactor = clamp(1.0 - exp(-camDist * uFogDensity), 0.0, 0.86);
+                float fogFactor = clamp(1.0 - exp(-camDist * uFogDensity), 0.0, 0.80);
                 color = mix(color, uFogColor, fogFactor);
                 gl_FragColor = vec4(color, uColor.a * tex.a);
             }

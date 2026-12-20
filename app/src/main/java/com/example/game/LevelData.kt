@@ -101,8 +101,13 @@ object LevelData {
         // === Bottom-Left Wooden Post-and-Rail Entrance Fences ===
         box("fence_sw_1", -8.3f, 0f, 6.2f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
         box("fence_sw_2", -8.0f, 0f, 4.4f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_sw_rail_1", -8.22f, 0f, 5.75f, 0.28f, 0.96f, 0.95f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_sw_rail_2", -8.08f, 0f, 4.85f, 0.28f, 0.96f, 0.95f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
         box("fence_se_1", -4.4f, 0f, 7.6f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
         box("fence_se_2", -2.5f, 0f, 7.6f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_se_rail", -3.45f, 0f, 7.60f, 1.95f, 0.96f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_sw_return_rail", -8.95f, 0f, 6.20f, 1.25f, 0.96f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
+        box("fence_sw_corner_post", -9.50f, 0f, 6.20f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
 
         // === Left Stepped Ruined Stone Wall (sloping down toward SW entrance) ===
         box("left_ruin_s1", -6.8f, 0f, 3.4f, 0.90f, 0.95f, 1.10f, BlockMaterial.LOW_COVER, setOf(ClimbFace.WEST, ClimbFace.EAST)),

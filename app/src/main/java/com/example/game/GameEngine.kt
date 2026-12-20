@@ -159,9 +159,11 @@ class GameEngine {
         const val GUARD_RADIUS = 0.46f
         const val COVER_BACK_OFF = 0.155f
         const val COVER_DASH_MIN_DIST = 0.65f
-        const val COVER_DASH_MAX_DIST = 3.2f
-        const val COVER_DASH_MIN_AIM_DOT = 0.46f
-        const val COVER_DASH_STICKY_DOT = 0.38f
+        const val COVER_DASH_MAX_DIST = 4.5f
+        const val COVER_DASH_MIN_AIM_DOT = 0.44f
+        const val COVER_DASH_STICKY_DOT = 0.36f
+        const val MAX_JUMP_GRAB_HEIGHT = 2.0f
+        const val SHORT_WALL_AUTO_MANTLE_MAX = 0.95f
         const val CLIMB_STAND_OFF = 0.345f
         const val CAM_COLLISION_RADIUS = 0.22f
         const val STAND_HEIGHT = 1.58f
@@ -252,6 +254,16 @@ class GameEngine {
     var underLowCeiling = false
         private set
     var landingImpact = 0f
+        private set
+    var fallElapsed = 0f
+        private set
+    var landingRecoverTimer = 0f
+        private set
+    var landingRecoverDuration = 0.68f
+        private set
+    var landingRecoverIntensity = 0f
+        private set
+    var ledgeShimmyCycle = 0f
         private set
     var turnLean = 0f
         private set
@@ -562,7 +574,7 @@ class GameEngine {
             nearbyClimb != null -> {
                 val b = nearbyClimb!!.block
                 val topY = getBlockLedgeTopY(b, playerPos.x, playerPos.z)
-                if (topY - playerPos.y <= 1.48f) ContextPrompt.VAULT else ContextPrompt.CLIMB
+                if (topY - playerPos.y <= SHORT_WALL_AUTO_MANTLE_MAX) ContextPrompt.VAULT else ContextPrompt.CLIMB
             }
             nearbyCover != null -> ContextPrompt.COVER
             else -> ContextPrompt.NONE
@@ -624,6 +636,9 @@ class GameEngine {
             if (exitingCoverTimer <= 0f) exitingCoverBlock = null
         }
         landingImpact = (landingImpact - dt * 4.5f).coerceAtLeast(0f)
+        if (landingRecoverTimer > 0f) {
+            landingRecoverTimer = (landingRecoverTimer - dt).coerceAtLeast(0f)
+        }
 
         // Consume inputs atomically
         val joyX: Float
@@ -900,6 +915,10 @@ class GameEngine {
         climbLeapFace = null
         climbStrafeDir = 0f
         isHangingOnLedge = false
+        ledgeShimmyCycle = 0f
+        fallElapsed = 0f
+        landingRecoverTimer = 0f
+        landingRecoverIntensity = 0f
         climbSnapTimer = 0f
         idleTime = 0f
         isMantling = false
@@ -1062,9 +1081,9 @@ class GameEngine {
         dashProgress = 0f
         activeDashDistance = target.distance
         dashDuration = if (isCornerWrap) {
-            0.30f
+            0.38f
         } else {
-            clamp(target.distance / 6.2f, 0.34f, 0.78f)
+            clamp(target.distance / 4.2f, 0.52f, 1.15f)
         }
         dashIsLow = crouching || isLowCoverBlock(target.block)
         if (dashIsLow) crouching = true
@@ -1133,11 +1152,11 @@ class GameEngine {
         val camFwd = Vec3(sinDeg(camYaw), 0f, cosDeg(camYaw))
         val wallRight = Vec3(-activeCoverNormal.z, 0f, activeCoverNormal.x)
         val prevLocked = coverDashTarget
-        // Slight outward departure anchor around the corner edge so the peeked player doesn't self-clip
+        // Slight outward departure anchor so mid-wall or near-edge dashes never self-clip
         val cornerOut = Vec3(
-            activeCoverNormal.x * 0.28f + wallRight.x * (wallCornerSide * 0.30f),
+            activeCoverNormal.x * 0.36f + wallRight.x * (wallCornerSide * 0.24f),
             0f,
-            activeCoverNormal.z * 0.28f + wallRight.z * (wallCornerSide * 0.30f)
+            activeCoverNormal.z * 0.36f + wallRight.z * (wallCornerSide * 0.24f)
         )
         val probeOrigin = Vec3(
             playerPos.x + cornerOut.x,
@@ -1506,7 +1525,15 @@ class GameEngine {
         } else {
             cornerTurnTarget = null
             cornerTurnSide = 0f
-            if (isCornerPeek) {
+            val faceSpan = when (face) {
+                ClimbFace.NORTH, ClimbFace.SOUTH -> b.sizeX
+                ClimbFace.WEST, ClimbFace.EAST -> b.sizeZ
+            }
+            val canSearchDash = isCornerPeek ||
+                distToLeft <= edgeLimit + 0.68f ||
+                distToRight <= edgeLimit + 0.68f ||
+                faceSpan <= 2.6f
+            if (canSearchDash) {
                 coverDashTarget = findCoverDashTarget(block)
             } else {
                 coverDashTarget = null
@@ -1667,8 +1694,8 @@ class GameEngine {
         val joyMag = min(1f, moveVec.lengthXZ())
         val moveDir = if (joyMag > 0.05f) moveVec.normalized() else Vec3()
 
-        // Find nearby climbable face
-        nearbyClimb = if (climbCooldown <= 0f) findClimbCandidate(moveDir, maxDist = 0.62f) else null
+        // Find nearby climbable face (forgiving range for short walls & edges)
+        nearbyClimb = if (climbCooldown <= 0f) findClimbCandidate(moveDir, maxDist = 0.72f) else null
 
         // Determine target speed
         val sprinting = sprintHeld && !crouching && joyMag > 0.35f && grounded
@@ -1703,15 +1730,22 @@ class GameEngine {
             val climb = nearbyClimb
             if (climb != null && !underLowCeiling) {
                 val topDelta = climb.block.bounds.maxY - playerPos.y
-                if (topDelta in 0.35f..1.48f && climb.block.autoMantle) {
+                val onLadder = isPlayerOnLadderFace(climb.block, climb.face, playerPos.x, playerPos.z)
+                if (topDelta in 0.30f..SHORT_WALL_AUTO_MANTLE_MAX && climb.block.autoMantle) {
+                    landingRecoverTimer = 0f
+                    fallElapsed = 0f
                     startMantle(climb.block, climb.face, climb.normal)
                     return
-                } else if (topDelta > 0.9f) {
+                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && (onLadder || topDelta <= MAX_JUMP_GRAB_HEIGHT)) {
+                    landingRecoverTimer = 0f
+                    fallElapsed = 0f
                     startClimb(climb)
                     return
                 }
             }
             if (grounded && !underLowCeiling) {
+                landingRecoverTimer = 0f
+                fallElapsed = 0f
                 if (crouching) {
                     crouching = false
                     synchronized(inputLock) { inCrouchRequested = false }
@@ -1723,14 +1757,17 @@ class GameEngine {
         }
 
         // Auto-grab climb wall if jumping/moving directly into a climbable wall while airborne
-        if (!grounded && climbCooldown <= 0f && joyMag > 0.35f) {
-            val airClimb = findClimbCandidate(moveDir, maxDist = 0.48f)
+        if (!grounded && climbCooldown <= 0f && joyMag > 0.30f) {
+            val airClimb = findClimbCandidate(moveDir, maxDist = 0.62f)
             if (airClimb != null) {
                 val topDelta = airClimb.block.bounds.maxY - playerPos.y
-                if (topDelta in 0.2f..1.2f && airClimb.block.autoMantle) {
+                val onLadder = isPlayerOnLadderFace(airClimb.block, airClimb.face, playerPos.x, playerPos.z)
+                if (topDelta in 0.20f..SHORT_WALL_AUTO_MANTLE_MAX && airClimb.block.autoMantle) {
+                    fallElapsed = 0f
                     startMantle(airClimb.block, airClimb.face, airClimb.normal)
                     return
-                } else if (topDelta > 1.2f && playerVel.y < 3.5f) {
+                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && playerVel.y < 3.5f && (onLadder || topDelta <= MAX_JUMP_GRAB_HEIGHT)) {
+                    fallElapsed = 0f
                     startClimb(airClimb)
                     return
                 }
@@ -1821,8 +1858,11 @@ class GameEngine {
         val floorY = findSupportFloor(nx, prevY, nz)
         val ceilingY = findCeilingAbove(nx, prevY, nz)
         if (ny <= floorY) {
-            if (!grounded && vy < -4.2f) {
+            if (!grounded && vy < -3.4f) {
                 landingImpact = clamp((-vy - 3.5f) / 8.5f, 0.25f, 1f)
+                landingRecoverDuration = clamp(0.48f + (-vy - 3.4f) * 0.045f, 0.48f, 0.85f)
+                landingRecoverTimer = landingRecoverDuration
+                landingRecoverIntensity = clamp((-vy - 3.0f) / 7.5f, 0.42f, 1.0f)
                 if (vy < -7.5f) {
                     spawnRipple(nx, floorY + 0.03f, nz, 2.3f, loud = true)
                 } else {
@@ -1832,8 +1872,14 @@ class GameEngine {
             ny = floorY
             vy = 0f
             grounded = true
+            fallElapsed = 0f
         } else {
             grounded = false
+            if (vy <= 0.3f) {
+                fallElapsed += dt
+            } else {
+                fallElapsed = 0f
+            }
         }
 
         if (ceilingY != null && ny + currentHeight > ceilingY) {
@@ -1844,6 +1890,10 @@ class GameEngine {
         playerPos = Vec3(nx, ny, nz)
         playerVel = Vec3(curVx, vy, curVz)
         horizontalSpeed = hypot(curVx, curVz)
+
+        if (landingRecoverTimer > 0f && landingRecoverTimer < landingRecoverDuration - 0.18f && horizontalSpeed > 3.2f) {
+            landingRecoverTimer = 0f
+        }
 
         // Update animation state & cycles
         actionState = when {
@@ -1926,25 +1976,26 @@ class GameEngine {
         // Hang-grab the TOP LEDGE of high walls (hands hooked over the top lip) rather than grabbing mid-wall!
         val ledgeTopY = getBlockLedgeTopY(candidate.block, px, pz)
         val hangY = max(b.minY + 0.08f, ledgeTopY - 1.535f)
+        val onLadder = isPlayerOnLadderFace(candidate.block, candidate.face, px, pz)
         val py: Float
         val shouldSnap: Boolean
         val hanging: Boolean
-        if (ledgeTopY - playerPos.y <= 3.35f) {
-            shouldSnap = true
-            py = max(max(b.minY + 0.08f, playerPos.y), hangY - 0.58f)
+        if (!onLadder && ledgeTopY - playerPos.y <= MAX_JUMP_GRAB_HEIGHT) {
+            shouldSnap = false
+            py = hangY
             hanging = true
         } else {
             shouldSnap = false
-            py = max(b.minY + 0.08f, playerPos.y + 0.35f)
+            py = max(b.minY + 0.08f, playerPos.y + 0.28f)
             hanging = py >= ledgeTopY - 1.68f
         }
 
-        // Perform a brief athletic leap before hands catch and lock onto the climb surface
+        // Perform a crisp small jump before hands catch and grab onto the ledge
         isClimbLeaping = true
         isClimbing = false
         climbLeapTimer = 0f
         climbLeapProgress = 0f
-        climbLeapDuration = clamp(0.24f + abs(py - playerPos.y) * 0.14f, 0.24f, 0.36f)
+        climbLeapDuration = clamp(0.28f + abs(py - playerPos.y) * 0.14f, 0.28f, 0.42f)
         climbLeapStart = playerPos
         climbLeapEnd = Vec3(px, py, pz)
         climbLeapBlock = candidate.block
@@ -1969,7 +2020,7 @@ class GameEngine {
         val t = (climbLeapTimer / climbLeapDuration).coerceIn(0f, 1f)
         climbLeapProgress = t
         val smooth = t * t * (3f - 2f * t)
-        val arcY = sin(t * kotlin.math.PI).toFloat() * 0.14f
+        val arcY = sin(t * kotlin.math.PI).toFloat() * 0.24f
         playerPos = Vec3(
             x = lerp(climbLeapStart.x, climbLeapEnd.x, smooth),
             y = lerp(climbLeapStart.y, climbLeapEnd.y, smooth) + arcY,
@@ -2092,7 +2143,10 @@ class GameEngine {
         playerPos = Vec3(nx, ny, nz)
         isHangingOnLedge = ny >= ledgeTopY - 1.68f
         horizontalSpeed = hypot(strafeVel, climbUpVel)
-        climbStrafeDir = smoothDamp(climbStrafeDir, if (abs(joyX) > 0.12f) joyX else 0f, 10f, dt)
+        climbStrafeDir = smoothDamp(climbStrafeDir, if (abs(joyX) > 0.10f) joyX else 0f, 10f, dt)
+        if (isHangingOnLedge && abs(joyX) > 0.10f) {
+            ledgeShimmyCycle += dt * abs(strafeVel) * 5.2f
+        }
         val twoPi = (Math.PI * 2.0).toFloat()
         if (horizontalSpeed > 0.10f) {
             climbCycle += dt * horizontalSpeed * 1.45f
@@ -2138,16 +2192,22 @@ class GameEngine {
         mantleStart = Vec3(startX, playerPos.y, startZ)
 
         val intoWall = Vec3(-normal.x, 0f, -normal.z)
-        val inset = 0.56f
+        val depthAcross = when (face) {
+            ClimbFace.NORTH, ClimbFace.SOUTH -> b.sizeZ
+            ClimbFace.EAST, ClimbFace.WEST -> b.sizeX
+        }
+        val inset = min(0.45f, depthAcross * 0.5f)
+        val spanPadX = min(0.28f, b.sizeX * 0.42f)
+        val spanPadZ = min(0.28f, b.sizeZ * 0.42f)
         val txRaw = when (face) {
             ClimbFace.WEST -> min(b.minX + inset, b.centerX)
             ClimbFace.EAST -> max(b.maxX - inset, b.centerX)
-            else -> clamp(startX, b.minX + 0.36f, b.maxX - 0.36f)
+            else -> clamp(startX, b.minX + spanPadX, b.maxX - spanPadX)
         }
         val tzRaw = when (face) {
             ClimbFace.NORTH -> min(b.minZ + inset, b.centerZ)
             ClimbFace.SOUTH -> max(b.maxZ - inset, b.centerZ)
-            else -> clamp(startZ, b.minZ + 0.36f, b.maxZ - 0.36f)
+            else -> clamp(startZ, b.minZ + spanPadZ, b.maxZ - spanPadZ)
         }
         // Account for any thin roof cap / trim sitting flush atop the climbable block
         var landedY = b.maxY
@@ -2158,9 +2218,10 @@ class GameEngine {
             }
         }
         mantleLedgeY = landedY
-        resolveHorizontalCollisionsInto(txRaw, landedY + 0.04f, tzRaw, tmpXZ)
-        val tx = tmpXZ[0]
-        val tz = tmpXZ[1]
+        resolveHorizontalCollisionsInto(txRaw, landedY + 0.08f, tzRaw, tmpXZ, ignoreBlock = block, includeGuards = false)
+        // Clamp safely onto the target wall top so adjacent taller steps don't push the player back off narrow walls
+        val tx = clamp(tmpXZ[0], b.minX + spanPadX * 0.7f, b.maxX - spanPadX * 0.7f)
+        val tz = clamp(tmpXZ[1], b.minZ + spanPadZ * 0.7f, b.maxZ - spanPadZ * 0.7f)
         mantleEnd = Vec3(tx, landedY, tz)
         playerPos = mantleStart
         playerYaw = yawFromDir(intoWall.x, intoWall.z)
@@ -2204,6 +2265,17 @@ class GameEngine {
         }
     }
 
+    private fun isPlayerOnLadderFace(block: WorldBlock, face: ClimbFace, px: Float, pz: Float): Boolean {
+        if (!block.hasLadder) return false
+        val b = block.bounds
+        return if (block.id == "watch_tower" && face == ClimbFace.SOUTH) {
+            val ladderX = b.centerX + 0.90f
+            abs(px - ladderX) <= 0.65f && abs(pz - b.maxZ) <= 1.25f
+        } else {
+            true
+        }
+    }
+
     private fun findClimbCandidate(moveDir: Vec3, maxDist: Float): ClimbCandidate? {
         var best: ClimbCandidate? = null
         var bestScore = Float.MAX_VALUE
@@ -2215,10 +2287,16 @@ class GameEngine {
             // Don't grab floating overhead lintels while standing under them in a crouch archway
             if (underLowCeiling && b.minY > playerPos.y + 0.8f) continue
             // Player feet must be below ledge top and torso able to reach
-            if (playerPos.y > b.maxY - 0.25f) continue
+            if (playerPos.y > b.maxY - 0.22f) continue
             if (playerPos.y + currentHeight < b.minY + 0.2f) continue
 
+            val topDelta = b.maxY - playerPos.y
+
             for (face in block.climbFaces) {
+                // Enforce realistic jump-height grab cap unless standing at a ladder
+                val onLadder = isPlayerOnLadderFace(block, face, playerPos.x, playerPos.z)
+                if (!onLadder && topDelta > MAX_JUMP_GRAB_HEIGHT) continue
+
                 val withinSpan: Boolean
                 val dist: Float
                 val normal: Vec3
@@ -2226,36 +2304,36 @@ class GameEngine {
 
                 when (face) {
                     ClimbFace.SOUTH -> {
-                        withinSpan = playerPos.x in (b.minX + 0.1f)..(b.maxX - 0.1f)
+                        withinSpan = playerPos.x in (b.minX - 0.08f)..(b.maxX + 0.08f)
                         dist = playerPos.z - PLAYER_RADIUS - b.maxZ
                         normal = Vec3(0f, 0f, 1f)
                         wallCoord = b.maxZ
                     }
                     ClimbFace.NORTH -> {
-                        withinSpan = playerPos.x in (b.minX + 0.1f)..(b.maxX - 0.1f)
+                        withinSpan = playerPos.x in (b.minX - 0.08f)..(b.maxX + 0.08f)
                         dist = b.minZ - (playerPos.z + PLAYER_RADIUS)
                         normal = Vec3(0f, 0f, -1f)
                         wallCoord = b.minZ
                     }
                     ClimbFace.EAST -> {
-                        withinSpan = playerPos.z in (b.minZ + 0.1f)..(b.maxZ - 0.1f)
+                        withinSpan = playerPos.z in (b.minZ - 0.08f)..(b.maxZ + 0.08f)
                         dist = playerPos.x - PLAYER_RADIUS - b.maxX
                         normal = Vec3(1f, 0f, 0f)
                         wallCoord = b.maxX
                     }
                     ClimbFace.WEST -> {
-                        withinSpan = playerPos.z in (b.minZ + 0.1f)..(b.maxZ - 0.1f)
+                        withinSpan = playerPos.z in (b.minZ - 0.08f)..(b.maxZ + 0.08f)
                         dist = b.minX - (playerPos.x + PLAYER_RADIUS)
                         normal = Vec3(-1f, 0f, 0f)
                         wallCoord = b.minX
                     }
                 }
 
-                if (!withinSpan || dist < -0.25f || dist > maxDist) continue
+                if (!withinSpan || dist < -0.35f || dist > maxDist) continue
                 val facingDot = lookDir.x * (-normal.x) + lookDir.z * (-normal.z)
-                if (facingDot < 0.28f) continue
+                if (facingDot < 0.05f) continue
 
-                val score = abs(dist) - facingDot * 0.2f
+                val score = abs(dist) - facingDot * 0.25f
                 if (score < bestScore) {
                     bestScore = score
                     best = ClimbCandidate(block, face, normal, wallCoord, dist)

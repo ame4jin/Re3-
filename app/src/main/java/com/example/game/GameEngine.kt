@@ -24,7 +24,8 @@ enum class PlayerActionState {
     SPIN_KICK,
     FINISHER,
     STEP_UP,
-    BACK_JUMP
+    BACK_JUMP,
+    STAGGER
 }
 
 enum class StealthLevel {
@@ -144,7 +145,11 @@ data class GuardRuntime(
     var shieldHp: Int = GameEngine.GUARD_SHIELD_MAX_HITS,
     var shieldBroken: Boolean = false,
     var shieldBreakTimer: Float = 0f,
-    var shieldBreakPos: Vec3 = Vec3()
+    var shieldBreakPos: Vec3 = Vec3(),
+    var attackTimer: Float = 0f,
+    var attackDuration: Float = 1.15f,
+    var isAttacking: Boolean = false,
+    var hasDealtDamageThisAttack: Boolean = false
 )
 
 data class DustBagProjectile(
@@ -251,7 +256,7 @@ class GameEngine {
         const val KICK_HIT_DURATION = 1.18f
         const val KICK_BLOCK_DURATION = 1.32f
         const val KICK_IMPACT_T = 0.42f
-        const val KICK_BLOCK_CHANCE = 0.60f
+        const val KICK_BLOCK_CHANCE = 0.50f
         const val GUARD_SHIELD_MAX_HITS = 3
         const val SHIELD_BREAK_FX_DURATION = 0.62f
         const val FINISHER_RANGE = 3.60f
@@ -347,6 +352,10 @@ class GameEngine {
     var ledgeShimmyCycle = 0f
         private set
     var turnLean = 0f
+        private set
+    var playerStaggerTimer = 0f
+        private set
+    var playerStaggerDuration = 0.65f
         private set
     var lastFrameDt = 0.016f
         private set
@@ -797,6 +806,22 @@ class GameEngine {
         }
     }
 
+    fun triggerPlayerHit(sourcePos: Vec3, sourceYaw: Float) {
+        if (actionState == PlayerActionState.FINISHER || actionState == PlayerActionState.HELL_SWEEP) return
+        actionState = PlayerActionState.STAGGER
+        playerStaggerTimer = 0.65f
+        combatShakeTimer = 0.28f
+        combatShakeMag = 0.11f
+        isAimingDustBag = false
+        crouching = false
+        val fwdX = sinDeg(sourceYaw)
+        val fwdZ = cosDeg(sourceYaw)
+        playerVel = Vec3(fwdX * 3.2f, 1.2f, fwdZ * 3.2f)
+        grounded = false
+        if (isWallLeaning) exitWallCover()
+        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 2.2f, loud = true)
+    }
+
     fun toggleWeaponsDrawn(): Boolean {
         val next = synchronized(inputLock) {
             val updated = !pendingSettings.weaponsDrawn
@@ -946,6 +971,9 @@ class GameEngine {
         if (combatShakeTimer > 0f) {
             combatShakeTimer = (combatShakeTimer - dt).coerceAtLeast(0f)
         }
+        if (playerStaggerTimer > 0f) {
+            playerStaggerTimer = (playerStaggerTimer - dt).coerceAtLeast(0f)
+        }
         if (isSheathingAnim) {
             sheathAnimTimer += dt
             sheathAnimProgress = (sheathAnimTimer / DUAL_SHEATH_ANIM_DURATION).coerceIn(0f, 1f)
@@ -1086,7 +1114,7 @@ class GameEngine {
         if (grounded) {
             lastGroundedY = playerPos.y
         }
-        val canMeleeInput = !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && grounded
+        val canMeleeInput = !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && playerStaggerTimer <= 0f && grounded
 
         // Grounded close-range finisher check (requires lock-on to a downed enemy in close range)
         finisherTargetGuard = if (settings.guardsEnabled && canMeleeInput && !isAimingDustBag) {
@@ -2434,6 +2462,7 @@ class GameEngine {
         // Determine target speed (joystick walks only; holding the Run button engages sprint)
         val sprinting = sprintHeld && !crouching && joyMag > 0.25f && grounded
         val targetSpeed = when {
+            playerStaggerTimer > 0f -> 0f
             crouching -> CROUCH_SPEED * joyMag
             sprinting -> RUN_SPEED * joyMag
             else -> WALK_SPEED * joyMag
@@ -2703,6 +2732,7 @@ class GameEngine {
 
         // Update animation state & cycles
         actionState = when {
+            playerStaggerTimer > 0f -> PlayerActionState.STAGGER
             !grounded && vy > 0.3f -> PlayerActionState.JUMP
             !grounded -> PlayerActionState.FALL
             crouching && horizontalSpeed > 0.3f -> PlayerActionState.CROUCH_WALK
@@ -3746,9 +3776,46 @@ class GameEngine {
                         g.walkCycle += dt * g.def.speed * 2.2f
                     }
                 } else {
-                    // Stare toward detected player
+                    // Alerted & detected player: pursue and attack when in range
                     val lookYaw = yawFromDir(px - g.pos.x, pz - g.pos.z)
-                    g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (9f * dt).coerceIn(0f, 1f)))
+                    g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (12f * dt).coerceIn(0f, 1f)))
+
+                    val tpx = px - g.pos.x
+                    val tpz = pz - g.pos.z
+                    val pDist = hypot(tpx, tpz)
+
+                    if (g.attackTimer > 0f) {
+                        g.attackTimer = (g.attackTimer - dt).coerceIn(0f, 1.2f)
+                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.3f && !g.hasDealtDamageThisAttack) {
+                            // Guard spear strike hits player!
+                            g.hasDealtDamageThisAttack = true
+                            triggerPlayerHit(g.pos, g.yawDeg)
+                        }
+                        if (g.attackTimer <= 0.02f) {
+                            g.isAttacking = false
+                            g.hasDealtDamageThisAttack = false
+                        }
+                    } else if (pDist > 1.85f) {
+                        // Advance toward player
+                        val invD = 1f / pDist
+                        val dirX = tpx * invD
+                        val dirZ = tpz * invD
+                        val step = g.def.speed * 1.35f * dt
+                        resolveHorizontalCollisionsInto(
+                            g.pos.x + dirX * step, g.pos.y, g.pos.z + dirZ * step,
+                            outXZ = tmpXZ,
+                            radius = GUARD_RADIUS,
+                            includeGuards = false
+                        )
+                        g.pos = Vec3(tmpXZ[0], g.pos.y, tmpXZ[1])
+                        g.walkCycle += dt * g.def.speed * 3.2f
+                    } else {
+                        // In attack range! Trigger guard melee attack
+                        g.attackTimer = 1.15f
+                        g.attackDuration = 1.15f
+                        g.isAttacking = true
+                        g.hasDealtDamageThisAttack = false
+                    }
                 }
             }
 

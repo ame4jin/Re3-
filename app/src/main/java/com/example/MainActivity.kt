@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -63,11 +64,13 @@ private fun ShadeStepGameScreen() {
     var settings by remember { mutableStateOf(GameSettings()) }
     var showSettings by remember { mutableStateOf(false) }
 
+    val appAssets = LocalContext.current.applicationContext.assets
     val lifecycleOwner = LocalLifecycleOwner.current
     val glViewHolder = remember { arrayOfNulls<GLSurfaceView>(1) }
     val renderer = remember {
         SandboxRenderer(
             engine = engine,
+            assets = appAssets,
             onHudUpdate = { snapshot ->
                 glViewHolder[0]?.post { hudSnapshot = snapshot }
             }

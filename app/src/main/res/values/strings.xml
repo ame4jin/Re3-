@@ -21,6 +21,7 @@
     <string name="hud_state_finisher">FINISH</string>
     <string name="hud_state_step">STEP</string>
     <string name="hud_state_back_jump">EVADE</string>
+    <string name="hud_state_stagger">STAGGER</string>
     <string name="hud_climb_prompt">HOLD RUN • CLIMB</string>
     <string name="hud_vault_prompt">HOLD RUN • VAULT</string>
     <string name="hud_cover_prompt">LEAN</string>

@@ -1,5 +1,6 @@
 package com.example.game
 
+import android.content.res.AssetManager
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -14,6 +15,7 @@ import kotlin.math.sin
  */
 class SandboxRenderer(
     private val engine: GameEngine,
+    private val assets: AssetManager,
     private val onHudUpdate: (HudSnapshot) -> Unit
 ) : GLSurfaceView.Renderer {
 
@@ -66,6 +68,10 @@ class SandboxRenderer(
     private var assetsReady = false
     private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? =
         TextureGenerator.startPrewarmAsync()
+    private var glbPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? =
+        GlbPlayerModel.startPreloadAsync(assets, "player_model.glb")
+    private var glbGuardPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? =
+        GlbPlayerModel.startPreloadAsync(assets, "guard_model.glb")
 
     // Moody overcast dusk stealth atmosphere palette
     private val fogColor = floatArrayOf(0.28f, 0.31f, 0.36f)
@@ -123,6 +129,9 @@ class SandboxRenderer(
         skySphere = MeshFactory.createSphere(stacks = 12, slices = 20, insideOut = true)
         if (prewarmTask == null) {
             prewarmTask = TextureGenerator.startPrewarmAsync()
+        }
+        if (glbPreloadTask == null) {
+            glbPreloadTask = GlbPlayerModel.startPreloadAsync(assets)
         }
         lastTimeNs = System.nanoTime()
     }
@@ -240,6 +249,22 @@ class SandboxRenderer(
     }
 
     private fun initializePlayerRenderer() {
+        val glbModel = try {
+            val parsed = glbPreloadTask?.get()
+            glbPreloadTask = null
+            if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
+        } catch (_: Throwable) {
+            glbPreloadTask = null
+            null
+        }
+        val glbGuard = try {
+            val parsed = glbGuardPreloadTask?.get()
+            glbGuardPreloadTask = null
+            if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
+        } catch (_: Throwable) {
+            glbGuardPreloadTask = null
+            null
+        }
         playerRenderer = PlayerMeshRenderer(
             boxMesh = boxMesh,
             cylMesh = cylMesh,
@@ -253,7 +278,9 @@ class SandboxRenderer(
             chainmailTex = textures.chainmailTex,
             vikingShieldTex = textures.vikingShieldTex,
             vikingBrigandineTex = textures.vikingBrigandineTex,
-            vikingFaceTex = textures.vikingFaceTex
+            vikingFaceTex = textures.vikingFaceTex,
+            glbPlayerModel = glbModel,
+            glbGuardModel = glbGuard
         )
         engine.playerTriangleCount = playerRenderer.playerTriangleCount
         engine.dummyTriangleCount = playerRenderer.dummyTriangleCount
@@ -280,7 +307,7 @@ class SandboxRenderer(
             }
             when (initStage) {
                 0 -> {
-                    if (prewarmTask?.isDone == false) {
+                    if (prewarmTask?.isDone == false || glbPreloadTask?.isDone == false) {
                         renderSkyOnlyFrame()
                         return
                     }

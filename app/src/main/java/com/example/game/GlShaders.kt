@@ -156,6 +156,33 @@ class GlShaders {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount)
     }
 
+    fun drawIndexedLit(vboId: Int, eboId: Int, indexCount: Int) {
+        if (boundProgram != litProgram) useLit()
+        boundVbo = vboId
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vboId)
+        GLES20.glVertexAttribPointer(litPosLoc, 3, GLES20.GL_FLOAT, false, 32, 0)
+        GLES20.glVertexAttribPointer(litNormalLoc, 3, GLES20.GL_FLOAT, false, 32, 12)
+        GLES20.glVertexAttribPointer(litUvLoc, 2, GLES20.GL_FLOAT, false, 32, 24)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, eboId)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount, GLES20.GL_UNSIGNED_SHORT, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        boundVbo = 0
+    }
+
+    fun drawIndexedUnlit(vboId: Int, eboId: Int, indexCount: Int) {
+        if (boundProgram != unlitProgram) useUnlit()
+        boundVbo = vboId
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vboId)
+        GLES20.glVertexAttribPointer(unlitPosLoc, 3, GLES20.GL_FLOAT, false, 32, 0)
+        GLES20.glVertexAttribPointer(unlitUvLoc, 2, GLES20.GL_FLOAT, false, 32, 24)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, eboId)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount, GLES20.GL_UNSIGNED_SHORT, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        boundVbo = 0
+    }
+
     private fun compileShader(type: Int, src: String): Int {
         val shader = GLES20.glCreateShader(type)
         GLES20.glShaderSource(shader, src)

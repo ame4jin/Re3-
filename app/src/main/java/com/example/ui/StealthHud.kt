@@ -649,6 +649,7 @@ private fun TelemetryChip(snapshot: HudSnapshot) {
         PlayerActionState.FINISHER -> stringResource(R.string.hud_state_finisher)
         PlayerActionState.STEP_UP -> stringResource(R.string.hud_state_step)
         PlayerActionState.BACK_JUMP -> stringResource(R.string.hud_state_back_jump)
+        PlayerActionState.STAGGER -> stringResource(R.string.hud_state_stagger)
         PlayerActionState.JUMP, PlayerActionState.FALL -> stringResource(R.string.hud_state_air)
     }
     Surface(

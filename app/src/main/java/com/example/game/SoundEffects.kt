@@ -3,6 +3,7 @@ package com.example.game
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import com.example.R
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
@@ -91,6 +92,16 @@ object SoundEffects {
         audioExecutor.execute {
             ensureInitialized()
             playStaticTrack(perfectDodgeTrack)
+        }
+    }
+
+    fun playEnemyKnockedDown(context: android.content.Context) {
+        audioExecutor.execute {
+            try {
+                val mp = android.media.MediaPlayer.create(context, R.raw.enemy_knocked_down_fx)
+                mp?.setOnCompletionListener { it.release() }
+                mp?.start()
+            } catch (_: Throwable) {}
         }
     }
 

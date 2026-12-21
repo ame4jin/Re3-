@@ -285,10 +285,12 @@ class GameEngine {
         const val DUST_MAX_FLIGHT_TIME = 2.6f
 
         const val HELL_SWEEP_RANGE = 2.85f
+        const val HELL_SWEEP_BLINK_RANGE = 4.60f
         const val HELL_SWEEP_CONTACT_DIST = 1.06f
         const val HELL_SWEEP_DURATION = 1.65f
         const val HELL_SWEEP_CONTACT_T = 0.29f
         const val KICK_RANGE = 2.95f
+        const val KICK_BLINK_RANGE = 5.40f
         const val KICK_CONTACT_DIST = 1.12f
         const val KICK_HIT_DURATION = 1.18f
         const val KICK_BLOCK_DURATION = 1.32f
@@ -312,11 +314,13 @@ class GameEngine {
         const val ACTION_BALANCE_REGEN_DELAY = 1.05f
         const val BALANCE_REGEN_RATE_SHEATHED = 12.0f
         const val BALANCE_REGEN_RATE_UNSHEATHED = 5.5f
+        const val BALANCE_REGEN_RATE_GATHER_DUST = 28.0f
         const val BALANCE_REGEN_RATE = 6.0f
         const val DODGE_BALANCE_COST = 16f
         const val KICK_BALANCE_COST = 18f
         const val SWEEP_BALANCE_COST = 22f
         const val FINISHER_RANGE = 3.60f
+        const val FINISHER_BLINK_RANGE = 4.90f
         const val FINISHER_DURATION = 1.48f
         const val FINISHER_IMPACT_T = 0.60f
         const val COVER_DARK_DELAY = 0.50f
@@ -334,10 +338,11 @@ class GameEngine {
         const val SIDE_DODGE_DIST = 2.05f
         const val SIDE_DODGE_HEIGHT = 0.16f
         const val DODGE_COOLDOWN = 0.75f
-        const val DODGE_UNSHEATHED_EXTRA_IFRAMES = 0.25f
+        const val DODGE_UNSHEATHED_EXTRA_IFRAMES = 0f
         const val GATHER_DUST_DURATION = 0.70f
         const val PERFECT_DODGE_WINDOW_DURATION = 1.50f
         const val DUST_THROW_RANGE = 2.0f
+        const val DUST_THROW_ENHANCED_EXTRA_RANGE = 0.5f
         const val DUST_THROW_CONE_HALF_DEG = 38f
         const val DUST_THROW_DURATION = 1.0f
         const val DUST_THROW_FAST_DURATION = 0.38f
@@ -586,6 +591,8 @@ class GameEngine {
     // Hell Sweep close-quarters sweep & knockdown state
     var isHellSweeping = false
         private set
+    var hellSweepIsEnhanced = false
+        private set
     var hellSweepProgress = 0f
         private set
     var hellSweepSpinYaw = 0f
@@ -613,6 +620,8 @@ class GameEngine {
 
     // 7-Step Hit / 8-Step Shield-Blocked Spinning Kick state
     var isSpinKicking = false
+        private set
+    var spinKickIsEnhanced = false
         private set
     var spinKickProgress = 0f
         private set
@@ -1032,7 +1041,7 @@ class GameEngine {
         val kickTarget = kickTargetGuard
         val finTarget = finisherTargetGuard
         val prompt = when {
-            isHellSweeping || isSpinKicking || isFinishing || isBackJumping || isGatheringDust || isDustThrowing -> ContextPrompt.NONE
+            isHellSweeping || isSpinKicking || isFinishing || isBackJumping || isDustThrowing -> ContextPrompt.NONE
             isCoverDashing -> ContextPrompt.NONE
             isAimingDustBag -> ContextPrompt.NONE
             isWallLeaning && turnTarget != null -> ContextPrompt.CORNER_TURN
@@ -1064,7 +1073,7 @@ class GameEngine {
         val finDist = if (finTarget != null) {
             hypot(finTarget.pos.x - playerPos.x, finTarget.pos.z - playerPos.z)
         } else 0f
-        val combatBusy = isFinishing || isHellSweeping || isSpinKicking || isBackJumping || isGatheringDust || isDustThrowing || isClimbing || isClimbLeaping || isMantling || isCoverDashing || isAimingDustBag
+        val combatBusy = isFinishing || isHellSweeping || isSpinKicking || isBackJumping || isDustThrowing || isClimbing || isClimbLeaping || isMantling || isCoverDashing || isAimingDustBag
         return HudSnapshot(
             actionState = actionState,
             stealthLevel = stealthLevel,
@@ -1103,8 +1112,8 @@ class GameEngine {
             isFinishing = isFinishing,
             weaponsDrawn = settings.weaponsDrawn,
             selectedQuickItem = selectedQuickItem,
-            itemsLockedByStance = settings.weaponsDrawn && enhancedDustWindowTimer <= 0f,
-            enhancedDustWindowFrac = (enhancedDustWindowTimer / PERFECT_DODGE_WINDOW_DURATION).coerceIn(0f, 1f),
+            itemsLockedByStance = settings.weaponsDrawn && !isGatheringDust && enhancedDustWindowTimer <= 0f,
+            enhancedDustWindowFrac = if (isGatheringDust) 1f else (enhancedDustWindowTimer / PERFECT_DODGE_WINDOW_DURATION).coerceIn(0f, 1f),
             isGatheringDust = isGatheringDust,
             isThrowingDust = isDustThrowing,
             isPerfectDodgeActive = isPerfectDodge,
@@ -1196,10 +1205,17 @@ class GameEngine {
         if (playerStaggerTimer > 0f) {
             playerStaggerTimer = (playerStaggerTimer - dt).coerceAtLeast(0f)
         }
+        if (isGatheringDust) {
+            playerBalanceRegenDelay = 0f
+        }
         if (playerBalanceRegenDelay > 0f) {
             playerBalanceRegenDelay = (playerBalanceRegenDelay - dt).coerceAtLeast(0f)
         } else if (playerStaggerTimer <= 0f && playerRespawnTimer <= 0f && playerBalance < PLAYER_MAX_BALANCE) {
-            val regenRate = if (settings.weaponsDrawn) BALANCE_REGEN_RATE_UNSHEATHED else BALANCE_REGEN_RATE_SHEATHED
+            val regenRate = when {
+                isGatheringDust -> BALANCE_REGEN_RATE_GATHER_DUST
+                settings.weaponsDrawn -> BALANCE_REGEN_RATE_UNSHEATHED
+                else -> BALANCE_REGEN_RATE_SHEATHED
+            }
             playerBalance = (playerBalance + regenRate * dt).coerceAtMost(PLAYER_MAX_BALANCE)
         }
         if (playerRespawnTimer > 0f) {
@@ -1350,11 +1366,20 @@ class GameEngine {
         crouchBlend = smoothDamp(crouchBlend, if (crouching) 1f else 0f, 11f, dt)
         currentHeight = lerp(STAND_HEIGHT, CROUCH_HEIGHT, crouchBlend)
 
+        // Gathering Dust stance persists until the player moves or performs another action
+        if (isGatheringDust) {
+            val joyMagNow = hypot(joyX, joyY)
+            if ((gatherDustTimer >= 0.18f && joyMagNow > 0.22f) || crouchReq || jumpPressed) {
+                isGatheringDust = false
+                gatherDustProgress = 0f
+            }
+        }
+
         // Check nearby sweepable standing guard when eligible for close combat
         if (grounded) {
             lastGroundedY = playerPos.y
         }
-        val canMeleeInput = !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isGatheringDust && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && playerStaggerTimer <= 0f && grounded
+        val canMeleeInput = !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && playerStaggerTimer <= 0f && grounded
 
         // Grounded close-range finisher check (requires lock-on to a downed enemy in close range)
         finisherTargetGuard = if (settings.guardsEnabled && canMeleeInput && !isAimingDustBag) {
@@ -1364,6 +1389,8 @@ class GameEngine {
         if (finisherPressed && canMeleeInput) {
             val target = finisherTargetGuard ?: findFinisherTargetGuard()
             if (target != null) {
+                isGatheringDust = false
+                gatherDustProgress = 0f
                 isAimingDustBag = false
                 dustCamSettleTimer = 0f
                 if (isWallLeaning) exitWallCover()
@@ -1382,6 +1409,9 @@ class GameEngine {
         if (hellSweepPressed && canMeleeInput && !isFinishing && playerBalance >= SWEEP_BALANCE_COST) {
             val target = sweepTargetGuard ?: findSweepTargetGuard()
             if (target != null) {
+                val fromGather = isGatheringDust
+                isGatheringDust = false
+                gatherDustProgress = 0f
                 isAimingDustBag = false
                 dustCamSettleTimer = 0f
                 if (isWallLeaning) exitWallCover()
@@ -1389,7 +1419,7 @@ class GameEngine {
                     crouching = false
                     synchronized(inputLock) { inCrouchRequested = false }
                 }
-                startHellSweep(target)
+                startHellSweep(target, enhanced = fromGather)
             }
         }
 
@@ -1400,6 +1430,9 @@ class GameEngine {
         if (spinKickPressed && canMeleeInput && !isFinishing && !isHellSweeping && playerBalance >= KICK_BALANCE_COST) {
             val target = kickTargetGuard ?: findKickTargetGuard()
             if (target != null) {
+                val fromGather = isGatheringDust
+                isGatheringDust = false
+                gatherDustProgress = 0f
                 isAimingDustBag = false
                 dustCamSettleTimer = 0f
                 if (isWallLeaning) exitWallCover()
@@ -1407,31 +1440,38 @@ class GameEngine {
                     crouching = false
                     synchronized(inputLock) { inCrouchRequested = false }
                 }
-                startSpinKick(target)
+                startSpinKick(target, enhanced = fromGather)
             }
         }
 
         if (backJumpPressed && canMeleeInput && !isFinishing && !isHellSweeping && !isSpinKicking && !isAimingDustBag && !underLowCeiling && dodgeCooldownTimer <= 0f && playerBalance >= DODGE_BALANCE_COST) {
+            val fromGather = isGatheringDust
+            isGatheringDust = false
+            gatherDustProgress = 0f
             if (isWallLeaning) exitWallCover()
             if (crouching) {
                 crouching = false
                 synchronized(inputLock) { inCrouchRequested = false }
             }
-            startBackJump(joyX)
+            startBackJump(joyX, enhanced = fromGather)
         }
 
         // Check nearby cover face when not climbing/mantling/dashing/sweeping/kicking/finishing/stepping/back-jumping/throwing
-        nearbyCover = if (!isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isGatheringDust && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && grounded && wallCoverCooldown <= 0f) {
+        nearbyCover = if (!isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing && grounded && wallCoverCooldown <= 0f) {
             findWallCoverCandidate(maxDist = 0.65f)
         } else null
 
-        if (coverPressed && !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isGatheringDust && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing) {
+        if (coverPressed && !isFinishing && !isHellSweeping && !isSpinKicking && !isBackJumping && !isDustThrowing && !isSteppingUp && !isClimbing && !isClimbLeaping && !isMantling && !isCoverDashing) {
             if (isAimingDustBag && !settings.weaponsDrawn) {
                 // While aiming a dust bomb (in or out of cover), the Fire button throws it!
+                isGatheringDust = false
+                gatherDustProgress = 0f
                 throwDustBag()
                 isAimingDustBag = false
                 dustCamSettleTimer = 0f
             } else if (isWallLeaning) {
+                isGatheringDust = false
+                gatherDustProgress = 0f
                 val turnTarget = cornerTurnTarget
                 val dashTarget = coverDashTarget
                 when {
@@ -1441,18 +1481,24 @@ class GameEngine {
                 }
             } else {
                 val cand = nearbyCover
-                if (cand != null) enterWallCover(cand)
+                if (cand != null) {
+                    isGatheringDust = false
+                    gatherDustProgress = 0f
+                    enterWallCover(cand)
+                }
             }
         }
 
-        // Handle Quick Item action (Dust Bomb / Dust Throw) with unsheathed lock & Perfect Dodge counter override
+        // Handle Quick Item action (Dust Bomb / Dust Throw) with unsheathed lock & Gathering Dust enhanced override
         if (dustCancelPressed) {
             isAimingDustBag = false
             dustCamSettleTimer = 0f
         }
         if (dustActionPressed) {
-            if (enhancedDustWindowTimer > 0f) {
+            if (isGatheringDust || enhancedDustWindowTimer > 0f) {
                 if (canMeleeInput && !isFinishing && !isHellSweeping && !isSpinKicking) {
+                    isGatheringDust = false
+                    gatherDustProgress = 0f
                     isAimingDustBag = false
                     dustCamSettleTimer = 0f
                     if (isWallLeaning) exitWallCover()
@@ -1619,9 +1665,13 @@ class GameEngine {
         // Update practice sentinel dummy & stealth detection
         updateGuardsAndStealth(dt)
 
-        // Character fades smoothly to dark 0.5s after entering cover while undetected, or briefly during combat shadow back-dash
+        // Character fades smoothly to dark 0.5s after entering cover while undetected, or briefly during shadow back-dash / blink kick
         val undetectedInCover = isWallLeaning && maxAlert < 0.18f && stealthLevel != StealthLevel.DETECTED && stealthLevel != StealthLevel.CAUTION
-        if (isBackJumping && backJumpIsShadowDash) {
+        val enhancedBlinkActive = (isSpinKicking && spinKickIsEnhanced && spinKickProgress < 0.14f) ||
+            (isHellSweeping && hellSweepIsEnhanced && hellSweepProgress < 0.14f)
+        if (enhancedBlinkActive) {
+            playerShadowFade = smoothDamp(playerShadowFade, 0.48f, 34f, dt)
+        } else if (isBackJumping && backJumpIsShadowDash) {
             val dashShade = sin(backJumpProgress * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.28f
             playerShadowFade = smoothDamp(playerShadowFade, dashShade, 26f, dt)
         } else if (undetectedInCover) {
@@ -1713,6 +1763,7 @@ class GameEngine {
         dustProjectiles.clear()
         dustClouds.clear()
         isHellSweeping = false
+        hellSweepIsEnhanced = false
         hellSweepProgress = 0f
         hellSweepSpinYaw = 0f
         sweepTargetGuard = null
@@ -1733,6 +1784,7 @@ class GameEngine {
         finisherTimer = 0f
         finisherImpactApplied = false
         isSpinKicking = false
+        spinKickIsEnhanced = false
         spinKickProgress = 0f
         spinKickSpinYaw = 0f
         spinKickIsBlocked = false
@@ -4309,7 +4361,8 @@ class GameEngine {
         if (locked.fallState != GuardFallState.STANDING) return null
         if (abs(locked.pos.y - playerPos.y) > 0.65f) return null
         val dist = hypot(locked.pos.x - playerPos.x, locked.pos.z - playerPos.z)
-        if (dist > HELL_SWEEP_RANGE || dist < 0.05f) return null
+        val maxRange = if (isGatheringDust) HELL_SWEEP_BLINK_RANGE else HELL_SWEEP_RANGE
+        if (dist > maxRange || dist < 0.05f) return null
         if (!hasLineOfSightRaw(playerPos.x, playerPos.y + 0.9f, playerPos.z, locked.pos.x, locked.pos.y + 0.9f, locked.pos.z)) return null
         return locked
     }
@@ -4339,11 +4392,12 @@ class GameEngine {
         return best
     }
 
-    private fun startHellSweep(target: GuardRuntime) {
+    private fun startHellSweep(target: GuardRuntime, enhanced: Boolean = false) {
         if (playerBalance < SWEEP_BALANCE_COST) return
         playerBalance = (playerBalance - SWEEP_BALANCE_COST).coerceAtLeast(0f)
         playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
         isHellSweeping = true
+        hellSweepIsEnhanced = enhanced
         isSheathingAnim = false
         activeSweepGuard = target
         sweepTargetGuard = null
@@ -4390,9 +4444,10 @@ class GameEngine {
         hellSweepProgress = p
         val target = activeSweepGuard
 
-        // Step 1 (0.00..0.13): Fast athletic dash into close sweep range
-        if (p <= 0.13f) {
-            val u = (p / 0.13f).coerceIn(0f, 1f)
+        // Step 1: Dash (or instant shadow blink from Gathering Dust) into close sweep range
+        val dashWindow = if (hellSweepIsEnhanced) 0.08f else 0.13f
+        if (p <= dashWindow) {
+            val u = (p / dashWindow).coerceIn(0f, 1f)
             val e = 1f - (1f - u) * (1f - u)
             val nx = lerp(hellSweepStartPos.x, hellSweepDashEndPos.x, e)
             val nz = lerp(hellSweepStartPos.z, hellSweepDashEndPos.z, e)
@@ -4415,7 +4470,7 @@ class GameEngine {
             else -> 360f
         }
 
-        // Exact Step 4 contact moment: Sweep deals 15 balance damage, alerts guard, and only knocks down unaware or unbalanced guards
+        // Exact Step 4 contact moment: Sweep deals 15 balance damage (+20% if enhanced), alerts guard, and only knocks down unaware or unbalanced guards
         if (!hellSweepHitApplied && p >= HELL_SWEEP_CONTACT_T && target != null) {
             hellSweepHitApplied = true
             SoundEffects.playHitImpact()
@@ -4426,7 +4481,7 @@ class GameEngine {
             )
             hellSweepContactFlashTimer = 0.42f
             combatShakeTimer = 0.18f
-            combatShakeMag = 0.065f
+            combatShakeMag = if (hellSweepIsEnhanced) 0.082f else 0.065f
 
             val unaware = target.alertLevel < 0.70f && !target.seesPlayer
             val wasUnbalanced = target.isBalanceBroken
@@ -4436,8 +4491,8 @@ class GameEngine {
             target.attackTimer = 0f
             target.hasDealtDamageThisAttack = false
             target.hasPlayedAttackSound = false
-            // Sweep is non-lethal: drains 15 balance, zero HP damage
-            val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = SWEEP_BALANCE_DAMAGE, wasBlocked = false)
+            val sweepDmg = if (hellSweepIsEnhanced) SWEEP_BALANCE_DAMAGE * 1.20f else SWEEP_BALANCE_DAMAGE
+            val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = sweepDmg, wasBlocked = false)
             if (unaware || wasUnbalanced || brokeBalance) {
                 target.kickReactState = GuardKickReactState.NONE
                 target.kickReactTimer = 0f
@@ -4459,6 +4514,7 @@ class GameEngine {
         actionState = PlayerActionState.HELL_SWEEP
         if (p >= 1f) {
             isHellSweeping = false
+            hellSweepIsEnhanced = false
             hellSweepProgress = 0f
             hellSweepSpinYaw = 0f
             hellSweepAftermathTimer = 0.60f
@@ -4473,18 +4529,20 @@ class GameEngine {
         if (locked.fallState != GuardFallState.STANDING) return null
         if (abs(locked.pos.y - playerPos.y) > 0.80f) return null
         val dist = hypot(locked.pos.x - playerPos.x, locked.pos.z - playerPos.z)
-        if (dist !in 0.05f..KICK_RANGE) return null
+        val maxRange = if (isGatheringDust) KICK_BLINK_RANGE else KICK_RANGE
+        if (dist !in 0.05f..maxRange) return null
         if (!hasLineOfSightRaw(playerPos.x, playerPos.y + 0.9f, playerPos.z, locked.pos.x, locked.pos.y + 0.9f, locked.pos.z)) {
             return null
         }
         return locked
     }
 
-    private fun startSpinKick(target: GuardRuntime?) {
+    private fun startSpinKick(target: GuardRuntime?, enhanced: Boolean = false) {
         if (playerBalance < KICK_BALANCE_COST) return
         playerBalance = (playerBalance - KICK_BALANCE_COST).coerceAtLeast(0f)
         playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
         isSpinKicking = true
+        spinKickIsEnhanced = enhanced
         isSheathingAnim = false
         activeKickGuard = target
         kickTargetGuard = null
@@ -4560,9 +4618,10 @@ class GameEngine {
         spinKickProgress = p
         val target = activeKickGuard
 
-        // Step 1 (0.00..0.18): Step smoothly into kick launch distance
-        if (p <= 0.18f) {
-            val u = (p / 0.18f).coerceIn(0f, 1f)
+        // Step 1: Dash (or rapid blink from Gathering Dust) into kick effective range
+        val dashWindow = if (spinKickIsEnhanced) 0.08f else 0.18f
+        if (p <= dashWindow) {
+            val u = (p / dashWindow).coerceIn(0f, 1f)
             val e = 1f - (1f - u) * (1f - u)
             val nx = lerp(spinKickStartPos.x, spinKickDashEndPos.x, e)
             val nz = lerp(spinKickStartPos.z, spinKickDashEndPos.z, e)
@@ -4613,11 +4672,12 @@ class GameEngine {
                 }
                 kickImpactFlashTimer = 0.44f
                 combatShakeTimer = 0.20f
-                combatShakeMag = if (spinKickIsBlocked) 0.068f else 0.088f
+                combatShakeMag = (if (spinKickIsBlocked) 0.068f else 0.088f) * (if (spinKickIsEnhanced) 1.20f else 1f)
                 if (!spinKickIsBlocked) {
-                    // Direct non-lethal kick hit: deals 40 balance damage (zero HP damage)
+                    // Direct non-lethal kick hit: deals 40 balance damage (+20% = 48 if from Gathering Dust stance)
                     SoundEffects.playHitImpact()
-                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = KICK_BALANCE_DAMAGE, wasBlocked = false)
+                    val directBalDmg = if (spinKickIsEnhanced) KICK_BALANCE_DAMAGE * 1.20f else KICK_BALANCE_DAMAGE
+                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = directBalDmg, wasBlocked = false)
                     target.kickReactState = GuardKickReactState.HIT_STAGGER
                     target.kickReactTimer = 0f
                     target.kickReactDuration = if (brokeBalance) 1.25f else 0.96f
@@ -4626,8 +4686,9 @@ class GameEngine {
                     target.seesPlayer = true
                     spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.0f, loud = true)
                 } else {
-                    // Blocked non-lethal kick: deals 20 balance damage and consumes spear durability
-                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = KICK_BLOCK_BALANCE_DAMAGE, wasBlocked = true)
+                    // Blocked non-lethal kick: deals 20 balance damage (+20% = 24 if from Gathering Dust stance) and consumes spear durability
+                    val blockedBalDmg = if (spinKickIsEnhanced) KICK_BLOCK_BALANCE_DAMAGE * 1.20f else KICK_BLOCK_BALANCE_DAMAGE
+                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = blockedBalDmg, wasBlocked = true)
                     target.shieldHp = (target.shieldHp - 1).coerceAtLeast(0)
                     if (target.shieldHp <= 0 && !target.shieldBroken) {
                         target.shieldBroken = true
@@ -4666,6 +4727,7 @@ class GameEngine {
         actionState = PlayerActionState.SPIN_KICK
         if (p >= 1f) {
             isSpinKicking = false
+            spinKickIsEnhanced = false
             spinKickProgress = 0f
             spinKickSpinYaw = 0f
             kickAftermathTimer = 0.50f
@@ -4674,13 +4736,13 @@ class GameEngine {
         }
     }
 
-    private fun startBackJump(joyX: Float = 0f) {
+    private fun startBackJump(joyX: Float = 0f, enhanced: Boolean = false) {
         if (dodgeCooldownTimer > 0f || playerBalance < DODGE_BALANCE_COST) return
         playerBalance = (playerBalance - DODGE_BALANCE_COST).coerceAtLeast(0f)
         playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
 
         val locked = lockedGuard
-        val inCombatShadow = locked != null
+        val inCombatShadow = locked != null || enhanced
         val isSideDodge = locked != null && abs(joyX) > 0.35f
         dodgeDirection = when {
             !isSideDodge -> DodgeDirection.BACK
@@ -4696,9 +4758,9 @@ class GameEngine {
             }
         }
 
-        // Perfect Dodge is exclusive to unsheathed stance and cleanly timed with an enemy spear thrust
+        // Perfect Dodge is exclusive to sheathed stance and cleanly timed with an enemy spear thrust
         var triggeredPerfect = false
-        if (settings.weaponsDrawn && settings.guardsEnabled) {
+        if (!settings.weaponsDrawn && settings.guardsEnabled) {
             for (gi in guards.indices) {
                 val g = guards[gi]
                 if (g.fallState != GuardFallState.STANDING || g.shieldBroken) continue
@@ -4738,18 +4800,18 @@ class GameEngine {
             backJumpDirX = rawX / rawMag
             backJumpDirZ = rawZ / rawMag
             backJumpDuration = SIDE_DODGE_DURATION
-            backJumpDistance = SIDE_DODGE_DIST
+            backJumpDistance = SIDE_DODGE_DIST * (if (enhanced) 1.22f else 1f)
             backJumpPeakHeight = SIDE_DODGE_HEIGHT
         } else {
             backJumpDuration = if (inCombatShadow) BACK_JUMP_SHADOW_DURATION else BACK_JUMP_DURATION
-            backJumpDistance = if (inCombatShadow) BACK_JUMP_SHADOW_DIST else BACK_JUMP_DIST
+            backJumpDistance = (if (inCombatShadow) BACK_JUMP_SHADOW_DIST else BACK_JUMP_DIST) * (if (enhanced) 1.22f else 1f)
             backJumpPeakHeight = if (inCombatShadow) BACK_JUMP_SHADOW_HEIGHT else BACK_JUMP_HEIGHT
             backJumpDirX = -sinDeg(playerYaw)
             backJumpDirZ = -cosDeg(playerYaw)
         }
         dodgeCooldownTimer = backJumpDuration + DODGE_COOLDOWN
         val baseIFrames = if (triggeredPerfect) backJumpDuration else backJumpDuration * 0.65f
-        dodgeIFrameTimer = baseIFrames + (if (settings.weaponsDrawn) DODGE_UNSHEATHED_EXTRA_IFRAMES else 0f)
+        dodgeIFrameTimer = baseIFrames + (if (enhanced) 0.12f else 0f)
         backJumpStartX = playerPos.x
         backJumpStartY = playerPos.y
         backJumpStartZ = playerPos.z
@@ -4848,6 +4910,8 @@ class GameEngine {
         isGatheringDust = true
         gatherDustTimer = 0f
         gatherDustProgress = 0f
+        enhancedDustWindowTimer = 0f
+        playerBalanceRegenDelay = 0f
         horizontalSpeed = 0f
         playerVel = Vec3()
         val locked = lockedGuard
@@ -4862,8 +4926,7 @@ class GameEngine {
 
     private fun updateGatherDust(dt: Float) {
         gatherDustTimer += dt
-        val p = (gatherDustTimer / GATHER_DUST_DURATION).coerceIn(0f, 1f)
-        gatherDustProgress = p
+        gatherDustProgress = (gatherDustTimer / GATHER_DUST_DURATION).coerceIn(0f, 1f)
         horizontalSpeed = 0f
         val locked = lockedGuard
         if (locked != null) {
@@ -4874,12 +4937,6 @@ class GameEngine {
             }
         }
         actionState = PlayerActionState.GATHER_DUST
-        if (p >= 1f) {
-            isGatheringDust = false
-            gatherDustProgress = 0f
-            enhancedDustWindowTimer = PERFECT_DODGE_WINDOW_DURATION
-            actionState = PlayerActionState.IDLE
-        }
     }
 
     private fun startDustThrow(enhanced: Boolean) {
@@ -4890,6 +4947,7 @@ class GameEngine {
         dustThrowActionProgress = 0f
         dustThrowHitApplied = false
         dustThrowCooldown = if (enhanced) 0.20f else DUST_THROW_COOLDOWN
+        val effRange = if (enhanced) DUST_THROW_RANGE + DUST_THROW_ENHANCED_EXTRA_RANGE else DUST_THROW_RANGE
 
         // Face locked guard or nearest guard in front camera cone
         val locked = lockedGuard
@@ -4909,7 +4967,7 @@ class GameEngine {
                     val dx = g.pos.x - playerPos.x
                     val dz = g.pos.z - playerPos.z
                     val d = hypot(dx, dz)
-                    if (d > DUST_THROW_RANGE + 0.8f || d < 0.05f) continue
+                    if (d > effRange + 0.8f || d < 0.05f) continue
                     val dot = (dx / d) * camFwdX + (dz / d) * camFwdZ
                     if (dot > 0.35f) {
                         val score = dot * 2f - d * 0.4f
@@ -4978,6 +5036,7 @@ class GameEngine {
 
             var landedAny = false
             if (settings.guardsEnabled) {
+                val effRange = if (dustThrowIsEnhanced) DUST_THROW_RANGE + DUST_THROW_ENHANCED_EXTRA_RANGE else DUST_THROW_RANGE
                 val apexX = playerPos.x - fwdX * 0.18f
                 val apexZ = playerPos.z - fwdZ * 0.18f
                 val minConeDot = cosDeg(DUST_THROW_CONE_HALF_DEG)
@@ -4988,7 +5047,7 @@ class GameEngine {
                     val dx = g.pos.x - playerPos.x
                     val dz = g.pos.z - playerPos.z
                     val d = hypot(dx, dz)
-                    if (d > DUST_THROW_RANGE + 0.15f) continue
+                    if (d > effRange + 0.15f) continue
                     val cdx = g.pos.x - apexX
                     val cdz = g.pos.z - apexZ
                     val cd = hypot(cdx, cdz)
@@ -5000,7 +5059,7 @@ class GameEngine {
                     val dirX = dx * invD
                     val dirZ = dz * invD
 
-                    // Normal 1s throw can be evaded by alert facing guards; enhanced throw from Perfect Dodge hits cleanly
+                    // Normal 1s throw can be evaded by alert facing guards; enhanced throw from Gathering Dust stance hits cleanly
                     val gFwdX = sinDeg(g.yawDeg)
                     val gFwdZ = cosDeg(g.yawDeg)
                     val guardFacing = (gFwdX * (-dirX) + gFwdZ * (-dirZ)) > 0.18f
@@ -5055,7 +5114,8 @@ class GameEngine {
         if (!onGround) return null
         if (abs(target.pos.y - playerPos.y) > 0.85f) return null
         val dist = hypot(target.pos.x - playerPos.x, target.pos.z - playerPos.z)
-        if (dist > FINISHER_RANGE || dist < 0.05f) return null
+        val maxRange = if (isGatheringDust) FINISHER_BLINK_RANGE else FINISHER_RANGE
+        if (dist > maxRange || dist < 0.05f) return null
         if (!hasLineOfSightRaw(playerPos.x, playerPos.y + 0.85f, playerPos.z, target.pos.x, target.pos.y + 0.65f, target.pos.z)) return null
         return target
     }

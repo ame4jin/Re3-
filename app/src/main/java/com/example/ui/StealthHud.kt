@@ -232,8 +232,7 @@ fun StealthHud(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top-Left: Compact forged iron badge, optional telemetry, plus stacked Dust & Blades medallions (mockup layout!)
-                val isAimingTopLeft = snapshot.isAimingDustBag
+                // Top-Left: Player vital bars and stance toggle medallion
                 val bladesOut = settings.weaponsDrawn
                 val sheathColor = if (bladesOut) StealthDetected else BrassPrimary
 
@@ -250,19 +249,6 @@ fun StealthHud(
                         compact = compactWidth,
                         onToggleWeapons = onToggleWeapons,
                         modifier = Modifier.testTag("player_vital_bars")
-                    )
-
-                    // Stacked left-side forged iron medallions: hold & slide left/right to switch item, tap to use
-                    QuickItemButton(
-                        selectedItem = snapshot.selectedQuickItem,
-                        isAimingDustBag = isAimingTopLeft,
-                        isThrowingDust = snapshot.isThrowingDust,
-                        itemsLockedByStance = snapshot.itemsLockedByStance,
-                        enhancedDustWindowFrac = snapshot.enhancedDustWindowFrac,
-                        size = leftMedallionSize,
-                        onUseItem = { engine.useQuickItem() },
-                        onSelectItem = { item -> engine.selectQuickItem(item) },
-                        modifier = Modifier.testTag("dust_bag_button")
                     )
 
                     TapActionButton(
@@ -359,7 +345,7 @@ fun StealthHud(
                 }
             }
 
-            // Subtle aiming banner floating cleanly at lower center while holding Dust Bomb
+            // Subtle aiming banner floating cleanly above the mid-bottom item button while holding Dust Bomb
             if (snapshot.isAimingDustBag) {
                 val aimAccent = if (snapshot.dustAimHitEnemy) StealthDetected else DustSand
                 Surface(
@@ -368,7 +354,7 @@ fun StealthHud(
                     border = androidx.compose.foundation.BorderStroke(1.2.dp, aimAccent),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 72.dp)
+                        .padding(bottom = secondaryBtnSize + 24.dp)
                         .minimumInteractiveComponentSize()
                         .clickable { engine.cancelDustBagAim() }
                         .testTag("cancel_aim_button")
@@ -455,6 +441,22 @@ fun StealthHud(
                 )
             }
 
+            // Mid-bottom Quick Item medallion: hold & slide left/right to switch item, tap to use
+            QuickItemButton(
+                selectedItem = snapshot.selectedQuickItem,
+                isAimingDustBag = isAimingBomb,
+                isThrowingDust = snapshot.isThrowingDust,
+                itemsLockedByStance = snapshot.itemsLockedByStance,
+                enhancedDustWindowFrac = snapshot.enhancedDustWindowFrac,
+                size = secondaryBtnSize,
+                onUseItem = { engine.useQuickItem() },
+                onSelectItem = { item -> engine.selectQuickItem(item) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .testTag("dust_bag_button")
+            )
+
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -478,9 +480,15 @@ fun StealthHud(
                 }
 
                 val kickBtnSize = if (compactWidth) 54.dp else 60.dp
+                val enhancedStanceColor = Color(0xFFFF8C2B)
+                val gatherEnhanced = snapshot.isGatheringDust
                 if (!isAimingBomb && snapshot.actionState != PlayerActionState.CLIMB && snapshot.actionState != PlayerActionState.MANTLE) {
                     if (snapshot.canFinisher) {
-                        val finColor = if (snapshot.finisherIsLethal) StealthDetected else BrassPrimary
+                        val finColor = when {
+                            gatherEnhanced -> enhancedStanceColor
+                            snapshot.finisherIsLethal -> StealthDetected
+                            else -> BrassPrimary
+                        }
                         TapActionButton(
                             icon = StealthIcons.Finisher,
                             label = stringResource(if (snapshot.finisherIsLethal) R.string.action_finish else R.string.action_ko),
@@ -502,7 +510,7 @@ fun StealthHud(
                             label = stringResource(R.string.action_sweep),
                             size = kickBtnSize,
                             active = sweepActive,
-                            activeColor = StealthDetected,
+                            activeColor = if (gatherEnhanced && sweepReady) enhancedStanceColor else StealthDetected,
                             emphasized = sweepReady,
                             enabled = sweepReady,
                             onClick = { engine.triggerHellSweep() },
@@ -520,7 +528,7 @@ fun StealthHud(
                         label = stringResource(R.string.action_kick),
                         size = kickBtnSize,
                         active = kickActive,
-                        activeColor = BrassPrimary,
+                        activeColor = if (gatherEnhanced && kickReady) enhancedStanceColor else BrassPrimary,
                         emphasized = kickReady,
                         enabled = kickReady,
                         onClick = { engine.triggerSpinKick() },
@@ -541,7 +549,7 @@ fun StealthHud(
                         size = primaryBtnSize,
                         active = snapshot.isSprinting || isClimbContext || dodgingNow,
                         activeColor = when {
-                            snapshot.isPerfectDodgeActive || snapshot.actionState == PlayerActionState.GATHER_DUST -> DustSand
+                            snapshot.isPerfectDodgeActive || snapshot.actionState == PlayerActionState.GATHER_DUST -> enhancedStanceColor
                             isClimbContext -> ClimbCyan
                             else -> BrassPrimary
                         },
@@ -1161,7 +1169,7 @@ private fun QuickItemButton(
     }
     val activeColor = when {
         isAimingDustBag -> MistText
-        enhancedActive -> Color(0xFFFFD66B)
+        enhancedActive -> Color(0xFFFF8C2B)
         isThrowingDust || isSelecting -> DustSand
         itemsLockedByStance -> Color(0xFF9EA5B2)
         else -> DustSand
@@ -1178,12 +1186,13 @@ private fun QuickItemButton(
     val iconSize = (size * 0.52f).coerceIn(22.dp, 38.dp)
 
     Box(
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .size(size)
                 .semantics { contentDescription = label }
                 .alpha(if (itemsLockedByStance && !enhancedActive && !isSelecting) 0.58f else 1f)
@@ -1201,7 +1210,7 @@ private fun QuickItemButton(
                     if (enhancedActive) {
                         val arcR = r * 0.90f
                         drawArc(
-                            color = Color(0xFFFFD866),
+                            color = Color(0xFFFF9B3A),
                             startAngle = -90f,
                             sweepAngle = 360f * enhancedDustWindowFrac.coerceIn(0f, 1f),
                             useCenter = false,
@@ -1285,12 +1294,14 @@ private fun QuickItemButton(
             }
         }
 
-        // Inline horizontal item selector pill shown while holding and dragging left/right
+        // Inline horizontal item selector pill shown directly above the mid-bottom medallion while dragging left/right
         AnimatedVisibility(
             visible = isSelecting,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.padding(start = size + 8.dp)
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = size + 10.dp)
         ) {
             Surface(
                 color = CharcoalSurface.copy(alpha = 0.94f),

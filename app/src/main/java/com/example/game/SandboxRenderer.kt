@@ -1355,14 +1355,14 @@ class SandboxRenderer(
             }
         }
 
-        // 2. Ground-hugging dark ink shadow pool under the spinning player (Steps 1–9)
+        // 2. Subtle ground-hugging shadow wisp under the spinning player (toned down)
         if (engine.isHellSweeping) {
             val p = engine.hellSweepProgress.coerceIn(0f, 1f)
             val poolEnv = sin(p * Math.PI.toFloat()).coerceIn(0f, 1f)
-            val poolSize = 1.35f + poolEnv * 1.15f
+            val poolSize = 0.95f + poolEnv * 0.65f
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.56f * poolEnv)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.08f, 0.22f * poolEnv)
             Matrix.setIdentityM(modelMat, 0)
             Matrix.translateM(modelMat, 0, engine.playerPos.x, engine.playerPos.y + 0.036f, engine.playerPos.z)
             Matrix.rotateM(modelMat, 0, engine.playerYaw + engine.hellSweepSpinYaw * 0.6f, 0f, 1f, 0f)
@@ -1373,7 +1373,7 @@ class SandboxRenderer(
         }
     }
 
-    /** Full 10-step dark shadow effect matching the [SHADOW EFFECT ENABLED] Hell Sweep sheet. */
+    /** Toned-down shadow wind accent matching Hell Sweep motion without obscuring combat. */
     private fun drawHellSweepShadowAtmosphere() {
         val sweeping = engine.isHellSweeping
         val p = engine.hellSweepProgress.coerceIn(0f, 1f)
@@ -1388,17 +1388,17 @@ class SandboxRenderer(
         val spinYaw = engine.playerYaw + engine.hellSweepSpinYaw
 
         if (sweeping) {
-            // A. Step 2 (0.10..0.34) & Step 9 (0.76..0.98): Swirling waist-height dark vortex ribbon
+            // A. Soft waist-height wind ribbon
             val waistAlpha = when {
-                p in 0.08f..0.36f -> sin(((p - 0.08f) / 0.28f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.85f
-                p in 0.74f..0.98f -> sin(((p - 0.74f) / 0.24f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.48f
+                p in 0.08f..0.36f -> sin(((p - 0.08f) / 0.28f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.26f
+                p in 0.74f..0.98f -> sin(((p - 0.74f) / 0.24f) * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.16f
                 else -> 0f
             }
             if (waistAlpha > 0.02f) {
                 shaders.bindTexture0(textures.shadowArcTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, waistAlpha)
-                val ws = 0.92f + (1f - waistAlpha) * 0.16f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.06f, 0.09f, waistAlpha)
+                val ws = 0.88f + (1f - waistAlpha) * 0.12f
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.04f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + p * 260f, 0f, 1f, 0f)
@@ -1408,36 +1408,33 @@ class SandboxRenderer(
                 shadowWaistRibbon.drawUnlit(shaders)
             }
 
-            // B. Steps 3–6 (0.18..0.82): Primary ink-black sweeping ground slash ribbon + inner echo slash
+            // B. Subtle sweeping ground slash ribbon + crisp silver wind edge
             if (p in 0.18f..0.82f) {
                 val u = ((p - 0.18f) / 0.64f).coerceIn(0f, 1f)
                 val arcEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
                 shaders.bindTexture0(textures.shadowArcTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
 
-                // Main wide outer dark ink ribbon
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.06f, 0.08f, 0.94f * arcEnv)
-                val rScale = 0.94f + u * 0.22f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.32f * arcEnv)
+                val rScale = 0.90f + u * 0.18f
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.05f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + 24f, 0f, 1f, 0f)
-                Matrix.scaleM(modelMat, 0, rScale, 1.05f, rScale)
+                Matrix.scaleM(modelMat, 0, rScale, 1.0f, rScale)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowGroundRibbon.drawUnlit(shaders)
 
-                // Layered inner offset ribbon for rich multi-stroke shadow thickness
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.10f, 0.13f, 0.72f * arcEnv)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.13f, 0.16f, 0.18f * arcEnv)
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.12f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw - 42f, 0f, 1f, 0f)
-                Matrix.scaleM(modelMat, 0, rScale * 0.78f, 1.15f, rScale * 0.78f)
+                Matrix.scaleM(modelMat, 0, rScale * 0.78f, 1.05f, rScale * 0.78f)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowGroundRibbon.drawUnlit(shaders)
 
-                // Subtle cold-silver wind edge trailing just inside the dark slash
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.78f, 0.82f, 0.90f, 0.26f * arcEnv)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.78f, 0.82f, 0.90f, 0.16f * arcEnv)
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.10f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + 32f, 0f, 1f, 0f)
@@ -1447,82 +1444,80 @@ class SandboxRenderer(
                 shadowGroundRibbon.drawUnlit(shaders)
             }
 
-            // C. Steps 6–8 (0.48..0.88): Dramatic 3D tilted rising vortex spiral (mid-air rotation)
+            // C. Light rising vortex spiral
             if (p in 0.48f..0.88f) {
                 val u = ((p - 0.48f) / 0.40f).coerceIn(0f, 1f)
                 val spiralEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
                 shaders.bindTexture0(textures.shadowArcTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.92f * spiralEnv)
-                val sScale = 0.88f + u * 0.24f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.07f, 0.10f, 0.28f * spiralEnv)
+                val sScale = 0.86f + u * 0.20f
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.08f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + 10f, 0f, 1f, 0f)
                 Matrix.rotateM(modelMat, 0, 14f, 0f, 0f, 1f)
-                Matrix.scaleM(modelMat, 0, sScale, 0.95f + u * 0.28f, sScale)
+                Matrix.scaleM(modelMat, 0, sScale, 0.90f + u * 0.22f, sScale)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowSpiralRibbon.drawUnlit(shaders)
 
-                // Counter-angle secondary thin spiral arc for swirling silhouette
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.09f, 0.09f, 0.12f, 0.68f * spiralEnv)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.11f, 0.14f, 0.18f * spiralEnv)
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.18f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + 165f, 0f, 1f, 0f)
                 Matrix.rotateM(modelMat, 0, -18f, 1f, 0f, 0f)
-                Matrix.scaleM(modelMat, 0, sScale * 0.78f, 0.86f, sScale * 0.78f)
+                Matrix.scaleM(modelMat, 0, sScale * 0.78f, 0.82f, sScale * 0.78f)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowSpiralRibbon.drawUnlit(shaders)
             }
 
-            // D. Trailing billowing dark smoke wisps & soot flecks (Steps 1–10 silhouette aura)
+            // D. Subtle trailing wisps & flecks
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            val wispCount = 9
+            val wispCount = 5
             val bodyEnv = when {
                 p < 0.15f -> 0.45f + (p / 0.15f) * 0.35f
                 p > 0.82f -> 0.80f - ((p - 0.82f) / 0.18f) * 0.42f
-                else -> 0.85f
+                else -> 0.80f
             }
             for (k in 0 until wispCount) {
                 val frac = k.toFloat() / wispCount
                 val ang = spinYaw + 20f - frac * 215f + engine.worldTime * 42f
                 val rad = when {
-                    p < 0.20f -> 0.26f + frac * 0.38f
-                    p < 0.76f -> 0.48f + (k % 3) * 0.28f
-                    else -> 0.30f + frac * 0.32f
+                    p < 0.20f -> 0.24f + frac * 0.30f
+                    p < 0.76f -> 0.40f + (k % 3) * 0.22f
+                    else -> 0.26f + frac * 0.26f
                 }
                 val wy = py + when {
-                    p < 0.18f -> 0.18f + frac * 0.92f
-                    p in 0.48f..0.82f -> 0.16f + (k % 4) * 0.26f
-                    else -> 0.14f + (k % 3) * 0.32f
+                    p < 0.18f -> 0.18f + frac * 0.72f
+                    p in 0.48f..0.82f -> 0.16f + (k % 4) * 0.22f
+                    else -> 0.14f + (k % 3) * 0.26f
                 }
-                val wSz = (0.38f + (k % 3) * 0.16f) * (0.72f + bodyEnv * 0.38f)
-                val wa = bodyEnv * (0.34f + (1f - frac) * 0.32f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, wa)
+                val wSz = (0.24f + (k % 3) * 0.10f) * (0.72f + bodyEnv * 0.28f)
+                val wa = bodyEnv * (0.14f + (1f - frac) * 0.14f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, wa)
                 drawBillboardQuad(
                     px + sinDeg(ang) * rad,
                     wy,
                     pz + cosDeg(ang) * rad,
-                    wSz, wSz * 0.88f,
+                    wSz, wSz * 0.86f,
                     rollDeg = k * 47f + engine.worldTime * 65f
                 )
             }
 
-            // Tiny sharp floating black soot shards chasing the sweeping boot
             if (p in 0.20f..0.84f) {
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.82f * bodyEnv)
-                for (s in 0 until 7) {
-                    val sa = spinYaw + 28f - s * 22f
-                    val sr = 0.68f + (s % 3) * 0.26f
-                    val sz = 0.036f + (s % 2) * 0.022f
-                    modelMat[0] = sz * 1.3f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.36f * bodyEnv)
+                for (s in 0 until 4) {
+                    val sa = spinYaw + 28f - s * 36f
+                    val sr = 0.60f + (s % 2) * 0.22f
+                    val sz = 0.026f + (s % 2) * 0.014f
+                    modelMat[0] = sz * 1.25f; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
                     modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
-                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz * 1.3f; modelMat[11] = 0f
+                    modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz * 1.25f; modelMat[11] = 0f
                     modelMat[12] = px + sinDeg(sa) * sr
-                    modelMat[13] = py + 0.14f + (s % 3) * 0.15f + sin(engine.worldTime * 14f + s) * 0.04f
+                    modelMat[13] = py + 0.14f + (s % 3) * 0.12f + sin(engine.worldTime * 14f + s) * 0.04f
                     modelMat[14] = pz + cosDeg(sa) * sr
                     modelMat[15] = 1f
                     Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
@@ -1532,28 +1527,26 @@ class SandboxRenderer(
             }
         }
 
-        // E. Step 4 Hell Sweep Contact: Jagged ink-black starburst + cold pale-silver center flash
+        // E. Contact starburst (toned down)
         if (contactTimer > 0f) {
             val f = (contactTimer / 0.42f).coerceIn(0f, 1f)
             val u = 1f - f
             val c = engine.hellSweepContactPos
             shaders.bindTexture0(textures.shadowBurstTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            val burstSz = 0.62f + kotlin.math.sqrt(u) * 1.18f
-            GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 1.25f).coerceIn(0f, 1f))
+            val burstSz = 0.50f + kotlin.math.sqrt(u) * 0.80f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 0.65f).coerceIn(0f, 1f))
             drawBillboardQuad(c.x, c.y + 0.08f, c.z, burstSz, burstSz, rollDeg = u * 28f)
 
-            // Secondary dark layered ink explosion slightly larger and offset in rotation
-            GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.12f, 0.16f, f * 0.65f)
-            drawBillboardQuad(c.x, c.y + 0.06f, c.z, burstSz * 1.24f, burstSz * 1.24f, rollDeg = -22f - u * 18f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.12f, 0.16f, f * 0.30f)
+            drawBillboardQuad(c.x, c.y + 0.06f, c.z, burstSz * 1.15f, burstSz * 1.15f, rollDeg = -22f - u * 18f)
 
-            // Crisp cold-white additive core glint during initial contact pop
             if (f > 0.62f) {
                 val coreA = ((f - 0.62f) / 0.38f).coerceIn(0f, 1f)
                 GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-                val coreD = 0.22f + (1f - coreA) * 0.38f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.85f * coreA)
+                val coreD = 0.18f + (1f - coreA) * 0.24f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.52f * coreA)
                 modelMat[0] = coreD; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
                 modelMat[4] = 0f; modelMat[5] = coreD; modelMat[6] = 0f; modelMat[7] = 0f
                 modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = coreD; modelMat[11] = 0f
@@ -1564,14 +1557,13 @@ class SandboxRenderer(
                 GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             }
 
-            // Flying dark ink droplets exploding outward from the ankle impact
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-            GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.88f * f)
-            for (d in 0 until 8) {
-                val ang = d * 45f + 12f
-                val dist = 0.16f + u * 0.96f
-                val lift = 0.08f + sin(u * Math.PI.toFloat()) * (0.28f + (d % 3) * 0.12f)
-                val sz = 0.038f + (1f - u) * 0.024f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.48f * f)
+            for (d in 0 until 5) {
+                val ang = d * 72f + 12f
+                val dist = 0.14f + u * 0.72f
+                val lift = 0.08f + sin(u * Math.PI.toFloat()) * (0.22f + (d % 3) * 0.08f)
+                val sz = 0.028f + (1f - u) * 0.016f
                 modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
                 modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
                 modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
@@ -1585,24 +1577,24 @@ class SandboxRenderer(
             }
         }
 
-        // F. Step 10 Combat Re-Stance Aftermath: fading dark smoke tendrils peeling off shoulders & boots
+        // F. Light re-stance aftermath wisps
         if (!sweeping && aftermathTimer > 0f) {
             val af = (aftermathTimer / 0.60f).coerceIn(0f, 1f)
             val rise = 1f - af
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            for (k in 0 until 5) {
-                val ang = engine.playerYaw + k * 72f + rise * 35f
-                val rad = 0.22f + rise * 0.26f + (k % 2) * 0.12f
-                val wy = py + 0.18f + (k % 3) * 0.34f + rise * 0.42f
-                val sz = 0.36f + rise * 0.28f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.44f * af * af)
+            for (k in 0 until 3) {
+                val ang = engine.playerYaw + k * 120f + rise * 30f
+                val rad = 0.20f + rise * 0.22f
+                val wy = py + 0.18f + (k % 2) * 0.30f + rise * 0.30f
+                val sz = 0.24f + rise * 0.18f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.18f * af * af)
                 drawBillboardQuad(
                     px + sinDeg(ang) * rad,
                     wy,
                     pz + cosDeg(ang) * rad,
                     sz, sz,
-                    rollDeg = k * 54f + rise * 40f
+                    rollDeg = k * 54f + rise * 36f
                 )
             }
         }
@@ -1635,17 +1627,17 @@ class SandboxRenderer(
             lowSphereMesh.drawUnlit(shaders)
         }
 
-        // Lingering dark shadow-smoke billows mixed into the hard impact (Step 8)
+        // Light dark dust wisps mixed into impact
         shaders.bindTexture0(textures.shadowWispTex)
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-        GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.08f, 0.62f * alpha)
-        for (idx in 0 until 5) {
-            val ang = idx * 72f + 30f
-            val spread = 0.16f + u * 0.66f
-            val sz = 0.48f + u * 0.44f
+        GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.24f * alpha)
+        for (idx in 0 until 3) {
+            val ang = idx * 120f + 30f
+            val spread = 0.14f + u * 0.52f
+            val sz = 0.36f + u * 0.28f
             drawBillboardQuad(
                 c.x + sinDeg(ang) * spread,
-                c.y + 0.16f + u * 0.34f,
+                c.y + 0.16f + u * 0.28f,
                 c.z + cosDeg(ang) * spread,
                 sz, sz * 0.85f,
                 rollDeg = idx * 41f + u * 50f
@@ -2130,11 +2122,13 @@ class SandboxRenderer(
         }
     }
 
-    /** Rising swirl of sand and golden motes while crouching to scoop dust after a Perfect Dodge. */
+    /** Rising swirl of sand and warm orange-gold motes while crouching and holding Gathering Dust stance. */
     private fun drawGatherDustFx() {
         if (!engine.isGatheringDust) return
         val p = engine.gatherDustProgress.coerceIn(0f, 1f)
-        val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+        val holdPulse = 0.72f + 0.28f * sin(engine.worldTime * 7.2f)
+        val scoopEnv = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+        val env = maxOf(scoopEnv * 0.90f, if (p >= 0.45f) holdPulse * 0.72f else 0.25f)
         shaders.useUnlit()
         val px = engine.playerPos.x
         val py = engine.playerPos.y
@@ -2145,16 +2139,21 @@ class SandboxRenderer(
         val rightZ = fwdX
         val scoopX = px + fwdX * 0.32f + rightX * 0.18f
         val scoopZ = pz + fwdZ * 0.32f + rightZ * 0.18f
+        val spinOffset = engine.worldTime * 150f
 
         shaders.bindTexture0(textures.shadowWispTex)
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
         for (i in 0 until 5) {
             val frac = i / 4f
-            val spiral = p * 220f + i * 72f
+            val spiral = p * 220f + spinOffset * 0.45f + i * 72f
             val rad = (1f - p * 0.72f) * (0.36f + frac * 0.26f)
-            val wy = py + 0.08f + p * 0.56f + (i % 2) * 0.08f
-            val sz = 0.24f + (1f - p) * 0.14f
-            GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.74f, 0.44f, 0.46f * env)
+            val wy = py + 0.08f + p * 0.56f + (i % 2) * 0.08f + sin(engine.worldTime * 5f + i) * 0.03f
+            val sz = 0.22f + (1f - p) * 0.14f
+            if (i % 2 == 0) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.58f, 0.18f, 0.36f * env)
+            } else {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.74f, 0.44f, 0.34f * env)
+            }
             drawBillboardQuad(
                 scoopX + sinDeg(spiral) * rad,
                 wy,
@@ -2166,14 +2165,14 @@ class SandboxRenderer(
 
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
         for (i in 0 until 8) {
-            val ang = i * 45f - p * 180f
-            val rad = (1f - p * 0.65f) * (0.48f - (i % 3) * 0.10f)
-            val wy = py + 0.06f + p * (0.46f + (i % 3) * 0.12f)
-            val sz = 0.028f + (i % 2) * 0.012f
-            if (i % 3 == 0) {
-                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.88f, 0.48f, 0.88f * env)
+            val ang = i * 45f - p * 180f - spinOffset * 0.6f
+            val rad = (1f - p * 0.62f) * (0.46f - (i % 3) * 0.09f)
+            val wy = py + 0.08f + p * (0.48f + (i % 3) * 0.10f) + sin(engine.worldTime * 6f + i) * 0.03f
+            val sz = 0.026f + (i % 2) * 0.012f
+            if (i % 2 == 0) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.62f, 0.16f, 0.90f * env)
             } else {
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.84f, 0.72f, 0.48f, 0.82f * env)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.84f, 0.42f, 0.82f * env)
             }
             modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
             modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
@@ -2188,57 +2187,70 @@ class SandboxRenderer(
         }
     }
 
-    /** 2.0m directional sand-spray cone and billowing wisps for Dust Throw (normal & enhanced). */
+    /** 2.0m (2.5m when enhanced from Gathering Dust) directional sand-spray cone with orange particles when enhanced. */
     private fun drawDustThrowConeFx() {
         val timer = engine.dustThrowSplashTimer
         if (timer <= 0f) return
-        val maxDur = if (engine.dustThrowSplashEnhanced) 0.80f else 0.72f
+        val enhanced = engine.dustThrowSplashEnhanced
+        val maxDur = if (enhanced) 0.82f else 0.72f
         val f = (timer / maxDur).coerceIn(0f, 1f)
         val u = 1f - f
         val origin = engine.dustThrowSplashPos
         val yaw = engine.dustThrowSplashYaw
-        val enhanced = engine.dustThrowSplashEnhanced
+        val maxRange = if (enhanced) {
+            GameEngine.DUST_THROW_RANGE + GameEngine.DUST_THROW_ENHANCED_EXTRA_RANGE
+        } else {
+            GameEngine.DUST_THROW_RANGE
+        }
         val maxConeAngle = GameEngine.DUST_THROW_CONE_HALF_DEG * 2f
 
         shaders.useUnlit()
-        // Billowing cone-tapered wisps: tight at throwing hand apex, widening smoothly out to 2.0m
+        // Billowing cone-tapered wisps: tight at throwing hand apex, widening smoothly out to maxRange
         shaders.bindTexture0(textures.shadowWispTex)
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-        val puffs = if (enhanced) 11 else 9
+        val puffs = if (enhanced) 12 else 9
         for (k in 0 until puffs) {
             val rayIndex = k % 5
             val rayFrac = (rayIndex / 4f) - 0.5f
             val depthLayer = k / 5
             val layerScale = 0.48f + depthLayer * 0.44f
             val spreadDeg = rayFrac * (maxConeAngle * 0.88f) + ((k % 2) - 0.5f) * 5f
-            val dist = (0.14f + u * GameEngine.DUST_THROW_RANGE * 0.94f) * layerScale
-            val distNorm = (dist / GameEngine.DUST_THROW_RANGE).coerceIn(0f, 1f)
+            val dist = (0.14f + u * maxRange * 0.94f) * layerScale
+            val distNorm = (dist / maxRange).coerceIn(0f, 1f)
             val wx = origin.x + sinDeg(yaw + spreadDeg) * dist
             val wz = origin.z + cosDeg(yaw + spreadDeg) * dist
             val wy = origin.y + ((k % 3) - 1) * (0.04f + 0.16f * distNorm) + u * 0.18f * distNorm
-            val sz = (0.14f + distNorm * 0.56f) * if (enhanced) 1.12f else 1.0f
+            val sz = (0.14f + distNorm * 0.56f) * if (enhanced) 1.14f else 1.0f
             val alpha = f * f * (0.58f - depthLayer * 0.10f)
-            if (enhanced && k % 2 == 0) {
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.84f, 0.52f, alpha.coerceIn(0f, 1f))
+            if (enhanced) {
+                if (k % 2 == 0) {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.52f, 0.12f, (alpha * 1.10f).coerceIn(0f, 1f))
+                } else {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.64f, 0.20f, alpha.coerceIn(0f, 1f))
+                }
             } else {
                 GLES20.glUniform4f(shaders.unlitColorLoc, 0.82f, 0.72f, 0.52f, alpha.coerceIn(0f, 1f))
             }
             drawBillboardQuad(wx, wy, wz, sz, sz * 0.86f, rollDeg = k * 37f + u * 65f)
         }
 
-        // Tumbling sand grains flying strictly along the 2.0m forward cone angle
+        // Tumbling sand grains & fiery orange particles flying along the directional cone
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-        val grains = if (enhanced) 26 else 20
+        val grains = if (enhanced) 34 else 20
         for (i in 0 until grains) {
             val fan = ((i.toFloat() / (grains - 1).coerceAtLeast(1)) - 0.5f) * maxConeAngle * 0.95f
             val speedScale = 0.42f + (i % 4) * 0.18f
-            val dist = (0.10f + u * GameEngine.DUST_THROW_RANGE * speedScale).coerceAtMost(GameEngine.DUST_THROW_RANGE + 0.12f)
-            val distNorm = (dist / GameEngine.DUST_THROW_RANGE).coerceIn(0f, 1f)
+            val dist = (0.10f + u * maxRange * speedScale).coerceAtMost(maxRange + 0.14f)
+            val distNorm = (dist / maxRange).coerceIn(0f, 1f)
             val verticalFan = ((i % 3) - 1) * (0.04f + 0.24f * distNorm)
             val arcY = (0.06f + (i % 4) * 0.05f) * sin(u * Math.PI.toFloat() * 0.85f) + verticalFan
-            val sz = 0.020f + (i % 3) * 0.008f
-            if (enhanced && i % 4 == 0) {
-                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.90f, 0.54f, f * 0.92f)
+            val sz = (0.022f + (i % 3) * 0.009f) * (if (enhanced) 1.25f else 1f)
+            if (enhanced) {
+                when (i % 3) {
+                    0 -> GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.44f, 0.06f, f * 0.96f)
+                    1 -> GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.60f, 0.12f, f * 0.95f)
+                    else -> GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.78f, 0.26f, f * 0.92f)
+                }
             } else {
                 GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.75f, 0.52f, f * 0.88f)
             }

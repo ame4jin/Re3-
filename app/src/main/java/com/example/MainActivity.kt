@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -48,7 +49,11 @@ class MainActivity : ComponentActivity() {
 
     private val hideSystemBarsRunnable = Runnable {
         if (!isFinishing && !isDestroyed && hasWindowFocus()) {
-            insetsController.hide(WindowInsetsCompat.Type.systemBars())
+            val sysVisible = ViewCompat.getRootWindowInsets(window.decorView)
+                ?.isVisible(WindowInsetsCompat.Type.systemBars()) ?: true
+            if (sysVisible) {
+                insetsController.hide(WindowInsetsCompat.Type.systemBars())
+            }
         }
     }
 
@@ -61,6 +66,7 @@ class MainActivity : ComponentActivity() {
         insetsController = WindowCompat.getInsetsController(window, window.decorView)
         insetsController.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        insetsController.hide(WindowInsetsCompat.Type.systemBars())
 
         val renderer = SandboxRenderer(
             engine = engine,
@@ -69,6 +75,7 @@ class MainActivity : ComponentActivity() {
                 mainHandler.post { hudSnapshot = snapshot }
             }
         )
+        renderer.startPreloadNow()
 
         glView = GLSurfaceView(this).apply {
             holder.setFormat(PixelFormat.OPAQUE)
@@ -140,8 +147,7 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         mainHandler.removeCallbacks(hideSystemBarsRunnable)
         if (hasFocus) {
-            // Delay system bar hiding slightly so the initial WMS SurfaceSyncGroup completes cleanly
-            mainHandler.postDelayed(hideSystemBarsRunnable, 120L)
+            mainHandler.postDelayed(hideSystemBarsRunnable, 300L)
         }
     }
 

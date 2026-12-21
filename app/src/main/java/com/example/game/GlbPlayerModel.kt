@@ -58,6 +58,9 @@ class GlbPlayerModel private constructor(
     private val curMat = FloatArray(16)
     private val tmpMat = FloatArray(16)
     private var sp = 0
+    val torsoLocalMat = FloatArray(16)
+    val leftForearmLocalMat = FloatArray(16)
+    val rightForearmLocalMat = FloatArray(16)
 
     init {
         // Initialize UVs once into CPU interleaved buffer (stride = 8 floats: x,y,z,nx,ny,nz,u,v)
@@ -232,6 +235,7 @@ class GlbPlayerModel private constructor(
         if (clampedTPitch != 0f) Matrix.rotateM(curMat, 0, clampedTPitch, 1f, 0f, 0f)
         if (clampedTYaw != 0f) Matrix.rotateM(curMat, 0, clampedTYaw, 0f, 1f, 0f)
         if (clampedTRoll != 0f) Matrix.rotateM(curMat, 0, clampedTRoll, 0f, 0f, 1f)
+        System.arraycopy(curMat, 0, torsoLocalMat, 0, 16)
         writeBone(BONE_TORSO, 0f, pivTorsoY, 0f)
 
         // Bone 2: Head / Hood / Helmet
@@ -258,6 +262,7 @@ class GlbPlayerModel private constructor(
         Matrix.translateM(curMat, 0, elbOffX - shldOffX, pivElbY - pivShldY, elbOffZ - shldOffZ)
         val dLElbow = (if (g) lElbowBend else lElbowBend - 18f).coerceIn(-14f, 112f)
         if (dLElbow != 0f) Matrix.rotateM(curMat, 0, -dLElbow, 1f, 0f, 0f)
+        System.arraycopy(curMat, 0, leftForearmLocalMat, 0, 16)
         writeBone(BONE_L_FOREARM, elbOffX, pivElbY, elbOffZ)
         pop()
 
@@ -275,6 +280,7 @@ class GlbPlayerModel private constructor(
         Matrix.translateM(curMat, 0, -(elbOffX - shldOffX), pivElbY - pivShldY, elbOffZ - shldOffZ)
         val dRElbow = (if (g) rElbowBend else rElbowBend - 18f).coerceIn(if (g) -85f else -14f, 112f)
         if (dRElbow != 0f) Matrix.rotateM(curMat, 0, -dRElbow, 1f, 0f, 0f)
+        System.arraycopy(curMat, 0, rightForearmLocalMat, 0, 16)
         writeBone(BONE_R_FOREARM, -elbOffX, pivElbY, elbOffZ)
 
         // Bone 11: Spear (child of Right Forearm, pivoting around right fist grip)
@@ -708,7 +714,18 @@ class GlbPlayerModel private constructor(
                     val imgBv = bufferViews.getJSONObject(imgObj.getInt("bufferView"))
                     val imgOff = binStart + imgBv.optInt("byteOffset", 0)
                     val imgLen = min(imgBv.getInt("byteLength"), binLength - imgBv.optInt("byteOffset", 0))
-                    texBitmap = BitmapFactory.decodeByteArray(bytes, imgOff, imgLen)
+                    val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, imgOff, imgLen, boundsOpts)
+                    var sample = 1
+                    var maxDim = max(boundsOpts.outWidth, boundsOpts.outHeight)
+                    while (maxDim / sample > 1024) {
+                        sample *= 2
+                    }
+                    val decodeOpts = BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    texBitmap = BitmapFactory.decodeByteArray(bytes, imgOff, imgLen, decodeOpts)
                 }
             }
 

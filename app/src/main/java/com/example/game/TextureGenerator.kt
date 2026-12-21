@@ -63,6 +63,83 @@ class TextureGenerator private constructor(
         val shadowWisp: Bitmap
     )
 
+    class IncrementalUploader(
+        private val skyTexId: Int,
+        private val bundle: BitmapBundle
+    ) {
+        private var step = 0
+        private var dirtGrassTex = 0
+        private var woodCrateTex = 0
+        private var woodBridgeTex = 0
+        private var tunicClothTex = 0
+        private var tunicChestTex = 0
+        private var faceTex = 0
+        private var hairTex = 0
+        private var bandageWrapTex = 0
+        private var leatherTex = 0
+        private var shadowTex = 0
+        private var ringTex = 0
+        private var stoneWallTex = 0
+        private var chainmailTex = 0
+        private var vikingShieldTex = 0
+        private var vikingBrigandineTex = 0
+        private var vikingFaceTex = 0
+        private var shadowArcTex = 0
+        private var shadowBurstTex = 0
+        private var shadowWispTex = 0
+
+        fun uploadNextBatch(count: Int = 4): TextureGenerator? {
+            val target = (step + count).coerceAtMost(19)
+            while (step < target) {
+                when (step) {
+                    0 -> dirtGrassTex = uploadBitmap(bundle.dirtGrass, repeat = true, mipmap = true)
+                    1 -> woodCrateTex = uploadBitmap(bundle.woodCrate, repeat = false, mipmap = true)
+                    2 -> woodBridgeTex = uploadBitmap(bundle.woodBridge, repeat = true, mipmap = true)
+                    3 -> tunicClothTex = uploadBitmap(bundle.tunicCloth, repeat = true, mipmap = true)
+                    4 -> tunicChestTex = uploadBitmap(bundle.tunicChest, repeat = true, mipmap = true)
+                    5 -> faceTex = uploadBitmap(bundle.face, repeat = false, mipmap = true)
+                    6 -> hairTex = uploadBitmap(bundle.hair, repeat = true, mipmap = true)
+                    7 -> bandageWrapTex = uploadBitmap(bundle.bandageWrap, repeat = true, mipmap = true)
+                    8 -> leatherTex = uploadBitmap(bundle.leather, repeat = true, mipmap = true)
+                    9 -> shadowTex = uploadBitmap(bundle.shadow, repeat = false, mipmap = false)
+                    10 -> ringTex = uploadBitmap(bundle.ring, repeat = false, mipmap = false)
+                    11 -> stoneWallTex = uploadBitmap(bundle.stoneWall, repeat = true, mipmap = true)
+                    12 -> chainmailTex = uploadBitmap(bundle.chainmail, repeat = true, mipmap = true)
+                    13 -> vikingShieldTex = uploadBitmap(bundle.vikingShield, repeat = false, mipmap = true)
+                    14 -> vikingBrigandineTex = uploadBitmap(bundle.vikingBrigandine, repeat = true, mipmap = true)
+                    15 -> vikingFaceTex = uploadBitmap(bundle.vikingFace, repeat = false, mipmap = true)
+                    16 -> shadowArcTex = uploadBitmap(bundle.shadowArc, repeat = false, mipmap = false)
+                    17 -> shadowBurstTex = uploadBitmap(bundle.shadowBurst, repeat = false, mipmap = false)
+                    18 -> shadowWispTex = uploadBitmap(bundle.shadowWisp, repeat = false, mipmap = false)
+                }
+                step++
+            }
+            if (step < 19) return null
+            return TextureGenerator(
+                skyGradientTex = skyTexId,
+                dirtGrassTex = dirtGrassTex,
+                woodCrateTex = woodCrateTex,
+                woodBridgeTex = woodBridgeTex,
+                tunicClothTex = tunicClothTex,
+                tunicChestTex = tunicChestTex,
+                faceTex = faceTex,
+                hairTex = hairTex,
+                bandageWrapTex = bandageWrapTex,
+                leatherTex = leatherTex,
+                shadowTex = shadowTex,
+                ringTex = ringTex,
+                stoneWallTex = stoneWallTex,
+                chainmailTex = chainmailTex,
+                vikingShieldTex = vikingShieldTex,
+                vikingBrigandineTex = vikingBrigandineTex,
+                vikingFaceTex = vikingFaceTex,
+                shadowArcTex = shadowArcTex,
+                shadowBurstTex = shadowBurstTex,
+                shadowWispTex = shadowWispTex
+            )
+        }
+    }
+
     companion object {
         fun startPrewarmAsync(): FutureTask<BitmapBundle> {
             val task = FutureTask { buildBitmapBundle() }

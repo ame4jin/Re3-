@@ -51,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,14 +84,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.game.ContextPrompt
 import com.example.game.GameEngine
 import com.example.game.GameSettings
 import com.example.game.HudSnapshot
 import com.example.game.PlayerActionState
+import com.example.game.QuickItemType
 import com.example.game.StealthLevel
 import com.example.ui.theme.BrassContainer
 import com.example.ui.theme.BrassPrimary
@@ -228,13 +234,6 @@ fun StealthHud(
             ) {
                 // Top-Left: Compact forged iron badge, optional telemetry, plus stacked Dust & Blades medallions (mockup layout!)
                 val isAimingTopLeft = snapshot.isAimingDustBag
-                val dustTopIcon = if (isAimingTopLeft) Icons.Rounded.Close else StealthIcons.DustPouch
-                val dustTopLabel = if (isAimingTopLeft) {
-                    stringResource(R.string.hud_dust_cancel)
-                } else {
-                    stringResource(R.string.action_dust)
-                }
-                val dustTopColor = if (isAimingTopLeft) MistText else DustSand
                 val bladesOut = settings.weaponsDrawn
                 val sheathColor = if (bladesOut) StealthDetected else BrassPrimary
 
@@ -253,14 +252,16 @@ fun StealthHud(
                         modifier = Modifier.testTag("player_vital_bars")
                     )
 
-                    // Stacked left-side forged iron medallions matching the mockup's Bag & Crossed Swords!
-                    TapActionButton(
-                        icon = dustTopIcon,
-                        label = dustTopLabel,
+                    // Stacked left-side forged iron medallions: hold & slide left/right to switch item, tap to use
+                    QuickItemButton(
+                        selectedItem = snapshot.selectedQuickItem,
+                        isAimingDustBag = isAimingTopLeft,
+                        isThrowingDust = snapshot.isThrowingDust,
+                        itemsLockedByStance = snapshot.itemsLockedByStance,
+                        enhancedDustWindowFrac = snapshot.enhancedDustWindowFrac,
                         size = leftMedallionSize,
-                        active = isAimingTopLeft,
-                        activeColor = dustTopColor,
-                        onClick = { engine.toggleDustBagAimOrThrow() },
+                        onUseItem = { engine.useQuickItem() },
+                        onSelectItem = { item -> engine.selectQuickItem(item) },
                         modifier = Modifier.testTag("dust_bag_button")
                     )
 
@@ -531,17 +532,25 @@ fun StealthHud(
                 }
 
                 if (!isAimingBomb) {
+                    val dodgingNow = snapshot.actionState == PlayerActionState.BACK_JUMP ||
+                        snapshot.actionState == PlayerActionState.SIDE_DODGE ||
+                        snapshot.actionState == PlayerActionState.GATHER_DUST
                     HoldActionButton(
                         icon = StealthIcons.DirectionsRun,
                         label = stringResource(R.string.action_sprint),
                         size = primaryBtnSize,
-                        active = snapshot.isSprinting || isClimbContext || snapshot.actionState == PlayerActionState.BACK_JUMP,
-                        activeColor = if (isClimbContext) ClimbCyan else BrassPrimary,
-                        emphasized = isClimbContext || snapshot.isSprinting || snapshot.actionState == PlayerActionState.BACK_JUMP,
+                        active = snapshot.isSprinting || isClimbContext || dodgingNow,
+                        activeColor = when {
+                            snapshot.isPerfectDodgeActive || snapshot.actionState == PlayerActionState.GATHER_DUST -> DustSand
+                            isClimbContext -> ClimbCyan
+                            else -> BrassPrimary
+                        },
+                        emphasized = isClimbContext || snapshot.isSprinting || dodgingNow,
                         onHoldChange = { held -> engine.setSprintHeld(held) },
                         onTap = { engine.triggerBackJump() },
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
+                            .alpha(if (snapshot.canDodge || snapshot.isSprinting || isClimbContext || dodgingNow) 1f else 0.74f)
                             .testTag("sprint_run_button")
                     )
                 }
@@ -1108,6 +1117,240 @@ private fun TapActionButton(
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+private fun QuickItemButton(
+    selectedItem: QuickItemType,
+    isAimingDustBag: Boolean,
+    isThrowingDust: Boolean,
+    itemsLockedByStance: Boolean,
+    enhancedDustWindowFrac: Float,
+    size: Dp,
+    onUseItem: () -> Unit,
+    onSelectItem: (QuickItemType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    var isSelecting by remember { mutableStateOf(false) }
+    var previewItem by remember { mutableStateOf(selectedItem) }
+    val currentSelected by rememberUpdatedState(selectedItem)
+    val currentEnhanced by rememberUpdatedState(enhancedDustWindowFrac)
+    val currentOnUse by rememberUpdatedState(onUseItem)
+    val currentOnSelect by rememberUpdatedState(onSelectItem)
+
+    val enhancedActive = enhancedDustWindowFrac > 0f
+    val displayItem = when {
+        isSelecting -> previewItem
+        enhancedActive -> QuickItemType.DUST_THROW
+        else -> selectedItem
+    }
+    val icon = when {
+        isAimingDustBag -> Icons.Rounded.Close
+        displayItem == QuickItemType.DUST_THROW -> StealthIcons.DustThrow
+        else -> StealthIcons.DustPouch
+    }
+    val label = when {
+        isAimingDustBag -> stringResource(R.string.hud_dust_cancel)
+        enhancedActive -> stringResource(R.string.action_counter_dust)
+        itemsLockedByStance -> stringResource(R.string.action_items_locked)
+        displayItem == QuickItemType.DUST_THROW -> stringResource(R.string.item_dust_throw)
+        else -> stringResource(R.string.item_dust_bomb)
+    }
+    val activeColor = when {
+        isAimingDustBag -> MistText
+        enhancedActive -> Color(0xFFFFD66B)
+        isThrowingDust || isSelecting -> DustSand
+        itemsLockedByStance -> Color(0xFF9EA5B2)
+        else -> DustSand
+    }
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            itemsLockedByStance && !enhancedActive && !isSelecting -> Color(0x99A6ACB8)
+            enhancedActive || isThrowingDust || isSelecting -> activeColor
+            isAimingDustBag -> MistText
+            else -> Color(0xFFF3F1EC)
+        },
+        label = "quick_item_tint"
+    )
+    val iconSize = (size * 0.52f).coerceIn(22.dp, 38.dp)
+
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier = modifier
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .semantics { contentDescription = label }
+                .alpha(if (itemsLockedByStance && !enhancedActive && !isSelecting) 0.58f else 1f)
+                .drawBehind {
+                    val c = Offset(this.size.width * 0.5f, this.size.height * 0.5f)
+                    val r = this.size.minDimension * 0.49f
+                    drawIronMedallion(
+                        center = c,
+                        radius = r,
+                        active = isAimingDustBag || enhancedActive || isThrowingDust || isSelecting,
+                        emphasized = enhancedActive || isSelecting,
+                        activeColor = activeColor,
+                        withRivets = size >= 56.dp
+                    )
+                    if (enhancedActive) {
+                        val arcR = r * 0.90f
+                        drawArc(
+                            color = Color(0xFFFFD866),
+                            startAngle = -90f,
+                            sweepAngle = 360f * enhancedDustWindowFrac.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = Offset(c.x - arcR, c.y - arcR),
+                            size = Size(arcR * 2f, arcR * 2f),
+                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                .clip(CircleShape)
+                .pointerInput(Unit) {
+                    val dragThresholdPx = 14.dp.toPx()
+                    val selectDeadzonePx = 8.dp.toPx()
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = true)
+                        down.consume()
+                        var totalDragX = 0f
+                        var selecting = false
+                        var releasedCleanly = false
+                        previewItem = if (currentEnhanced > 0f) QuickItemType.DUST_THROW else currentSelected
+
+                        val holdJob: Job = scope.launch {
+                            delay(175L)
+                            selecting = true
+                            isSelecting = true
+                        }
+                        try {
+                            do {
+                                val event = awaitPointerEvent()
+                                val tracked = event.changes.firstOrNull { it.id == down.id }
+                                if (tracked == null || !tracked.pressed) {
+                                    tracked?.consume()
+                                    releasedCleanly = true
+                                    break
+                                }
+                                val dx = tracked.positionChange().x
+                                totalDragX += dx
+                                tracked.consume()
+
+                                if (!selecting && abs(totalDragX) >= dragThresholdPx) {
+                                    holdJob.cancel()
+                                    selecting = true
+                                    isSelecting = true
+                                }
+                                if (selecting) {
+                                    if (totalDragX < -selectDeadzonePx) {
+                                        previewItem = QuickItemType.DUST_BOMB
+                                    } else if (totalDragX > selectDeadzonePx) {
+                                        previewItem = QuickItemType.DUST_THROW
+                                    }
+                                }
+                            } while (true)
+                        } finally {
+                            holdJob.cancel()
+                            if (selecting) {
+                                currentOnSelect(previewItem)
+                            } else if (releasedCleanly) {
+                                currentOnUse()
+                            }
+                            isSelecting = false
+                        }
+                    }
+                }
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize)
+            )
+            if (itemsLockedByStance && !enhancedActive) {
+                Icon(
+                    imageVector = StealthIcons.Lock,
+                    contentDescription = null,
+                    tint = Color(0xFFE0B462),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 5.dp, bottom = 5.dp)
+                        .size(13.dp)
+                )
+            }
+        }
+
+        // Inline horizontal item selector pill shown while holding and dragging left/right
+        AnimatedVisibility(
+            visible = isSelecting,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.padding(start = size + 8.dp)
+        ) {
+            Surface(
+                color = CharcoalSurface.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.2.dp, DustSand.copy(alpha = 0.85f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val bombSelected = previewItem == QuickItemType.DUST_BOMB
+                    val throwSelected = previewItem == QuickItemType.DUST_THROW
+                    QuickItemChip(
+                        icon = StealthIcons.DustPouch,
+                        text = stringResource(R.string.item_dust_bomb),
+                        selected = bombSelected
+                    )
+                    QuickItemChip(
+                        icon = StealthIcons.DustThrow,
+                        text = stringResource(R.string.item_dust_throw),
+                        selected = throwSelected
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickItemChip(
+    icon: ImageVector,
+    text: String,
+    selected: Boolean
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) DustSand.copy(alpha = 0.24f) else Color.Transparent)
+            .border(
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) DustSand else Color.Transparent,
+                shape = RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) DustSand else MistText.copy(alpha = 0.72f),
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) ParchmentText else MistText.copy(alpha = 0.72f),
+            maxLines = 1
         )
     }
 }

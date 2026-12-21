@@ -30,61 +30,64 @@ class PlayerMeshRenderer(
     private val vikingBrigandineTex: Int,
     private val vikingFaceTex: Int,
     private val glbPlayerModel: GlbPlayerModel? = null,
-    private val glbGuardModel: GlbPlayerModel? = null
+    private val glbGuardModel: GlbPlayerModel? = null,
+    private val glbDaggerModel: GlbPropModel? = null
 ) {
-    private val hoodShell = HighPolyCharacterMeshes.createHoodShell()
-    private val hoodRim = HighPolyCharacterMeshes.createHoodRim()
-    private val hoodLining = HighPolyCharacterMeshes.createHoodLining()
-    private val shoulderCowl = HighPolyCharacterMeshes.createShoulderCowl()
-    private val headMesh = HighPolyCharacterMeshes.createSculptedHead()
-    private val hairCap = HighPolyCharacterMeshes.createHairCap()
-    private val hairLocks = HighPolyCharacterMeshes.createHairLocks()
-    private val torsoMesh = HighPolyCharacterMeshes.createTorso()
-    private val tunicSkirt = HighPolyCharacterMeshes.createTunicSkirt()
-    private val underTunicSkirt = HighPolyCharacterMeshes.createUnderTunicSkirt()
-    private val beltRing = HighPolyCharacterMeshes.createBeltRing(rx = 0.144f, rz = 0.104f, tubeH = 0.026f, tubeW = 0.012f)
-    private val crossStrap = HighPolyCharacterMeshes.createBeltRing(rx = 0.150f, rz = 0.109f, tubeH = 0.017f, tubeW = 0.009f)
-    private val pouchMesh = HighPolyCharacterMeshes.createPouch()
-    private val pouchFlap = HighPolyCharacterMeshes.createPouchFlap()
-    private val shortSleeve = HighPolyCharacterMeshes.createShortSleeve()
-    private val upperArmMesh = HighPolyCharacterMeshes.createUpperArm()
-    private val forearmMesh = HighPolyCharacterMeshes.createForearmBracer()
-    private val forearmStraps = HighPolyCharacterMeshes.createForearmStraps()
-    private val handWrapMesh = HighPolyCharacterMeshes.createHandWrapMesh()
-    private val handMesh = HighPolyCharacterMeshes.createHandMesh()
-    private val thighMesh = HighPolyCharacterMeshes.createThigh()
-    private val shinMesh = HighPolyCharacterMeshes.createShin()
-    private val shinStraps = HighPolyCharacterMeshes.createShinStraps()
-    private val bootMesh = HighPolyCharacterMeshes.createBoot()
-    private val bootCuff = HighPolyCharacterMeshes.createBootCuff()
-    private val bootSole = HighPolyCharacterMeshes.createBootSole()
-    private val detailedBlade = HighPolyCharacterMeshes.createDetailedDaggerBlade()
-    private val daggerHilt = HighPolyCharacterMeshes.createDaggerHilt()
-    private val daggerGuard = HighPolyCharacterMeshes.createCrossguard()
-    private val daggerSheath = HighPolyCharacterMeshes.createDaggerSheath()
-    private val sheathTip = HighPolyCharacterMeshes.createSheathTip()
+    private val hoodShell by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHoodShell() }
+    private val hoodRim by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHoodRim() }
+    private val hoodLining by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHoodLining() }
+    private val shoulderCowl by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createShoulderCowl() }
+    private val headMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createSculptedHead() }
+    private val hairCap by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHairCap() }
+    private val hairLocks by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHairLocks() }
+    private val torsoMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createTorso() }
+    private val tunicSkirt by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createTunicSkirt() }
+    private val underTunicSkirt by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createUnderTunicSkirt() }
+    private val beltRing by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createBeltRing(rx = 0.144f, rz = 0.104f, tubeH = 0.026f, tubeW = 0.012f) }
+    private val crossStrap by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createBeltRing(rx = 0.150f, rz = 0.109f, tubeH = 0.017f, tubeW = 0.009f) }
+    private val pouchMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createPouch() }
+    private val pouchFlap by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createPouchFlap() }
+    private val shortSleeve by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createShortSleeve() }
+    private val upperArmMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createUpperArm() }
+    private val forearmMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createForearmBracer() }
+    private val forearmStraps by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createForearmStraps() }
+    private val handWrapMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHandWrapMesh() }
+    private val handMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createHandMesh() }
+    private val thighMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createThigh() }
+    private val shinMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createShin() }
+    private val shinStraps by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createShinStraps() }
+    private val bootMesh by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createBoot() }
+    private val bootCuff by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createBootCuff() }
+    private val bootSole by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createBootSole() }
+    private val detailedBlade by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createDetailedDaggerBlade() }
+    private val daggerHilt by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createDaggerHilt() }
+    private val daggerGuard by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createCrossguard() }
+    private val daggerSheath by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createDaggerSheath() }
+    private val sheathTip by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createSheathTip() }
 
     // Dedicated high-poly PS2 Viking Guard meshes matched to turnaround sheet
-    private val vikingHelm = HighPolyCharacterMeshes.createVikingHelm()
-    private val vikingAventail = HighPolyCharacterMeshes.createVikingAventail()
-    private val vikingBeard = HighPolyCharacterMeshes.createVikingBeard()
-    private val vikingHair = HighPolyCharacterMeshes.createVikingHair()
-    private val vikingShield = HighPolyCharacterMeshes.createVikingRoundShield(radius = 0.44f)
-    private val vikingShieldRim = HighPolyCharacterMeshes.createVikingShieldRim(radius = 0.44f)
-    private val vikingShieldBoss = HighPolyCharacterMeshes.createVikingShieldBoss()
-    private val vikingFurMantle = HighPolyCharacterMeshes.createVikingFurMantle()
-    private val vikingScaleShoulder = HighPolyCharacterMeshes.createVikingScaleShoulder()
-    private val vikingLoinApron = HighPolyCharacterMeshes.createVikingLoinApron()
-    private val vikingBrigandinePanel = HighPolyCharacterMeshes.createVikingBrigandinePanel()
-    private val vikingTorso = HighPolyCharacterMeshes.createVikingTorso()
-    private val vikingBroochDisc = HighPolyCharacterMeshes.createDiscMesh(radius = 0.050f, thickness = 0.020f, segs = 16)
-    private val vikingSpearHead = HighPolyCharacterMeshes.createVikingSpearHead()
-    private val vikingHandAxeHead = HighPolyCharacterMeshes.createVikingHandAxeHead()
+    private val vikingHelm by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingHelm() }
+    private val vikingAventail by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingAventail() }
+    private val vikingBeard by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingBeard() }
+    private val vikingHair by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingHair() }
+    private val vikingShield by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingRoundShield(radius = 0.44f) }
+    private val vikingShieldRim by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingShieldRim(radius = 0.44f) }
+    private val vikingShieldBoss by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingShieldBoss() }
+    private val vikingFurMantle by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingFurMantle() }
+    private val vikingScaleShoulder by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingScaleShoulder() }
+    private val vikingLoinApron by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingLoinApron() }
+    private val vikingBrigandinePanel by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingBrigandinePanel() }
+    private val vikingTorso by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingTorso() }
+    private val vikingBroochDisc by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createDiscMesh(radius = 0.050f, thickness = 0.020f, segs = 16) }
+    private val vikingSpearHead by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingSpearHead() }
+    private val vikingHandAxeHead by lazy(LazyThreadSafetyMode.NONE) { HighPolyCharacterMeshes.createVikingHandAxeHead() }
 
-    private val jointSphere = MeshFactory.createSphere(stacks = 6, slices = 8, insideOut = false)
-    private val detailSphere = MeshFactory.createSphere(stacks = 4, slices = 6, insideOut = false)
+    private val jointSphere by lazy(LazyThreadSafetyMode.NONE) { MeshFactory.createSphere(stacks = 6, slices = 8, insideOut = false) }
+    private val detailSphere by lazy(LazyThreadSafetyMode.NONE) { MeshFactory.createSphere(stacks = 4, slices = 6, insideOut = false) }
 
-    val playerTriangleCount: Int = glbPlayerModel?.triangleCount ?: run {
+    val playerTriangleCount: Int = (glbPlayerModel?.triangleCount?.let {
+        it + (glbDaggerModel?.triangleCount ?: 0) * 2
+    }) ?: run {
         val core = (hoodShell.vertexCount + hoodRim.vertexCount + hoodLining.vertexCount +
             shoulderCowl.vertexCount + headMesh.vertexCount + hairCap.vertexCount +
             hairLocks.vertexCount + torsoMesh.vertexCount + tunicSkirt.vertexCount +
@@ -163,6 +166,11 @@ class PlayerMeshRenderer(
     private val colDustTie = floatArrayOf(0.36f, 0.24f, 0.14f, 1f)
     private val noEmissive = floatArrayOf(0f, 0f, 0f)
     private val daggerEmissive = floatArrayOf(0.10f, 0.11f, 0.15f)
+    private val glbDaggerEmissive = floatArrayOf(0.055f, 0.060f, 0.072f)
+    private val glbDaggerTint = FloatArray(4)
+    private val playerWorldMat = FloatArray(16)
+    private val propBaseMat = FloatArray(16)
+    private val propDrawMat = FloatArray(16)
     private val bombSparkEmissive = floatArrayOf(1.0f, 0.56f, 0.12f)
     private val guardStunEmissive = floatArrayOf(0.88f, 0.76f, 0.44f)
     private val guardRedEmissive = floatArrayOf(0.95f, 0.16f, 0.12f)
@@ -1669,61 +1677,201 @@ class PlayerMeshRenderer(
 
             PlayerActionState.BACK_JUMP -> {
                 val p = engine.backJumpProgress.coerceIn(0f, 1f)
-                val arc = sin(p * Math.PI.toFloat()).coerceIn(0f, 1f)
-                if (engine.backJumpIsShadowDash) {
-                    // Locked-on shadow evade: low, razor-fast backward dash keeping eyes locked on enemy
-                    tHipY = lerp(0.76f, 0.58f, arc)
-                    tHipYaw = 14f
-                    tTorsoPitch = lerp(18f, 34f, arc)
-                    tTorsoYaw = -12f
-                    tHeadPitch = lerp(-12f, -26f, arc)
-                    tHeadYaw = 6f
-                    tLLegSwing = lerp(28f, 44f, arc)
-                    tLKneeBend = lerp(38f, 76f, arc)
-                    tLFootPitch = -16f
-                    tRLegSwing = lerp(-18f, -34f, arc)
-                    tRKneeBend = lerp(32f, 52f, arc)
-                    tRFootPitch = 18f
-                    tLLegSpread = 6f
-                    tRLegSpread = -6f
-                    tLArmPitch = lerp(36f, 58f, arc)
-                    tRArmPitch = lerp(-14f, -36f, arc)
-                    tLArmSpread = 22f
-                    tRArmSpread = -28f
-                    tLElbowBend = 72f
-                    tRElbowBend = 42f
-                    tSkirtFlare = 1.24f + arc * 0.16f
-                    tSkirtPitch = -14f - arc * 14f
-                    tCowlBob = -0.012f
-                    tSheathRock = -6f * arc
-                    blendSpeed = 28f
-                } else {
-                    // Standard small agile back-hop
-                    tHipY = lerp(0.81f, 0.72f, arc)
-                    tHipYaw = 6f
-                    tTorsoPitch = lerp(12f, 22f, arc)
-                    tTorsoYaw = -4f
-                    tHeadPitch = lerp(-8f, -15f, arc)
-                    tLLegSwing = lerp(20f, 38f, arc)
-                    tLKneeBend = lerp(26f, 66f, arc)
-                    tLFootPitch = -14f
-                    tRLegSwing = lerp(-10f, -22f, arc)
-                    tRKneeBend = lerp(22f, 46f, arc)
-                    tRFootPitch = 12f
-                    tLLegSpread = 4.5f
-                    tRLegSpread = -4.5f
-                    tLArmPitch = lerp(22f, 42f, arc)
-                    tRArmPitch = lerp(10f, -16f, arc)
-                    tLArmSpread = 20f
-                    tRArmSpread = -22f
-                    tLElbowBend = 48f
-                    tRElbowBend = 40f
-                    tSkirtFlare = 1.14f + arc * 0.10f
-                    tSkirtPitch = -6f - arc * 10f
-                    tCowlBob = -0.005f
-                    tSheathRock = -3f * arc
-                    blendSpeed = 22f
+                fun sm(x: Float): Float {
+                    val c = x.coerceIn(0f, 1f)
+                    return c * c * (3f - 2f * c)
                 }
+                // 5-frame Ultra-Low Back-Jump Evasion (01. Coil -> 02. Low Take-off -> 03. Ultra-Low Apex -> 04. Descent -> 05. Touchdown)
+                val stops   = floatArrayOf(0.00f, 0.16f, 0.38f, 0.62f, 0.84f, 1.00f)
+                val kfHipY  = floatArrayOf(0.62f, 0.72f, 0.76f, 0.71f, 0.56f, 0.60f)
+                val kfTPit  = floatArrayOf( 26f,   28f,   36f,   30f,   32f,   24f)
+                val kfTYaw  = floatArrayOf( -8f,  -12f,  -14f,  -10f,  -6f,   -4f)
+                val kfHPit  = floatArrayOf(-20f,  -22f,  -28f,  -22f,  -24f,  -18f)
+                val kfLSw   = floatArrayOf( 38f,   54f,   62f,   46f,   42f,   32f)
+                val kfLKn   = floatArrayOf( 76f,   88f,  114f,   86f,   82f,   64f)
+                val kfLFoot = floatArrayOf(-18f,  -16f,  -24f,  -18f,  -16f,  -14f)
+                val kfRSw   = floatArrayOf(-18f,  -28f,   24f,  -12f,  -18f,  -14f)
+                val kfRKn   = floatArrayOf( 46f,   36f,   96f,   68f,   58f,   44f)
+                val kfRFoot = floatArrayOf( 16f,   24f,  -12f,   14f,   18f,   14f)
+                val kfLArmP = floatArrayOf( 32f,   44f,   46f,   38f,   42f,   28f)
+                val kfLArmS = floatArrayOf( 22f,   26f,   34f,   28f,   24f,   18f)
+                val kfLElb  = floatArrayOf( 66f,   42f,   36f,   44f,   48f,   52f)
+                val kfRArmP = floatArrayOf(-16f,  -36f,  -46f,  -32f,  -22f,  -12f)
+                val kfRArmS = floatArrayOf(-22f,  -30f,  -38f,  -28f,  -24f,  -18f)
+                val kfRElb  = floatArrayOf( 44f,   34f,   24f,   32f,   42f,   44f)
+                var idx = 0
+                while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                val k = sm((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f))
+
+                tHipY = lerp(kfHipY[idx], kfHipY[idx + 1], k)
+                tHipYaw = if (engine.backJumpIsShadowDash) 10f else 5f
+                tTorsoPitch = lerp(kfTPit[idx], kfTPit[idx + 1], k)
+                tTorsoYaw = lerp(kfTYaw[idx], kfTYaw[idx + 1], k)
+                tHeadPitch = lerp(kfHPit[idx], kfHPit[idx + 1], k)
+                tHeadYaw = 6f
+                tLLegSwing = lerp(kfLSw[idx], kfLSw[idx + 1], k)
+                tLKneeBend = lerp(kfLKn[idx], kfLKn[idx + 1], k)
+                tLFootPitch = lerp(kfLFoot[idx], kfLFoot[idx + 1], k)
+                tRLegSwing = lerp(kfRSw[idx], kfRSw[idx + 1], k)
+                tRKneeBend = lerp(kfRKn[idx], kfRKn[idx + 1], k)
+                tRFootPitch = lerp(kfRFoot[idx], kfRFoot[idx + 1], k)
+                tLLegSpread = 5.5f
+                tRLegSpread = -5.5f
+                tLArmPitch = lerp(kfLArmP[idx], kfLArmP[idx + 1], k)
+                tLArmSpread = lerp(kfLArmS[idx], kfLArmS[idx + 1], k)
+                tLElbowBend = lerp(kfLElb[idx], kfLElb[idx + 1], k)
+                tRArmPitch = lerp(kfRArmP[idx], kfRArmP[idx + 1], k)
+                tRArmSpread = lerp(kfRArmS[idx], kfRArmS[idx + 1], k)
+                tRElbowBend = lerp(kfRElb[idx], kfRElb[idx + 1], k)
+                val arc = sin(p * Math.PI.toFloat()).coerceIn(0f, 1f)
+                tSkirtFlare = 1.18f + arc * 0.16f
+                tSkirtPitch = -10f - arc * 14f
+                tCowlBob = -0.010f
+                tSheathRock = -5f * arc
+                blendSpeed = 28f
+            }
+
+            PlayerActionState.SIDE_DODGE -> {
+                val p = engine.backJumpProgress.coerceIn(0f, 1f)
+                val arc = sin(p * Math.PI.toFloat()).coerceIn(0f, 1f)
+                val sign = if (engine.dodgeDirection == DodgeDirection.RIGHT) 1f else -1f
+                // Low banked combat sidestep: eyes stay locked forward on target while body cuts laterally
+                tHipY = lerp(0.72f, 0.54f, arc)
+                tHipYaw = sign * 24f * arc
+                tHipRoll = -sign * 14f * arc
+                tTorsoPitch = lerp(18f, 30f, arc)
+                tTorsoYaw = -sign * 18f * arc
+                tTorsoRoll = -sign * 18f * arc
+                tHeadPitch = lerp(-12f, -20f, arc)
+                tHeadYaw = sign * 12f * arc
+                tLLegSwing = if (sign > 0f) lerp(12f, 42f, arc) else lerp(16f, -14f, arc)
+                tLKneeBend = if (sign > 0f) lerp(36f, 86f, arc) else lerp(32f, 54f, arc)
+                tRLegSwing = if (sign > 0f) lerp(16f, -14f, arc) else lerp(12f, 42f, arc)
+                tRKneeBend = if (sign > 0f) lerp(32f, 54f, arc) else lerp(36f, 86f, arc)
+                tLLegSpread = if (sign > 0f) 18f * arc + 5f else 6f
+                tRLegSpread = if (sign > 0f) -6f else -(18f * arc + 5f)
+                tLFootPitch = -14f * arc
+                tRFootPitch = -14f * arc
+                tLArmPitch = lerp(24f, 46f, arc)
+                tLArmSpread = 24f + arc * 14f
+                tLElbowBend = 68f
+                tRArmPitch = lerp(18f, -18f, arc)
+                tRArmSpread = -(24f + arc * 14f)
+                tRElbowBend = 56f
+                tSkirtFlare = 1.22f + arc * 0.14f
+                tSkirtPitch = -10f - arc * 10f
+                tCowlBob = -0.012f
+                tSheathRock = sign * 6f * arc
+                blendSpeed = 30f
+            }
+
+            PlayerActionState.GATHER_DUST -> {
+                val p = engine.gatherDustProgress.coerceIn(0f, 1f)
+                fun sm(x: Float): Float {
+                    val c = x.coerceIn(0f, 1f)
+                    return c * c * (3f - 2f * c)
+                }
+                // 0.3s rapid crouch scoop: drop low, sweep right hand across dirt/sand, rise into loaded coil
+                val stops   = floatArrayOf(0.00f, 0.42f, 0.72f, 1.00f)
+                val kfHipY  = floatArrayOf(0.64f, 0.43f, 0.46f, 0.66f)
+                val kfTPit  = floatArrayOf( 24f,   52f,   46f,   22f)
+                val kfTYaw  = floatArrayOf( -8f,  -28f,   12f,  -16f)
+                val kfHPit  = floatArrayOf(-16f,  -30f,  -28f,  -18f)
+                val kfLSw   = floatArrayOf( 46f,   74f,   70f,   42f)
+                val kfLKn   = floatArrayOf( 74f,  102f,   98f,   64f)
+                val kfRSw   = floatArrayOf(-18f,  -34f,  -28f,  -16f)
+                val kfRKn   = floatArrayOf( 64f,  112f,  106f,   52f)
+                val kfRArmP = floatArrayOf( 24f,   92f,   78f,   48f)
+                val kfRArmS = floatArrayOf(-16f,  -28f,  -14f,  -30f)
+                val kfRElb  = floatArrayOf( 48f,   14f,   32f,   84f)
+                val kfLArmP = floatArrayOf( 30f,   54f,   46f,   26f)
+                val kfLArmS = floatArrayOf( 18f,   24f,   22f,   20f)
+                val kfLElb  = floatArrayOf( 58f,   42f,   48f,   54f)
+                var idx = 0
+                while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                val k = sm((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f))
+
+                tHipY = lerp(kfHipY[idx], kfHipY[idx + 1], k)
+                tTorsoPitch = lerp(kfTPit[idx], kfTPit[idx + 1], k)
+                tTorsoYaw = lerp(kfTYaw[idx], kfTYaw[idx + 1], k)
+                tHeadPitch = lerp(kfHPit[idx], kfHPit[idx + 1], k)
+                tHeadYaw = -tTorsoYaw * 0.65f
+                tLLegSwing = lerp(kfLSw[idx], kfLSw[idx + 1], k)
+                tLKneeBend = lerp(kfLKn[idx], kfLKn[idx + 1], k)
+                tLFootPitch = -18f
+                tRLegSwing = lerp(kfRSw[idx], kfRSw[idx + 1], k)
+                tRKneeBend = lerp(kfRKn[idx], kfRKn[idx + 1], k)
+                tRFootPitch = 22f
+                tLLegSpread = 8f
+                tRLegSpread = -8f
+                tRArmPitch = lerp(kfRArmP[idx], kfRArmP[idx + 1], k)
+                tRArmSpread = lerp(kfRArmS[idx], kfRArmS[idx + 1], k)
+                tRElbowBend = lerp(kfRElb[idx], kfRElb[idx + 1], k)
+                tLArmPitch = lerp(kfLArmP[idx], kfLArmP[idx + 1], k)
+                tLArmSpread = lerp(kfLArmS[idx], kfLArmS[idx + 1], k)
+                tLElbowBend = lerp(kfLElb[idx], kfLElb[idx + 1], k)
+                tSkirtFlare = 1.18f
+                tSkirtPitch = 8f
+                tCowlBob = -0.012f
+                blendSpeed = 34f
+            }
+
+            PlayerActionState.DUST_THROW -> {
+                val p = engine.dustThrowActionProgress.coerceIn(0f, 1f)
+                fun sm(x: Float): Float {
+                    val c = x.coerceIn(0f, 1f)
+                    return c * c * (3f - 2f * c)
+                }
+                // 4-Step Combat Dust Throw matching concept sheet:
+                // 01. Wind-up & Coil (0.00..0.24) -> 02. Forward Lunge / Release (0.24..0.52)
+                // -> 03. Dust Cloud Spread (0.52..0.72) -> 04. Low Braced Impact/Follow-through (0.72..1.00)
+                val stops   = floatArrayOf(0.00f, 0.24f, 0.46f, 0.68f, 0.88f, 1.00f)
+                val kfHipY  = floatArrayOf(0.76f, 0.66f, 0.72f, 0.56f, 0.48f, 0.64f)
+                val kfTPit  = floatArrayOf( 14f,   18f,   28f,   38f,   46f,   24f)
+                val kfTYaw  = floatArrayOf(-20f,  -40f,   28f,   24f,   14f,    4f)
+                val kfHPit  = floatArrayOf(-10f,  -12f,  -20f,  -28f,  -34f,  -16f)
+                val kfLSw   = floatArrayOf( 24f,   36f,   48f,   64f,   74f,   40f)
+                val kfLKn   = floatArrayOf( 34f,   56f,   58f,   82f,   96f,   54f)
+                val kfLFoot = floatArrayOf(-10f,  -18f,  -14f,  -20f,  -22f,  -12f)
+                val kfRSw   = floatArrayOf(-18f,  -30f,  -38f,  -32f,  -24f,  -14f)
+                val kfRKn   = floatArrayOf( 28f,   42f,   34f,   68f,  104f,   38f)
+                val kfRFoot = floatArrayOf(  8f,   16f,   24f,   22f,   26f,   10f)
+                val kfRArmP = floatArrayOf( 46f,   84f,   96f,   82f,  -26f,    8f)
+                val kfRArmS = floatArrayOf(-30f,  -50f,   -6f,   -4f,  -26f,  -18f)
+                val kfRElb  = floatArrayOf( 68f,  104f,    8f,   14f,   42f,   36f)
+                val kfLArmP = floatArrayOf( 28f,   36f,  -24f,   54f,   78f,   34f)
+                val kfLArmS = floatArrayOf( 26f,   36f,   28f,   22f,   16f,   18f)
+                val kfLElb  = floatArrayOf( 44f,   32f,   42f,   28f,   12f,   36f)
+                val kfFlatL = floatArrayOf(0.1f,  0.1f,  0.2f,  0.6f,  1.0f,  0.2f)
+                var idx = 0
+                while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                val k = sm((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f))
+
+                tHipY = lerp(kfHipY[idx], kfHipY[idx + 1], k)
+                tTorsoPitch = lerp(kfTPit[idx], kfTPit[idx + 1], k)
+                tTorsoYaw = lerp(kfTYaw[idx], kfTYaw[idx + 1], k)
+                tHeadPitch = lerp(kfHPit[idx], kfHPit[idx + 1], k)
+                tHeadYaw = -tTorsoYaw * 0.72f
+                tLLegSwing = lerp(kfLSw[idx], kfLSw[idx + 1], k)
+                tLKneeBend = lerp(kfLKn[idx], kfLKn[idx + 1], k)
+                tLFootPitch = lerp(kfLFoot[idx], kfLFoot[idx + 1], k)
+                tRLegSwing = lerp(kfRSw[idx], kfRSw[idx + 1], k)
+                tRKneeBend = lerp(kfRKn[idx], kfRKn[idx + 1], k)
+                tRFootPitch = lerp(kfRFoot[idx], kfRFoot[idx + 1], k)
+                tLLegSpread = 9f
+                tRLegSpread = -9f
+                tRArmPitch = lerp(kfRArmP[idx], kfRArmP[idx + 1], k)
+                tRArmSpread = lerp(kfRArmS[idx], kfRArmS[idx + 1], k)
+                tRElbowBend = lerp(kfRElb[idx], kfRElb[idx + 1], k)
+                tLArmPitch = lerp(kfLArmP[idx], kfLArmP[idx + 1], k)
+                tLArmSpread = lerp(kfLArmS[idx], kfLArmS[idx + 1], k)
+                tLElbowBend = lerp(kfLElb[idx], kfLElb[idx + 1], k)
+                tLHandFlat = lerp(kfFlatL[idx], kfFlatL[idx + 1], k)
+                tSkirtFlare = 1.22f
+                tSkirtPitch = 10f
+                tCowlBob = -0.012f
+                tSheathRock = -tTorsoYaw * 0.14f
+                blendSpeed = if (engine.dustThrowIsEnhanced) 38f else 28f
             }
 
             PlayerActionState.WALL_LEAN -> {
@@ -2094,7 +2242,10 @@ class PlayerMeshRenderer(
             state != PlayerActionState.HELL_SWEEP &&
             state != PlayerActionState.SPIN_KICK &&
             state != PlayerActionState.FINISHER &&
-            state != PlayerActionState.BACK_JUMP
+            state != PlayerActionState.BACK_JUMP &&
+            state != PlayerActionState.SIDE_DODGE &&
+            state != PlayerActionState.GATHER_DUST &&
+            state != PlayerActionState.DUST_THROW
         ) {
             val f = (1f - engine.dustThrowAnim).coerceIn(0f, 1f)
             if (engine.dustThrowCrouched) {
@@ -2170,7 +2321,10 @@ class PlayerMeshRenderer(
             state != PlayerActionState.HELL_SWEEP &&
             state != PlayerActionState.SPIN_KICK &&
             state != PlayerActionState.FINISHER &&
-            state != PlayerActionState.BACK_JUMP
+            state != PlayerActionState.BACK_JUMP &&
+            state != PlayerActionState.SIDE_DODGE &&
+            state != PlayerActionState.GATHER_DUST &&
+            state != PlayerActionState.DUST_THROW
         ) {
             fun smooth(x: Float): Float {
                 val c = x.coerceIn(0f, 1f)
@@ -2280,7 +2434,10 @@ class PlayerMeshRenderer(
             state != PlayerActionState.HELL_SWEEP &&
             state != PlayerActionState.SPIN_KICK &&
             state != PlayerActionState.FINISHER &&
-            state != PlayerActionState.BACK_JUMP
+            state != PlayerActionState.BACK_JUMP &&
+            state != PlayerActionState.SIDE_DODGE &&
+            state != PlayerActionState.GATHER_DUST &&
+            state != PlayerActionState.DUST_THROW
         ) {
             tHipZ -= frontTuck * 0.14f
             tTorsoPitch = lerp(tTorsoPitch, minOf(tTorsoPitch, 14f), frontTuck * 0.72f)
@@ -2397,9 +2554,20 @@ class PlayerMeshRenderer(
             Matrix.translateM(modelMat, 0, engine.playerPos.x, engine.playerPos.y + engine.finisherLeapY, engine.playerPos.z)
             Matrix.rotateM(modelMat, 0, engine.playerYaw + engine.hellSweepSpinYaw + engine.spinKickSpinYaw, 0f, 1f, 0f)
             Matrix.scaleM(modelMat, 0, PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE)
+            System.arraycopy(modelMat, 0, playerWorldMat, 0, 16)
             shaders.setCullFace(false)
             glb.drawLit(shaders, modelMat, vpMatrix, mvpMat, activeShadowMul, tintedColor)
             shaders.setCullFace(true)
+
+            val rightFreeForDust = holdDustBag || state == PlayerActionState.GATHER_DUST || state == PlayerActionState.DUST_THROW
+            drawGlbPlayerDaggers(
+                shaders = shaders,
+                vpMatrix = vpMatrix,
+                glb = glb,
+                leftDrawn = weaponsDrawn,
+                rightDrawn = weaponsDrawn && !rightFreeForDust,
+                shadowMul = activeShadowMul
+            )
             activeShadowMul = 1f
             return
         }
@@ -2485,14 +2653,172 @@ class PlayerMeshRenderer(
         }
 
         // ---- Short-Sleeved Arms + Khaki Fingerless Arm/Hand Wraps + Bare Fingers ----
+        val rightFreeForDust = holdDustBag || state == PlayerActionState.GATHER_DUST || state == PlayerActionState.DUST_THROW
         drawArm(shaders, vpMatrix, side = 1f, shoulderPitch = lArmPitch, shoulderSpread = lArmSpread, shoulderYaw = lArmYaw, elbowBend = lElbowBend, handFlat = lHandFlatWall, holdDagger = weaponsDrawn, reverseGrip = false, holdDustBag = false)
-        drawArm(shaders, vpMatrix, side = -1f, shoulderPitch = rArmPitch, shoulderSpread = rArmSpread, shoulderYaw = rArmYaw, elbowBend = rElbowBend, handFlat = rHandFlatWall, holdDagger = weaponsDrawn && !holdDustBag, reverseGrip = true, holdDustBag = holdDustBag)
+        drawArm(shaders, vpMatrix, side = -1f, shoulderPitch = rArmPitch, shoulderSpread = rArmSpread, shoulderYaw = rArmYaw, elbowBend = rElbowBend, handFlat = rHandFlatWall, holdDagger = weaponsDrawn && !rightFreeForDust, reverseGrip = true, holdDustBag = holdDustBag)
         pop()
 
         // ---- Trousers (#5A4E44) + 28.5cm Cuffed Knee-High Cross-Laced Boots (#443832) ----
         drawLeg(shaders, vpMatrix, side = 1f, hipPitch = lLegSwing, hipSpread = lLegSpread, kneeBend = lKneeBend, footPitch = lFootPitch, footRoll = lFootRoll)
         drawLeg(shaders, vpMatrix, side = -1f, hipPitch = rLegSwing, hipSpread = rLegSpread, kneeBend = rKneeBend, footPitch = rFootPitch, footRoll = rFootRoll)
         activeShadowMul = 1f
+    }
+
+    /**
+     * Draws both X-crossed lower-back dagger scabbards (matching the concept back view)
+     * plus the uploaded `daggers.glb` models either nested inside the crossed back sheaths
+     * or gripped in reverse grip in the left/right hands when unsheathed.
+     */
+    private fun drawGlbPlayerDaggers(
+        shaders: GlShaders,
+        vpMatrix: FloatArray,
+        glb: GlbPlayerModel,
+        leftDrawn: Boolean,
+        rightDrawn: Boolean,
+        shadowMul: Float
+    ) {
+        val daggerScale = 0.42f
+        val dTint = glbDaggerTint
+        dTint[0] = 1.95f * shadowMul
+        dTint[1] = 1.95f * shadowMul
+        dTint[2] = 2.04f * shadowMul
+        dTint[3] = 1f
+
+        val glbDagger = glbDaggerModel
+
+        // 1. Crossed lower-back X leather scabbards locked to the animated torso matrix
+        Matrix.multiplyMM(propBaseMat, 0, playerWorldMat, 0, glb.torsoLocalMat, 0)
+        // Dagger A (inner): hilt up-left (+X,+Y), sheath & tip down-right (-X,-Y)
+        drawGlbBackSheathAndDagger(
+            shaders = shaders,
+            vpMatrix = vpMatrix,
+            localZ = -0.156f,
+            crossDeg = -38f,
+            daggerScale = daggerScale,
+            sheathed = !leftDrawn,
+            glbDagger = glbDagger,
+            dTint = dTint
+        )
+        // Dagger B (outer): hilt up-right (-X,+Y), sheath & tip down-left (+X,-Y)
+        drawGlbBackSheathAndDagger(
+            shaders = shaders,
+            vpMatrix = vpMatrix,
+            localZ = -0.178f,
+            crossDeg = 38f,
+            daggerScale = daggerScale,
+            sheathed = !rightDrawn,
+            glbDagger = glbDagger,
+            dTint = dTint
+        )
+
+        // Small leather X-cross belt binding strap right at the scabbard intersection
+        sp = 0
+        System.arraycopy(propBaseMat, 0, modelMat, 0, 16)
+        drawPart(
+            shaders, vpMatrix, boxMesh, colBelt,
+            tx = 0f, ty = -0.025f, tz = -0.168f,
+            sx = 0.088f, sy = 0.044f, sz = 0.036f,
+            texId = leatherTex, texStrength = 0.85f, specular = 0.24f
+        )
+
+        // 2. Unsheathed daggers held in reverse grip (blade sweeping back along outer forearm)
+        if (leftDrawn) {
+            Matrix.multiplyMM(propBaseMat, 0, playerWorldMat, 0, glb.leftForearmLocalMat, 0)
+            drawGlbHeldReverseGripDagger(
+                shaders = shaders,
+                vpMatrix = vpMatrix,
+                side = 1f,
+                daggerScale = daggerScale,
+                glbDagger = glbDagger,
+                dTint = dTint
+            )
+        }
+        if (rightDrawn) {
+            Matrix.multiplyMM(propBaseMat, 0, playerWorldMat, 0, glb.rightForearmLocalMat, 0)
+            drawGlbHeldReverseGripDagger(
+                shaders = shaders,
+                vpMatrix = vpMatrix,
+                side = -1f,
+                daggerScale = daggerScale,
+                glbDagger = glbDagger,
+                dTint = dTint
+            )
+        }
+    }
+
+    private fun drawGlbBackSheathAndDagger(
+        shaders: GlShaders,
+        vpMatrix: FloatArray,
+        localZ: Float,
+        crossDeg: Float,
+        daggerScale: Float,
+        sheathed: Boolean,
+        glbDagger: GlbPropModel?,
+        dTint: FloatArray
+    ) {
+        // Common sheath/dagger X-cross frame centered on lower back (y=-0.025 relative to torso pivot)
+        sp = 0
+        System.arraycopy(propBaseMat, 0, modelMat, 0, 16)
+        Matrix.translateM(modelMat, 0, 0f, -0.025f, localZ)
+        Matrix.rotateM(modelMat, 0, crossDeg, 0f, 0f, 1f)
+        Matrix.rotateM(modelMat, 0, -90f, 1f, 0f, 0f)
+        // Shift grip upward along dagger +Z so blade crosspoint sits cleanly at the belt X center
+        Matrix.translateM(modelMat, 0, 0f, 0f, 0.145f)
+
+        // Leather scabbard + metal throat collar + chape tip covering the -Z blade
+        push()
+        Matrix.translateM(modelMat, 0, 0f, 0f, -0.072f)
+        Matrix.rotateM(modelMat, 0, 180f, 0f, 1f, 0f)
+        Matrix.scaleM(modelMat, 0, 0.90f, 0.88f, 0.69f)
+        drawPart(shaders, vpMatrix, daggerSheath, colSheath, texId = leatherTex, texStrength = 0.88f, uvX = 1.5f, uvY = 2.5f, specular = 0.28f)
+        drawPart(shaders, vpMatrix, boxMesh, colDaggerMetal, tz = 0.012f, sx = 0.094f, sy = 0.048f, sz = 0.026f, specular = 0.78f)
+        drawPart(shaders, vpMatrix, sheathTip, colDaggerMetal, specular = 0.84f)
+        pop()
+
+        if (sheathed) {
+            if (glbDagger != null) {
+                System.arraycopy(modelMat, 0, propDrawMat, 0, 16)
+                Matrix.scaleM(propDrawMat, 0, daggerScale, daggerScale, daggerScale)
+                shaders.setCullFace(false)
+                glbDagger.drawLit(shaders, propDrawMat, vpMatrix, mvpMat, dTint, glbDaggerEmissive, 0.88f)
+                shaders.setCullFace(true)
+            } else {
+                drawPart(shaders, vpMatrix, daggerGuard, colDaggerMetal, tz = -0.074f, specular = 0.78f)
+                drawPart(shaders, vpMatrix, daggerHilt, colBelt, tz = -0.070f, texId = leatherTex, texStrength = 0.75f, specular = 0.24f)
+                drawPart(shaders, vpMatrix, detailSphere, colDaggerMetal, tz = 0.068f, sx = 0.040f, sy = 0.040f, sz = 0.040f, specular = 0.80f)
+            }
+        }
+    }
+
+    private fun drawGlbHeldReverseGripDagger(
+        shaders: GlShaders,
+        vpMatrix: FloatArray,
+        side: Float,
+        daggerScale: Float,
+        glbDagger: GlbPropModel?,
+        dTint: FloatArray
+    ) {
+        System.arraycopy(propBaseMat, 0, propDrawMat, 0, 16)
+        // Measured player fist palm offset relative to elbow pivot (±0.206, 0.880, -0.020)
+        Matrix.translateM(propDrawMat, 0, side * 0.014f, -0.212f, 0.018f)
+        // Reverse grip: blade tip sweeps back along outer/pinky side of forearm (+Y), pommel forward out of fist (-Y)
+        Matrix.rotateM(propDrawMat, 0, -side * 16f, 0f, 0f, 1f)
+        Matrix.rotateM(propDrawMat, 0, -12f, 1f, 0f, 0f)
+        Matrix.rotateM(propDrawMat, 0, 90f, 0f, 1f, 0f)
+        Matrix.rotateM(propDrawMat, 0, 90f, 1f, 0f, 0f)
+
+        if (glbDagger != null) {
+            Matrix.scaleM(propDrawMat, 0, daggerScale, daggerScale, daggerScale)
+            shaders.setCullFace(false)
+            glbDagger.drawLit(shaders, propDrawMat, vpMatrix, mvpMat, dTint, glbDaggerEmissive, 0.90f)
+            shaders.setCullFace(true)
+        } else {
+            sp = 0
+            System.arraycopy(propDrawMat, 0, modelMat, 0, 16)
+            drawPart(shaders, vpMatrix, daggerHilt, colBelt, texId = leatherTex, texStrength = 0.72f, specular = 0.24f)
+            drawPart(shaders, vpMatrix, daggerGuard, colDaggerMetal, tz = -0.075f, specular = 0.78f)
+            drawPart(shaders, vpMatrix, detailedBlade, colSteel, tz = -0.10f, emissive = daggerEmissive, specular = 0.92f)
+        }
     }
 
     /**
@@ -2878,6 +3204,34 @@ class PlayerMeshRenderer(
                         tLKn = lerp(kfLKn[idx], kfLKn[idx + 1], u)
                         tRSw = lerp(kfRSw[idx], kfRSw[idx + 1], u)
                         tRKn = lerp(kfRKn[idx], kfRKn[idx + 1], u)
+                    } else if (guard.evadeTimer > 0f) {
+                        // Alert guard sidestepping a telegraphed 1s Dust Throw
+                        val ef = sin((guard.evadeTimer / GameEngine.GUARD_EVADE_DURATION).coerceIn(0f, 1f) * Math.PI.toFloat())
+                        poseBlendSpeed = 24f
+                        tTPitch = 8f * ef
+                        tTRoll = 14f * ef
+                        tHeadY = -12f * ef
+                        tLSw = 24f * ef; tLKn = 38f * ef
+                        tRSw = -16f * ef; tRKn = 26f * ef
+                    } else if (guard.dustBlindedTimer > 0f) {
+                        // Step 04 Concept Art: Dust-blinded guard reels back with both hands covering eyes/helm
+                        val sway = sin(lastAnimTime * 7.5f)
+                        val flinch = sin(lastAnimTime * 11.5f)
+                        poseBlendSpeed = 18f
+                        tTPitch = -14f + sway * 4f
+                        tTRoll = sway * 7f
+                        tTYaw = flinch * 10f
+                        tHeadP = -18f + sway * 4f
+                        tHeadY = flinch * 18f
+                        tHipZ = -0.06f
+                        tLSw = 18f; tLKn = 28f
+                        tRSw = -16f; tRKn = 24f
+                        tLArmP = 116f; tLArmSpr = 14f; tLArmYaw = 18f; tLElb = 104f
+                        tRArmP = 112f; tRArmSpr = -16f; tRArmYaw = -16f; tRElb = 98f
+                        if (!spearGone) {
+                            tSpearPitch = -22f
+                            tSpearRoll = -68f
+                        }
                     } else if (guard.stunTimer > 0f) {
                         tTRoll = sin(guard.stunTimer * 14f) * 6f
                         tTPitch = 10f
@@ -3131,7 +3485,15 @@ class PlayerMeshRenderer(
                         gSkirtSwing = 2f
                     }
                     GuardKickReactState.NONE -> {
-                        if (guard.stunTimer > 0f) {
+                        if (guard.dustBlindedTimer > 0f) {
+                            val sway = sin(lastAnimTime * 7.5f)
+                            gBodyPitch = -14f
+                            gBodyRoll = sway * 7f
+                            gHeadPitch = -16f
+                            gHeadYaw = sin(lastAnimTime * 11.5f) * 18f
+                            gLArmSwing = 112f; gLArmSpread = 14f; gLElbow = 102f
+                            gRArmSwing = 108f; gRArmSpread = -16f; gRElbow = 96f
+                        } else if (guard.stunTimer > 0f) {
                             gBodyRoll = sin(guard.stunTimer * 14f) * 6f
                             gBodyPitch = 8f
                         }

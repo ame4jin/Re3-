@@ -391,6 +391,32 @@ object StealthIcons {
         }
     }
 
+    val DustThrow: ImageVector by lazy {
+        vec("DustThrow") {
+            path(fill = fill) {
+                // Open thrusting hand on bottom-left casting billowing sand arcs forward
+                moveTo(3.2f, 16.5f); lineToRelative(3.6f, -2.8f); lineToRelative(2.8f, -0.6f)
+                lineToRelative(1.2f, 1.2f); lineToRelative(-2.4f, 1.5f); lineToRelative(1.6f, 1.1f)
+                lineToRelative(-2.2f, 1.8f); lineToRelative(-3.4f, 0.4f); close()
+                // Sweeping forward dust plume gusts
+                moveTo(11.4f, 11.2f); curveToRelative(2.8f, -2.4f, 6.2f, -3.4f, 9.4f, -3.0f)
+                lineToRelative(-0.5f, 1.8f); curveToRelative(-2.6f, -0.2f, -5.2f, 0.6f, -7.6f, 2.5f); close()
+                moveTo(12.2f, 14.4f); curveToRelative(2.4f, -1.0f, 5.2f, -1.0f, 8.2f, -0.2f)
+                lineToRelative(-0.4f, 1.8f); curveToRelative(-2.4f, -0.6f, -4.6f, -0.6f, -6.8f, 0.2f); close()
+                // Scattered sand motes
+                moveTo(14.5f, 6.2f); curveToRelative(-0.7f, 0f, -1.2f, 0.5f, -1.2f, 1.2f)
+                reflectiveCurveToRelative(0.5f, 1.2f, 1.2f, 1.2f); reflectiveCurveToRelative(1.2f, -0.5f, 1.2f, -1.2f)
+                reflectiveCurveToRelative(-0.5f, -1.2f, -1.2f, -1.2f); close()
+                moveTo(19.2f, 18.0f); curveToRelative(-0.7f, 0f, -1.2f, 0.5f, -1.2f, 1.2f)
+                reflectiveCurveToRelative(0.5f, 1.2f, 1.2f, 1.2f); reflectiveCurveToRelative(1.2f, -0.5f, 1.2f, -1.2f)
+                reflectiveCurveToRelative(-0.5f, -1.2f, -1.2f, -1.2f); close()
+                moveTo(17.8f, 4.2f); curveToRelative(-0.55f, 0f, -1.0f, 0.45f, -1.0f, 1.0f)
+                reflectiveCurveToRelative(0.45f, 1.0f, 1.0f, 1.0f); reflectiveCurveToRelative(1.0f, -0.45f, 1.0f, -1.0f)
+                reflectiveCurveToRelative(-0.45f, -1.0f, -1.0f, -1.0f); close()
+            }
+        }
+    }
+
     private inline fun vec(name: String, block: ImageVector.Builder.() -> Unit): ImageVector {
         return ImageVector.Builder(
             name = name,

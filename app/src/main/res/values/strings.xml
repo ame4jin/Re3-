@@ -23,6 +23,9 @@
     <string name="hud_state_finisher">FINISH</string>
     <string name="hud_state_step">STEP</string>
     <string name="hud_state_back_jump">EVADE</string>
+    <string name="hud_state_side_dodge">DODGE</string>
+    <string name="hud_state_gather_dust">GATHER</string>
+    <string name="hud_state_dust_throw">DUST THROW</string>
     <string name="hud_state_stagger">STAGGER</string>
     <string name="hud_climb_prompt">HOLD RUN • CLIMB</string>
     <string name="hud_vault_prompt">HOLD RUN • VAULT</string>
@@ -47,6 +50,10 @@
     <string name="action_draw">Draw</string>
     <string name="action_sheathe">Sheathe</string>
     <string name="action_dust">Dust</string>
+    <string name="item_dust_bomb">Dust Bomb</string>
+    <string name="item_dust_throw">Dust Throw</string>
+    <string name="action_counter_dust">Counter Dust</string>
+    <string name="action_items_locked">Items Locked</string>
     <string name="action_throw">Throw</string>
     <string name="action_fire">Fire</string>
     <string name="action_sprint">Sprint</string>

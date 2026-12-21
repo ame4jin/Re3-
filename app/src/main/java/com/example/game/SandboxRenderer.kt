@@ -70,6 +70,11 @@ class SandboxRenderer(
     private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? = null
     private var glbPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? = null
     private var glbGuardPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? = null
+    private var glbDaggerPreloadTask: FutureTask<GlbPropModel.ParsedPropData?>? = null
+    private var texUploader: TextureGenerator.IncrementalUploader? = null
+    private var uploadedGlbPlayer: GlbPlayerModel? = null
+    private var uploadedGlbGuard: GlbPlayerModel? = null
+    private var uploadedGlbDagger: GlbPropModel? = null
 
     // Moody overcast dusk stealth atmosphere palette
     private val fogColor = floatArrayOf(0.28f, 0.31f, 0.36f)
@@ -113,6 +118,10 @@ class SandboxRenderer(
         0.08f, -0.10f, 0.58f
     )
 
+    fun startPreloadNow() {
+        startPreloadTasksIfNeeded()
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glEnable(GLES20.GL_CULL_FACE)
@@ -123,9 +132,15 @@ class SandboxRenderer(
         shadersReady = false
         initStage = 0
         assetsReady = false
+        texUploader = null
+        uploadedGlbPlayer = null
+        uploadedGlbGuard = null
+        uploadedGlbDagger = null
         lastTimeNs = System.nanoTime()
+        startPreloadTasksIfNeeded()
     }
 
+    @Synchronized
     private fun startPreloadTasksIfNeeded() {
         if (prewarmTask == null) {
             prewarmTask = TextureGenerator.startPrewarmAsync()
@@ -135,6 +150,9 @@ class SandboxRenderer(
         }
         if (glbGuardPreloadTask == null) {
             glbGuardPreloadTask = GlbPlayerModel.startPreloadAsync(assets, "guard_model.glb")
+        }
+        if (glbDaggerPreloadTask == null) {
+            glbDaggerPreloadTask = GlbPropModel.startPreloadAsync(assets, GlbPropModel.DAGGER_ASSET)
         }
     }
 
@@ -155,15 +173,7 @@ class SandboxRenderer(
         drawSkyDome()
     }
 
-    private fun initializeTexturesAndWorldMeshes() {
-        val bundle = try {
-            val task = prewarmTask
-            prewarmTask = null
-            task?.get() ?: TextureGenerator.buildBitmapBundle()
-        } catch (_: Throwable) {
-            TextureGenerator.buildBitmapBundle()
-        }
-        textures = TextureGenerator.fromBundle(skyTexId, bundle)
+    private fun initializeWorldMeshesOnly() {
         boxMesh = MeshFactory.createUnitBox()
         groundMesh = MeshFactory.createGroundQuad(LevelData.ARENA_HALF_SIZE + 0.6f, uvRepeat = 8f)
         quadMesh = MeshFactory.createGroundQuad(0.5f, uvRepeat = 1f)
@@ -258,22 +268,6 @@ class SandboxRenderer(
     }
 
     private fun initializePlayerRenderer() {
-        val glbModel = try {
-            val parsed = glbPreloadTask?.get()
-            glbPreloadTask = null
-            if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
-        } catch (_: Throwable) {
-            glbPreloadTask = null
-            null
-        }
-        val glbGuard = try {
-            val parsed = glbGuardPreloadTask?.get()
-            glbGuardPreloadTask = null
-            if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
-        } catch (_: Throwable) {
-            glbGuardPreloadTask = null
-            null
-        }
         playerRenderer = PlayerMeshRenderer(
             boxMesh = boxMesh,
             cylMesh = cylMesh,
@@ -288,8 +282,9 @@ class SandboxRenderer(
             vikingShieldTex = textures.vikingShieldTex,
             vikingBrigandineTex = textures.vikingBrigandineTex,
             vikingFaceTex = textures.vikingFaceTex,
-            glbPlayerModel = glbModel,
-            glbGuardModel = glbGuard
+            glbPlayerModel = uploadedGlbPlayer,
+            glbGuardModel = uploadedGlbGuard,
+            glbDaggerModel = uploadedGlbDagger
         )
         engine.playerTriangleCount = playerRenderer.playerTriangleCount
         engine.dummyTriangleCount = playerRenderer.dummyTriangleCount
@@ -308,8 +303,8 @@ class SandboxRenderer(
         lastTimeNs = nowNs
 
         if (!assetsReady) {
-            if (initialClearFrames < 2) {
-                // Swap two instant clear buffers so ViewRootImpl SurfaceSyncGroup finishes immediately
+            if (initialClearFrames < 5) {
+                // Swap quick clear buffers so initial WMS / SurfaceSyncGroup finishes immediately
                 initialClearFrames++
                 GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
                 return
@@ -327,18 +322,90 @@ class SandboxRenderer(
                         renderSkyOnlyFrame()
                         return
                     }
-                    initializeTexturesAndWorldMeshes()
+                    val bundle = try {
+                        val task = prewarmTask
+                        prewarmTask = null
+                        task?.get() ?: TextureGenerator.buildBitmapBundle()
+                    } catch (_: Throwable) {
+                        TextureGenerator.buildBitmapBundle()
+                    }
+                    texUploader = TextureGenerator.IncrementalUploader(skyTexId, bundle)
                     initStage = 1
                     renderSkyOnlyFrame()
                     return
                 }
                 1 -> {
-                    if (glbPreloadTask?.isDone == false || glbGuardPreloadTask?.isDone == false) {
+                    val doneTex = texUploader?.uploadNextBatch(4)
+                    if (doneTex == null) {
                         renderSkyOnlyFrame()
                         return
                     }
-                    initializePlayerRenderer()
+                    textures = doneTex
+                    texUploader = null
                     initStage = 2
+                    renderSkyOnlyFrame()
+                    return
+                }
+                2 -> {
+                    initializeWorldMeshesOnly()
+                    initStage = 3
+                    renderSkyOnlyFrame()
+                    return
+                }
+                3 -> {
+                    if (glbPreloadTask?.isDone == false) {
+                        renderSkyOnlyFrame()
+                        return
+                    }
+                    uploadedGlbPlayer = try {
+                        val parsed = glbPreloadTask?.get()
+                        glbPreloadTask = null
+                        if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
+                    } catch (_: Throwable) {
+                        glbPreloadTask = null
+                        null
+                    }
+                    initStage = 4
+                    renderSkyOnlyFrame()
+                    return
+                }
+                4 -> {
+                    if (glbGuardPreloadTask?.isDone == false) {
+                        renderSkyOnlyFrame()
+                        return
+                    }
+                    uploadedGlbGuard = try {
+                        val parsed = glbGuardPreloadTask?.get()
+                        glbGuardPreloadTask = null
+                        if (parsed != null) GlbPlayerModel.fromParsed(parsed) else null
+                    } catch (_: Throwable) {
+                        glbGuardPreloadTask = null
+                        null
+                    }
+                    initStage = 5
+                    renderSkyOnlyFrame()
+                    return
+                }
+                5 -> {
+                    if (glbDaggerPreloadTask?.isDone == false) {
+                        renderSkyOnlyFrame()
+                        return
+                    }
+                    uploadedGlbDagger = try {
+                        val parsed = glbDaggerPreloadTask?.get()
+                        glbDaggerPreloadTask = null
+                        if (parsed != null) GlbPropModel.fromParsed(parsed) else null
+                    } catch (_: Throwable) {
+                        glbDaggerPreloadTask = null
+                        null
+                    }
+                    initStage = 6
+                    renderSkyOnlyFrame()
+                    return
+                }
+                else -> {
+                    initializePlayerRenderer()
+                    initStage = 7
                 }
             }
         }
@@ -429,6 +496,9 @@ class SandboxRenderer(
         drawHellSweepShadowAtmosphere()
         drawSpinKickShadowFx()
         drawBackJumpShadowFx()
+        drawGatherDustFx()
+        drawDustThrowConeFx()
+        drawGuardBlindedFx()
         drawGuardShieldBreakFx()
         drawFinisherShadowFx()
         drawHellSweepSlamDust()
@@ -1947,11 +2017,12 @@ class SandboxRenderer(
         }
     }
 
-    /** Shadowy evade dash wisps and afterimage streak during locked-on combat back-jump. */
+    /** Shadowy evade dash wisps, afterimage streaks, and golden Perfect Dodge flash. */
     private fun drawBackJumpShadowFx() {
         val dashing = engine.isBackJumping && engine.backJumpIsShadowDash
         val afterTimer = engine.backJumpAftermathTimer
-        if (!dashing && (!engine.backJumpIsShadowDash || afterTimer <= 0f)) return
+        val perfectFlash = engine.perfectDodgeFlashTimer
+        if (!dashing && (!engine.backJumpIsShadowDash || afterTimer <= 0f) && perfectFlash <= 0f) return
 
         shaders.useUnlit()
         val px = engine.playerPos.x
@@ -1962,14 +2033,53 @@ class SandboxRenderer(
         val rightX = -fwdZ
         val rightZ = fwdX
 
+        if (perfectFlash > 0f) {
+            val pf = (perfectFlash / 0.50f).coerceIn(0f, 1f)
+            val pu = 1f - pf
+            shaders.bindTexture0(textures.shadowBurstTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
+            val ringSz = 0.85f + kotlin.math.sqrt(pu) * 1.45f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.86f, 0.42f, pf * 0.92f)
+            drawBillboardQuad(px, py + 0.88f, pz, ringSz, ringSz, rollDeg = pu * 48f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.97f, 0.86f, pf * pf * 0.85f)
+            drawBillboardQuad(px, py + 0.88f, pz, ringSz * 0.62f, ringSz * 0.62f, rollDeg = -pu * 34f)
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+
+            // Crisp golden sparks radiating on Perfect Dodge timing
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.88f, 0.48f, pf * 0.92f)
+            for (s in 0 until 8) {
+                val ang = engine.playerYaw + s * 45f + pu * 26f
+                val dist = 0.22f + pu * 1.05f
+                val lift = 0.68f + sin(pu * Math.PI.toFloat()) * (0.28f + (s % 2) * 0.20f)
+                val sz = 0.028f + pf * 0.022f
+                modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+                modelMat[12] = px + sinDeg(ang) * dist
+                modelMat[13] = py + lift
+                modelMat[14] = pz + cosDeg(ang) * dist
+                modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                lowSphereMesh.drawUnlit(shaders)
+            }
+        }
+
         if (dashing) {
             val p = engine.backJumpProgress.coerceIn(0f, 1f)
             val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+            val goldTint = engine.isPerfectDodge
             if (p < 0.48f) {
                 val f = 1f - (p / 0.48f)
                 shaders.bindTexture0(textures.shadowBurstTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.07f, 0.10f, 0.85f * f)
+                if (goldTint) {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.92f, 0.78f, 0.42f, 0.78f * f)
+                } else {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.07f, 0.10f, 0.85f * f)
+                }
                 val bSz = 0.78f + (1f - f) * 0.92f
                 drawBillboardQuad(px + fwdX * 0.55f, py + 0.52f, pz + fwdZ * 0.55f, bSz, bSz, rollDeg = p * 36f)
             }
@@ -1983,7 +2093,11 @@ class SandboxRenderer(
                 val wy = py + 0.18f + (k % 4) * 0.25f
                 val sz = 0.42f + (1f - frac) * 0.26f
                 val alpha = (0.48f - frac * 0.26f) * env
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, alpha.coerceIn(0f, 1f))
+                if (goldTint && k % 2 == 0) {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.95f, 0.82f, 0.46f, (alpha * 0.85f).coerceIn(0f, 1f))
+                } else {
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, alpha.coerceIn(0f, 1f))
+                }
                 drawBillboardQuad(
                     px + fwdX * forwardTrail + rightX * lat,
                     wy,
@@ -2012,6 +2126,181 @@ class SandboxRenderer(
                     sz, sz,
                     rollDeg = k * 54f + rise * 42f
                 )
+            }
+        }
+    }
+
+    /** Rising swirl of sand and golden motes while crouching to scoop dust after a Perfect Dodge. */
+    private fun drawGatherDustFx() {
+        if (!engine.isGatheringDust) return
+        val p = engine.gatherDustProgress.coerceIn(0f, 1f)
+        val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+        shaders.useUnlit()
+        val px = engine.playerPos.x
+        val py = engine.playerPos.y
+        val pz = engine.playerPos.z
+        val fwdX = sinDeg(engine.playerYaw)
+        val fwdZ = cosDeg(engine.playerYaw)
+        val rightX = -fwdZ
+        val rightZ = fwdX
+        val scoopX = px + fwdX * 0.32f + rightX * 0.18f
+        val scoopZ = pz + fwdZ * 0.32f + rightZ * 0.18f
+
+        shaders.bindTexture0(textures.shadowWispTex)
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+        for (i in 0 until 5) {
+            val frac = i / 4f
+            val spiral = p * 220f + i * 72f
+            val rad = (1f - p * 0.72f) * (0.36f + frac * 0.26f)
+            val wy = py + 0.08f + p * 0.56f + (i % 2) * 0.08f
+            val sz = 0.24f + (1f - p) * 0.14f
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.74f, 0.44f, 0.46f * env)
+            drawBillboardQuad(
+                scoopX + sinDeg(spiral) * rad,
+                wy,
+                scoopZ + cosDeg(spiral) * rad,
+                sz, sz,
+                rollDeg = spiral
+            )
+        }
+
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        for (i in 0 until 8) {
+            val ang = i * 45f - p * 180f
+            val rad = (1f - p * 0.65f) * (0.48f - (i % 3) * 0.10f)
+            val wy = py + 0.06f + p * (0.46f + (i % 3) * 0.12f)
+            val sz = 0.028f + (i % 2) * 0.012f
+            if (i % 3 == 0) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.88f, 0.48f, 0.88f * env)
+            } else {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.84f, 0.72f, 0.48f, 0.82f * env)
+            }
+            modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+            modelMat[12] = scoopX + sinDeg(ang) * rad
+            modelMat[13] = wy
+            modelMat[14] = scoopZ + cosDeg(ang) * rad
+            modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            lowSphereMesh.drawUnlit(shaders)
+        }
+    }
+
+    /** 2.0m directional sand-spray cone and billowing wisps for Dust Throw (normal & enhanced). */
+    private fun drawDustThrowConeFx() {
+        val timer = engine.dustThrowSplashTimer
+        if (timer <= 0f) return
+        val maxDur = if (engine.dustThrowSplashEnhanced) 0.80f else 0.72f
+        val f = (timer / maxDur).coerceIn(0f, 1f)
+        val u = 1f - f
+        val origin = engine.dustThrowSplashPos
+        val yaw = engine.dustThrowSplashYaw
+        val enhanced = engine.dustThrowSplashEnhanced
+
+        shaders.useUnlit()
+        // Billowing forward sand-cloud wisps expanding up to ~2.0m range
+        shaders.bindTexture0(textures.shadowWispTex)
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+        val puffs = if (enhanced) 9 else 7
+        for (k in 0 until puffs) {
+            val frac = k.toFloat() / (puffs - 1).coerceAtLeast(1)
+            val spreadDeg = (frac - 0.5f) * 82f + ((k % 3) - 1) * 8f
+            val dist = (0.35f + (1f - (k % 3) * 0.14f) * GameEngine.DUST_THROW_RANGE * 0.88f) * (0.25f + u * 0.85f)
+            val wx = origin.x + sinDeg(yaw + spreadDeg) * dist
+            val wz = origin.z + cosDeg(yaw + spreadDeg) * dist
+            val wy = origin.y + 0.08f + u * (0.34f + (k % 3) * 0.14f)
+            val sz = (0.42f + u * 0.52f) * if (enhanced) 1.15f else 1.0f
+            val alpha = f * f * (0.56f - (k % 3) * 0.08f)
+            if (enhanced && k % 2 == 0) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.84f, 0.52f, alpha.coerceIn(0f, 1f))
+            } else {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.82f, 0.72f, 0.52f, alpha.coerceIn(0f, 1f))
+            }
+            drawBillboardQuad(wx, wy, wz, sz, sz * 0.84f, rollDeg = k * 37f + u * 70f)
+        }
+
+        // Tumbling sand grains flying through the 2.0m forward cone
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        val grains = if (enhanced) 22 else 16
+        for (i in 0 until grains) {
+            val fan = ((i.toFloat() / (grains - 1).coerceAtLeast(1)) - 0.5f) * 96f
+            val speedScale = 0.52f + (i % 4) * 0.16f
+            val dist = (0.22f + u * GameEngine.DUST_THROW_RANGE * speedScale).coerceAtMost(GameEngine.DUST_THROW_RANGE + 0.18f)
+            val arcY = (0.04f + (i % 5) * 0.09f) * sin(u * Math.PI.toFloat() * 0.88f) + (i % 3 - 1) * 0.08f
+            val sz = 0.024f + (i % 3) * 0.010f
+            if (enhanced && i % 4 == 0) {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.90f, 0.54f, f * 0.92f)
+            } else {
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.75f, 0.52f, f * 0.88f)
+            }
+            modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+            modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+            modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+            modelMat[12] = origin.x + sinDeg(yaw + fan) * dist
+            modelMat[13] = (origin.y + arcY).coerceAtLeast(engine.playerPos.y + 0.05f)
+            modelMat[14] = origin.z + cosDeg(yaw + fan) * dist
+            modelMat[15] = 1f
+            Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+            GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+            lowSphereMesh.drawUnlit(shaders)
+        }
+    }
+
+    /** Swirling chalk-sand haze around the head of guards blinded by Dust Throw. */
+    private fun drawGuardBlindedFx() {
+        var anyBlinded = false
+        for (gi in engine.guards.indices) {
+            val g = engine.guards[gi]
+            if (g.fallState == GuardFallState.STANDING && g.dustBlindedTimer > 0f) {
+                anyBlinded = true
+                break
+            }
+        }
+        if (!anyBlinded) return
+
+        shaders.useUnlit()
+        for (gi in engine.guards.indices) {
+            val g = engine.guards[gi]
+            if (g.fallState != GuardFallState.STANDING || g.dustBlindedTimer <= 0f) continue
+            val fade = (g.dustBlindedTimer / 0.45f).coerceIn(0f, 1f)
+            val hx = g.pos.x
+            val hy = g.pos.y + 1.62f
+            val hz = g.pos.z
+
+            shaders.bindTexture0(textures.shadowWispTex)
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
+            for (k in 0 until 3) {
+                val ang = engine.worldTime * 190f + k * 120f + gi * 33f
+                val rad = 0.24f + (k % 2) * 0.06f
+                val wy = hy + sin(engine.worldTime * 4f + k) * 0.06f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.86f, 0.76f, 0.56f, 0.42f * fade)
+                drawBillboardQuad(
+                    hx + sinDeg(ang) * rad,
+                    wy,
+                    hz + cosDeg(ang) * rad,
+                    0.34f, 0.30f,
+                    rollDeg = ang
+                )
+            }
+
+            GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+            GLES20.glUniform4f(shaders.unlitColorLoc, 0.94f, 0.84f, 0.58f, 0.86f * fade)
+            for (k in 0 until 5) {
+                val ang = -engine.worldTime * 240f + k * 72f + gi * 17f
+                val rad = 0.28f + (k % 2) * 0.07f
+                val sz = 0.024f
+                modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
+                modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
+                modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
+                modelMat[12] = hx + sinDeg(ang) * rad
+                modelMat[13] = hy + 0.14f + (k % 2) * 0.08f
+                modelMat[14] = hz + cosDeg(ang) * rad
+                modelMat[15] = 1f
+                Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
+                GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
+                lowSphereMesh.drawUnlit(shaders)
             }
         }
     }

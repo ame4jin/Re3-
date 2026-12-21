@@ -484,57 +484,61 @@ class PlayerMeshRenderer(
                 }
             }
 
-            // === TRUE HUMAN CROUCH STANCE & 8-FRAME PROWL (matched to 4-view reference sheet & ankle bones) ===
+            // === COMPACT MGS3-STYLE TACTICAL CROUCH (tight stance, zero back-foot drag) ===
             PlayerActionState.CROUCH_IDLE -> {
-                val breath = sin(t * 2.1f)
-                // Wide balanced human crouch: ~24° lean, upright alert gaze, hips nearly square
-                tHipYaw = -5f
-                tHipRoll = 0.8f
+                val breath = sin(t * 1.9f)
+                // Coiled athletic crouch: 24° forward torso, level gaze (-17° head), feet tucked close under center of mass
+                tHipYaw = -4f
+                tHipRoll = 0f
                 tHipZ = 0f
-                tTorsoPitch = 24f + breath * 1.0f
+                tTorsoPitch = 24f + breath * 0.7f
                 tTorsoYaw = 4f
-                tTorsoRoll = -0.8f
-                tHeadPitch = -21f - breath * 0.7f
-                tHeadYaw = 2f + sin(t * 0.65f) * 6f
+                tTorsoRoll = 0f
+                tHeadPitch = -17f - breath * 0.4f
+                tHeadYaw = 2f + sin(t * 0.55f) * 5f
 
-                // Both thighs bend forward/down like a real human crouch (back knee tucked under torso, NOT a lunge!)
-                // Front (Left) boot flat on sole; Back (Right) boot on ball of foot with gentle heel lift
-                tLLegSwing = 60f
-                tLKneeBend = 72f
-                tLFootPitch = -12f
-                tLLegSpread = 8.0f
-                tRLegSwing = 24f
-                tRKneeBend = 78f
-                tRFootPitch = 40f
-                tRLegSpread = -8.0f
+                // FK-solved compact MGS3 stance (ankleZ: L=+0.229m, R=-0.196m -> 0.425m total split, down from 0.701m):
+                // Front (L): bent under chest (74° thigh, 90° knee), boot flat on sole (drop=0.479m)
+                // Back  (R): knee bent deeply right below hip (22° thigh, 108° knee, 26° toe pitch), ankle tucked under hip (drop=0.464m)
+                tLLegSwing = 74f
+                tLKneeBend = 90f
+                tLFootPitch = -16f
+                tLLegSpread = 2.4f
+                tRLegSwing = 22f
+                tRKneeBend = 108f
+                tRFootPitch = -60f
+                tRLegSpread = -2.6f
                 crouchLFootTilt = 0f
-                crouchRFootTilt = 12f
+                crouchRFootTilt = 26f
 
                 val lDrop = 0.33f * cosDeg(tLLegSwing) + 0.32f * cosDeg(tLLegSwing - tLKneeBend) + 0.080f
                 val rDrop = 0.33f * cosDeg(tRLegSwing) + 0.32f * cosDeg(tRLegSwing - tRKneeBend) +
                     (0.080f * cosDeg(crouchRFootTilt) + 0.145f * sinDeg(crouchRFootTilt))
-                tHipY = (maxOf(lDrop, rDrop) + breath * 0.004f).coerceIn(0.52f, 0.68f)
+                tHipY = (maxOf(lDrop, rDrop) + breath * 0.002f).coerceIn(0.45f, 0.52f)
 
-                // Left arm hangs forward-down outside thigh; Right arm bent out at elbow with forearm tucked inward to hip/dagger
-                tLArmPitch = 40f + breath * 1.0f
-                tLArmSpread = 24f
+                // True GLB FK arm angles (world forward = (armP - 8) - torsoP):
+                // Left arm forward over/outside front knee (world +18° upper arm, relaxed elbow bend)
+                // Right arm hangs down naturally near right hip/thigh (world -2° upper arm)
+                tLArmPitch = 50f + breath * 0.7f
+                tLArmSpread = 15f
                 tLArmYaw = 6f
-                tLElbowBend = 38f
-                tRArmPitch = 4f - breath * 0.8f
-                tRArmSpread = -20f
-                tRArmYaw = -16f
-                tRElbowBend = 64f
+                tLElbowBend = 72f + breath * 0.7f
+                tRArmPitch = 30f - breath * 0.6f
+                tRArmSpread = -14f
+                tRArmYaw = -6f
+                tRElbowBend = 52f + breath * 0.6f
 
-                tSkirtFlare = 1.08f
-                tSkirtPitch = 6f
-                tCowlBob = breath * 0.003f
-                tSheathRock = breath * 0.5f
+                tSkirtFlare = 1.10f
+                tSkirtPitch = 7f
+                tCowlBob = -0.015f + breath * 0.002f
+                tSheathRock = breath * 0.4f
                 blendSpeed = 14f
             }
 
             PlayerActionState.CROUCH_WALK -> {
-                // 8-frame human crouching stealth walk cycle anchored to the 4-view reference sheet:
-                // 1: Planted Crouch -> 2: Low Load -> 3: Passing -> 4: Forward Step -> 5..8 Mirror
+                // Glide-tuned 8-frame MGS3 crouch walk:
+                // Back foot stays tucked beneath the hip (never trails past -0.196m), max split 0.425m,
+                // and hip height glides cleanly between 0.479m and 0.500m (only 2.1cm vertical bob).
                 val twoPi = (Math.PI * 2.0).toFloat()
                 val phase = (((wc % twoPi) + twoPi) % twoPi) / twoPi * 8f
                 val k0 = phase.toInt().coerceIn(0, 7)
@@ -542,21 +546,21 @@ class PlayerMeshRenderer(
                 val rawF = phase - k0
                 val f = rawF * rawF * (3f - 2f * rawF)
 
-                //                         F1     F2     F3     F4     F5     F6     F7     F8
-                val kfLSwing = floatArrayOf( 58f,   68f,   42f,   52f,   22f,   30f,    8f,   -4f)
-                val kfLKnee  = floatArrayOf( 68f,   86f,   52f,   40f,   74f,   90f,   64f,   48f)
-                val kfLFootT = floatArrayOf(  0f,    0f,    0f,   -8f,   12f,   14f,   18f,   20f)
-                val kfRSwing = floatArrayOf( 22f,   30f,    8f,   -4f,   58f,   68f,   42f,   52f)
-                val kfRKnee  = floatArrayOf( 74f,   90f,   64f,   48f,   68f,   86f,   52f,   40f)
-                val kfRFootT = floatArrayOf( 12f,   14f,   18f,   20f,    0f,    0f,    0f,   -8f)
-                val kfTorsoP = floatArrayOf( 24f,   28f,   21f,   22f,   24f,   28f,   21f,   22f)
-                val kfHeadP  = floatArrayOf(-21f,  -25f,  -19f,  -19f,  -21f,  -25f,  -19f,  -19f)
-                val kfHipYaw = floatArrayOf( -4f,   -4f,   -2f,   -5f,    4f,    4f,    2f,    5f)
-                val kfHipRol = floatArrayOf(  1.2f,  2.0f,  0.8f,  1.2f, -1.2f, -2.0f, -0.8f, -1.2f)
-                val kfLArmP  = floatArrayOf( 40f,   46f,   36f,   38f,   36f,   42f,   34f,   36f)
-                val kfLElb   = floatArrayOf( 38f,   42f,   36f,   38f,   36f,   40f,   34f,   36f)
-                val kfRArmP  = floatArrayOf(  4f,    8f,    2f,    4f,    6f,   10f,    4f,    6f)
-                val kfRElb   = floatArrayOf( 68f,   70f,   64f,   66f,   70f,   72f,   66f,   68f)
+                //                         F0(L plant) F1(L load) F2(pass) F3(R reach) F4(R plant) F5(R load) F6(pass) F7(L reach)
+                val kfLSwing = floatArrayOf( 74f,        62f,     46f,     30f,        22f,        34f,     54f,      68f)
+                val kfLKnee  = floatArrayOf( 90f,       102f,    106f,    104f,       108f,       106f,    106f,      92f)
+                val kfLFootT = floatArrayOf(  0f,         2f,     10f,     20f,        26f,        16f,      6f,      -4f)
+                val kfRSwing = floatArrayOf( 22f,        34f,     54f,     68f,        74f,        62f,     46f,      30f)
+                val kfRKnee  = floatArrayOf(108f,       106f,    106f,     92f,        90f,       102f,    106f,     104f)
+                val kfRFootT = floatArrayOf( 26f,        16f,      6f,     -4f,         0f,         2f,     10f,      20f)
+                val kfTorsoP = floatArrayOf( 24f,        25f,     23f,     23f,        24f,        25f,     23f,      23f)
+                val kfHeadP  = floatArrayOf(-17f,       -18f,    -16f,    -16f,       -17f,       -18f,    -16f,     -16f)
+                val kfHipYaw = floatArrayOf( -4f,        -3f,      0f,      3f,         4f,         3f,      0f,      -3f)
+                // True FK arm sway around the coiled pose (always forward-poised, never behind back)
+                val kfLArmP  = floatArrayOf( 30f,        29f,     38f,     46f,        50f,        52f,     42f,      34f)
+                val kfLElb   = floatArrayOf( 50f,        48f,     58f,     68f,        72f,        74f,     62f,      54f)
+                val kfRArmP  = floatArrayOf( 50f,        52f,     42f,     34f,        30f,        29f,     38f,      46f)
+                val kfRElb   = floatArrayOf( 72f,        74f,     62f,     54f,        50f,        48f,     58f,      68f)
 
                 tLLegSwing = lerp(kfLSwing[k0], kfLSwing[k1], f)
                 tLKneeBend = lerp(kfLKnee[k0], kfLKnee[k1], f)
@@ -566,16 +570,16 @@ class PlayerMeshRenderer(
                 crouchRFootTilt = lerp(kfRFootT[k0], kfRFootT[k1], f)
                 tLFootPitch = (tLLegSwing - tLKneeBend) + crouchLFootTilt
                 tRFootPitch = (tRLegSwing - tRKneeBend) + crouchRFootTilt
-                tLLegSpread = 8.0f
-                tRLegSpread = -8.0f
+                tLLegSpread = 2.6f
+                tRLegSpread = -2.6f
 
                 tTorsoPitch = lerp(kfTorsoP[k0], kfTorsoP[k1], f)
                 tHeadPitch = lerp(kfHeadP[k0], kfHeadP[k1], f)
                 tHipYaw = lerp(kfHipYaw[k0], kfHipYaw[k1], f)
-                tTorsoYaw = -tHipYaw * 0.8f
-                tHipRoll = lerp(kfHipRol[k0], kfHipRol[k1], f)
-                tTorsoRoll = -tHipRoll * 0.85f
-                tHeadYaw = -tTorsoYaw * 0.5f
+                tTorsoYaw = -tHipYaw * 0.85f
+                tHipRoll = 0f
+                tTorsoRoll = 0f
+                tHeadYaw = -tTorsoYaw * 0.55f
                 tHipZ = 0f
 
                 val lAnkDrop = if (crouchLFootTilt >= 0f) 0.080f * cosDeg(crouchLFootTilt) + 0.145f * sinDeg(crouchLFootTilt)
@@ -584,22 +588,22 @@ class PlayerMeshRenderer(
                                else 0.080f * cosDeg(-crouchRFootTilt) + 0.066f * sinDeg(-crouchRFootTilt)
                 val lDrop = 0.33f * cosDeg(tLLegSwing) + 0.32f * cosDeg(tLLegSwing - tLKneeBend) + lAnkDrop
                 val rDrop = 0.33f * cosDeg(tRLegSwing) + 0.32f * cosDeg(tRLegSwing - tRKneeBend) + rAnkDrop
-                tHipY = maxOf(lDrop, rDrop).coerceIn(0.50f, 0.68f)
+                tHipY = maxOf(lDrop, rDrop).coerceIn(0.45f, 0.53f)
 
                 tLArmPitch = lerp(kfLArmP[k0], kfLArmP[k1], f)
                 tLElbowBend = lerp(kfLElb[k0], kfLElb[k1], f)
                 tRArmPitch = lerp(kfRArmP[k0], kfRArmP[k1], f)
                 tRElbowBend = lerp(kfRElb[k0], kfRElb[k1], f)
-                tLArmSpread = 24f
-                tRArmSpread = -30f
-                tLArmYaw = 6f
-                tRArmYaw = -28f
+                tLArmSpread = 15f
+                tRArmSpread = -15f
+                tLArmYaw = 5f + sin(wc) * 3f
+                tRArmYaw = -5f + sin(wc) * 3f
 
-                tSkirtFlare = 1.08f + abs(sin(wc)) * 0.04f
-                tSkirtPitch = 6f
-                tCowlBob = cos(wc * 2f) * 0.005f
-                tSheathRock = sin(wc) * 2.2f
-                blendSpeed = 15f
+                tSkirtFlare = 1.10f + abs(sin(wc)) * 0.025f
+                tSkirtPitch = 7f
+                tCowlBob = -0.015f + cos(wc * 2f) * 0.002f
+                tSheathRock = sin(wc) * 1.4f
+                blendSpeed = 14f
             }
 
             PlayerActionState.WALK -> {

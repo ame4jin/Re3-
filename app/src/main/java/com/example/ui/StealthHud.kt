@@ -1,8 +1,11 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -272,13 +275,21 @@ fun StealthHud(
                     )
                 }
 
-                // Top-Center: Stealth Visibility Eye Pill
-                StealthIndicatorPill(
-                    stealthLevel = snapshot.stealthLevel,
-                    detectionProgress = snapshot.detectionProgress,
-                    isLowCeiling = snapshot.isLowCeiling,
-                    modifier = Modifier.testTag("stealth_indicator_pill")
-                )
+                // Top-Center: Subtle forged stealth badge (hidden when simply EXPOSED)
+                Box(contentAlignment = Alignment.TopCenter) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = snapshot.stealthLevel != StealthLevel.EXPOSED || snapshot.isLowCeiling,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        StealthIndicatorPill(
+                            stealthLevel = snapshot.stealthLevel,
+                            detectionProgress = snapshot.detectionProgress,
+                            isLowCeiling = snapshot.isLowCeiling,
+                            modifier = Modifier.testTag("stealth_indicator_pill")
+                        )
+                    }
+                }
 
                 // Top-Right: Shoulder Swap, Lock-On, Reset, Settings (with corner filigree plaque)
                 Row(
@@ -555,18 +566,25 @@ private fun StealthIndicatorPill(
         StealthLevel.DETECTED -> StealthDetected
     }
     val accent by animateColorAsState(targetColor, label = "stealth_color")
+    val barHighlight = when (stealthLevel) {
+        StealthLevel.DETECTED -> Color(0xFFFF6E75)
+        StealthLevel.CAUTION -> Color(0xFFF6D273)
+        StealthLevel.HIDDEN -> Color(0xFF66E2AD)
+        StealthLevel.LOW_PROFILE -> Color(0xFF9AC8EA)
+        StealthLevel.EXPOSED -> Color(0xFFF7EFE2)
+    }
     val openness by animateFloatAsState(
         targetValue = when (stealthLevel) {
             StealthLevel.HIDDEN -> 0.14f
-            StealthLevel.LOW_PROFILE -> 0.42f
+            StealthLevel.LOW_PROFILE -> 0.44f
             StealthLevel.EXPOSED -> 0.78f
-            StealthLevel.CAUTION -> 0.92f
+            StealthLevel.CAUTION -> 0.90f
             StealthLevel.DETECTED -> 1.0f
         },
         animationSpec = spring(),
         label = "eye_openness"
     )
-    val label = when {
+    val stateDesc = when {
         isLowCeiling && stealthLevel != StealthLevel.DETECTED -> stringResource(R.string.hud_crouch_locked)
         stealthLevel == StealthLevel.HIDDEN -> stringResource(R.string.hud_stealth_hidden)
         stealthLevel == StealthLevel.LOW_PROFILE -> stringResource(R.string.hud_stealth_shadow)
@@ -574,56 +592,213 @@ private fun StealthIndicatorPill(
         stealthLevel == StealthLevel.CAUTION -> stringResource(R.string.hud_stealth_caution)
         else -> stringResource(R.string.hud_stealth_detected)
     }
+    val alertFrac = detectionProgress.coerceIn(0f, 1f)
+    val eyeAlpha = when (stealthLevel) {
+        StealthLevel.HIDDEN -> 0.68f
+        StealthLevel.LOW_PROFILE -> 0.76f
+        StealthLevel.CAUTION -> 0.90f
+        StealthLevel.DETECTED -> 0.96f
+        StealthLevel.EXPOSED -> 0.65f
+    }
+    val eyePath = remember { Path() }
+    val markPath = remember { Path() }
+    val barPath = remember { Path() }
 
-    Surface(
-        color = CharcoalSurface,
-        shape = RoundedCornerShape(20.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.55f)),
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = modifier
+            .semantics { contentDescription = stateDesc }
+            .padding(top = 2.dp)
+            .drawBehind {
+                // Soft feathered glow wash so the emblem melts directly into the top screen vignette
+                val glowRadius = maxOf(size.width, size.height) * 1.15f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x4D07090D),
+                            accent.copy(alpha = if (stealthLevel == StealthLevel.DETECTED) 0.16f else 0.06f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.48f),
+                        radius = glowRadius
+                    ),
+                    radius = glowRadius,
+                    center = Offset(size.width * 0.5f, size.height * 0.48f)
+                )
+            }
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Subtle flanking wing hairlines blending outward into the dusk gradient
+            Canvas(modifier = Modifier.size(width = 16.dp, height = 2.dp)) {
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, accent.copy(alpha = eyeAlpha * 0.55f))
+                    ),
+                    start = Offset(0f, size.height * 0.5f),
+                    end = Offset(size.width, size.height * 0.5f),
+                    strokeWidth = 1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            // Minimalist diamond-framed stealth eye (symbol only, no box/text)
+            Canvas(modifier = Modifier.size(width = 22.dp, height = 13.dp)) {
+                val w = size.width
+                val h = size.height
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                val halfOpen = (h * 0.44f) * openness
+                eyePath.reset()
+                eyePath.moveTo(1.dp.toPx(), cy)
+                eyePath.quadraticTo(cx, cy - halfOpen * 2f, w - 1.dp.toPx(), cy)
+                eyePath.quadraticTo(cx, cy + halfOpen * 2f, 1.dp.toPx(), cy)
+                eyePath.close()
+                drawPath(
+                    path = eyePath,
+                    color = accent.copy(alpha = eyeAlpha * 0.14f)
+                )
+                drawPath(
+                    path = eyePath,
+                    color = accent.copy(alpha = eyeAlpha),
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+                if (openness > 0.25f) {
+                    val irisR = (1.5f + openness * 1.1f).dp.toPx()
+                    drawCircle(
+                        color = accent.copy(alpha = eyeAlpha),
+                        radius = irisR,
+                        center = Offset(cx, cy)
+                    )
+                    if (stealthLevel == StealthLevel.DETECTED) {
+                        // Sharp inner diamond pupil for detected state
+                        markPath.reset()
+                        markPath.moveTo(cx, cy - irisR * 0.65f)
+                        markPath.lineTo(cx + irisR * 0.45f, cy)
+                        markPath.lineTo(cx, cy + irisR * 0.65f)
+                        markPath.lineTo(cx - irisR * 0.45f, cy)
+                        markPath.close()
+                        drawPath(markPath, color = Color(0xFF1A090B))
+                    }
+                }
+            }
+
+            // State glyph (? for caution, ! for detected) or balanced right hairline (fixed 16.dp keeps eye dead-center)
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier.size(width = 16.dp, height = 13.dp)
             ) {
-                val eyePath = remember { Path() }
-                Canvas(modifier = Modifier.size(width = 24.dp, height = 14.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val cy = h * 0.5f
-                    val halfOpen = (h * 0.46f) * openness
-                    eyePath.reset()
-                    eyePath.moveTo(0f, cy)
-                    eyePath.quadraticTo(w * 0.5f, cy - halfOpen * 2f, w, cy)
-                    eyePath.quadraticTo(w * 0.5f, cy + halfOpen * 2f, 0f, cy)
-                    eyePath.close()
-                    drawPath(eyePath, color = accent, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
-                    if (openness > 0.25f) {
-                        drawCircle(
-                            color = accent,
-                            radius = (2.4f + openness * 1.4f).dp.toPx(),
-                            center = Offset(w * 0.5f, cy)
+                if (stealthLevel == StealthLevel.CAUTION || stealthLevel == StealthLevel.DETECTED) {
+                    Canvas(modifier = Modifier.size(width = 10.dp, height = 13.dp)) {
+                        val cx = size.width * 0.45f
+                        val col = accent.copy(alpha = eyeAlpha)
+                        val sw = 1.6.dp.toPx()
+                        if (stealthLevel == StealthLevel.DETECTED) {
+                            drawLine(
+                                color = col,
+                                start = Offset(cx, 1.5.dp.toPx()),
+                                end = Offset(cx, 8.dp.toPx()),
+                                strokeWidth = sw,
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(
+                                color = col,
+                                radius = 1.1.dp.toPx(),
+                                center = Offset(cx, 11.2.dp.toPx())
+                            )
+                        } else {
+                            markPath.reset()
+                            markPath.moveTo(cx - 2.6.dp.toPx(), 4.2.dp.toPx())
+                            markPath.cubicTo(
+                                cx - 2.4.dp.toPx(), 1.2.dp.toPx(),
+                                cx + 2.8.dp.toPx(), 1.2.dp.toPx(),
+                                cx + 2.6.dp.toPx(), 4.4.dp.toPx()
+                            )
+                            markPath.quadraticTo(
+                                cx + 2.4.dp.toPx(), 6.3.dp.toPx(),
+                                cx, 7.6.dp.toPx()
+                            )
+                            markPath.lineTo(cx, 8.4.dp.toPx())
+                            drawPath(
+                                path = markPath,
+                                color = col,
+                                style = Stroke(width = sw, cap = StrokeCap.Round)
+                            )
+                            drawCircle(
+                                color = col,
+                                radius = 1.05.dp.toPx(),
+                                center = Offset(cx, 11.2.dp.toPx())
+                            )
+                        }
+                    }
+                } else {
+                    Canvas(modifier = Modifier.size(width = 16.dp, height = 2.dp)) {
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                listOf(accent.copy(alpha = eyeAlpha * 0.55f), Color.Transparent)
+                            ),
+                            start = Offset(0f, size.height * 0.5f),
+                            end = Offset(size.width, size.height * 0.5f),
+                            strokeWidth = 1.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
                 }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accent
-                )
             }
-            if (detectionProgress > 0.04f) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Canvas(modifier = Modifier.width(84.dp).height(3.dp)) {
-                    drawRect(color = Color(0x44FFFFFF))
-                    drawRect(
-                        color = accent,
-                        size = Size(size.width * detectionProgress.coerceIn(0f, 1f), size.height)
-                    )
-                }
+        }
+
+        // Low-ceiling lock symbol (tiny ceiling bar + down chevron)
+        if (isLowCeiling && stealthLevel != StealthLevel.DETECTED) {
+            Canvas(modifier = Modifier.size(width = 14.dp, height = 6.dp)) {
+                val col = accent.copy(alpha = 0.72f)
+                val sw = 1.2.dp.toPx()
+                drawLine(
+                    color = col,
+                    start = Offset(1.dp.toPx(), 1.dp.toPx()),
+                    end = Offset(size.width - 1.dp.toPx(), 1.dp.toPx()),
+                    strokeWidth = sw,
+                    cap = StrokeCap.Round
+                )
+                markPath.reset()
+                markPath.moveTo(size.width * 0.5f - 3.dp.toPx(), 3.dp.toPx())
+                markPath.lineTo(size.width * 0.5f, 5.2.dp.toPx())
+                markPath.lineTo(size.width * 0.5f + 3.dp.toPx(), 3.dp.toPx())
+                drawPath(markPath, color = col, style = Stroke(width = sw, cap = StrokeCap.Round))
+            }
+        }
+
+        // Slim hairline detection meter only while alertness is building
+        if (alertFrac > 0.03f) {
+            Canvas(
+                modifier = Modifier
+                    .width(54.dp)
+                    .height(2.5.dp)
+            ) {
+                val bw = size.width
+                val bh = size.height
+                val skew = 2.dp.toPx()
+                barPath.reset()
+                barPath.moveTo(skew, 0f)
+                barPath.lineTo(bw, 0f)
+                barPath.lineTo(bw - skew, bh)
+                barPath.lineTo(0f, bh)
+                barPath.close()
+                drawPath(barPath, color = Color(0x660B0D12))
+                val fillW = (bw - skew) * alertFrac
+                barPath.reset()
+                barPath.moveTo(skew, 0f)
+                barPath.lineTo(skew + fillW, 0f)
+                barPath.lineTo(fillW, bh)
+                barPath.lineTo(0f, bh)
+                barPath.close()
+                drawPath(
+                    path = barPath,
+                    brush = Brush.verticalGradient(listOf(barHighlight, accent.copy(alpha = 0.90f)))
+                )
             }
         }
     }

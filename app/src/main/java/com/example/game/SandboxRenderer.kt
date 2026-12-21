@@ -63,15 +63,13 @@ class SandboxRenderer(
     private var hudAccum = 0f
     private var lastHudSnapshot: HudSnapshot? = null
     private var skyTexId = 0
-    private var firstSkyFrameSwapped = false
+    private var initialClearFrames = 0
     private var initStage = 0
     private var assetsReady = false
-    private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? =
-        TextureGenerator.startPrewarmAsync()
-    private var glbPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? =
-        GlbPlayerModel.startPreloadAsync(assets, "player_model.glb")
-    private var glbGuardPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? =
-        GlbPlayerModel.startPreloadAsync(assets, "guard_model.glb")
+    private var shadersReady = false
+    private var prewarmTask: FutureTask<TextureGenerator.BitmapBundle>? = null
+    private var glbPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? = null
+    private var glbGuardPreloadTask: FutureTask<GlbPlayerModel.ParsedGlbData?>? = null
 
     // Moody overcast dusk stealth atmosphere palette
     private val fogColor = floatArrayOf(0.28f, 0.31f, 0.36f)
@@ -121,19 +119,30 @@ class SandboxRenderer(
         GLES20.glCullFace(GLES20.GL_BACK)
         GLES20.glClearColor(fogColor[0], fogColor[1], fogColor[2], 1f)
 
-        firstSkyFrameSwapped = false
+        initialClearFrames = 0
+        shadersReady = false
         initStage = 0
         assetsReady = false
-        shaders = GlShaders()
-        skyTexId = TextureGenerator.uploadSkyTextureOnly()
-        skySphere = MeshFactory.createSphere(stacks = 12, slices = 20, insideOut = true)
+        lastTimeNs = System.nanoTime()
+    }
+
+    private fun startPreloadTasksIfNeeded() {
         if (prewarmTask == null) {
             prewarmTask = TextureGenerator.startPrewarmAsync()
         }
         if (glbPreloadTask == null) {
-            glbPreloadTask = GlbPlayerModel.startPreloadAsync(assets)
+            glbPreloadTask = GlbPlayerModel.startPreloadAsync(assets, "player_model.glb")
         }
-        lastTimeNs = System.nanoTime()
+        if (glbGuardPreloadTask == null) {
+            glbGuardPreloadTask = GlbPlayerModel.startPreloadAsync(assets, "guard_model.glb")
+        }
+    }
+
+    private fun initializeShadersAndSky() {
+        shaders = GlShaders()
+        skyTexId = TextureGenerator.uploadSkyTextureOnly()
+        skySphere = MeshFactory.createSphere(stacks = 12, slices = 20, insideOut = true)
+        shadersReady = true
     }
 
     private fun renderSkyOnlyFrame() {
@@ -299,15 +308,22 @@ class SandboxRenderer(
         lastTimeNs = nowNs
 
         if (!assetsReady) {
-            if (!firstSkyFrameSwapped) {
-                firstSkyFrameSwapped = true
+            if (initialClearFrames < 2) {
+                // Swap two instant clear buffers so ViewRootImpl SurfaceSyncGroup finishes immediately
+                initialClearFrames++
+                GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+                return
+            }
+            if (!shadersReady) {
+                startPreloadTasksIfNeeded()
+                initializeShadersAndSky()
                 engine.update(0.016f)
                 renderSkyOnlyFrame()
                 return
             }
             when (initStage) {
                 0 -> {
-                    if (prewarmTask?.isDone == false || glbPreloadTask?.isDone == false) {
+                    if (prewarmTask?.isDone == false) {
                         renderSkyOnlyFrame()
                         return
                     }
@@ -317,6 +333,10 @@ class SandboxRenderer(
                     return
                 }
                 1 -> {
+                    if (glbPreloadTask?.isDone == false || glbGuardPreloadTask?.isDone == false) {
+                        renderSkyOnlyFrame()
+                        return
+                    }
                     initializePlayerRenderer()
                     initStage = 2
                 }

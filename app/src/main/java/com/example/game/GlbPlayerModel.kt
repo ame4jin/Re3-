@@ -475,16 +475,16 @@ class GlbPlayerModel private constructor(
         private const val ANKLE_OFFSET_Z = -0.032f
         private const val PIVOT_TORSO_Y = 0.78f
         private const val PIVOT_HEAD_Y = 1.21f
-        private const val PIVOT_SHOULDER_Y = 1.13f
-        private const val PIVOT_ELBOW_Y = 0.86f
+        private const val PIVOT_SHOULDER_Y = 1.10f
+        private const val PIVOT_ELBOW_Y = 0.880f
         private const val PIVOT_GRIP_X = -0.210f
         private const val PIVOT_GRIP_Y = 0.889f
         private const val PIVOT_GRIP_Z = 0.208f
         private const val HIP_OFFSET_X = 0.095f
-        private const val SHOULDER_OFFSET_X = 0.180f
-        private const val SHOULDER_OFFSET_Z = -0.02f
-        private const val ELBOW_OFFSET_X = 0.285f
-        private const val ELBOW_OFFSET_Z = 0.02f
+        private const val SHOULDER_OFFSET_X = 0.200f
+        private const val SHOULDER_OFFSET_Z = -0.038f
+        private const val ELBOW_OFFSET_X = 0.206f
+        private const val ELBOW_OFFSET_Z = -0.020f
 
         fun startPreloadAsync(assets: AssetManager, fileName: String = ASSET_FILENAME): FutureTask<ParsedGlbData?> {
             val task = FutureTask<ParsedGlbData?> {
@@ -842,35 +842,37 @@ class GlbPlayerModel private constructor(
                     continue
                 }
 
-                // Check forward-held daggers & arms (y in 0.62..1.18)
-                val armCutX = 0.195f - 0.030f * ((y - 0.74f) / 0.40f).coerceIn(0f, 1f)
-                val isHeldBlade = z > 0.16f && y in 0.62f..0.80f && ax > 0.04f
-                val armMask = when {
-                    isHeldBlade -> 1f
-                    y in 0.63f..1.18f -> smoothstep(armCutX - 0.025f, armCutX + 0.040f, ax)
-                    else -> 0f
+                // Player arms (measured piecewise gap cut; 0 torn triangles below y=0.98)
+                // Excludes rear hip pouch (z < -0.075, y < 0.85) and rear tunic hem (y < 0.65, z <= -0.03)
+                val isPlayerArm = when {
+                    y < 0.61f || y > 1.15f -> false
+                    y < 0.85f && z < -0.075f -> false
+                    y < 0.65f -> ax > 0.195f && z > -0.03f
+                    y < 0.76f -> ax > 0.184f
+                    y < 0.85f -> ax > 0.180f
+                    y < 0.90f -> ax > 0.165f
+                    y < 0.96f -> ax > 0.150f
+                    y < 1.01f -> ax > 0.145f
+                    else -> ax > 0.165f
                 }
 
-                if (armMask >= 0.55f) {
+                if (isPlayerArm) {
                     val left = x >= 0f
                     val upperBone = if (left) BONE_L_ARM else BONE_R_ARM
                     val foreBone = if (left) BONE_L_FOREARM else BONE_R_FOREARM
-                    if (isHeldBlade) {
-                        bone0[i] = foreBone
-                        bone1[i] = foreBone
-                        weight0[i] = 1f
-                    } else if (y < 0.88f) {
-                        val fW = smoothstep(0.92f, 0.80f, y)
+                    if (y < 0.91f) {
+                        val fW = smoothstep(0.915f, 0.840f, y)
                         bone0[i] = foreBone
                         bone1[i] = upperBone
                         weight0[i] = fW
-                    } else if (armMask < 0.99f && y > 0.98f) {
+                    } else if (y > 0.98f) {
+                        val shW = smoothstep(0.145f, 0.195f, ax)
                         bone0[i] = upperBone
                         bone1[i] = BONE_TORSO
-                        weight0[i] = armMask
+                        weight0[i] = shW
                     } else {
                         bone0[i] = upperBone
-                        bone1[i] = foreBone
+                        bone1[i] = upperBone
                         weight0[i] = 1f
                     }
                     continue

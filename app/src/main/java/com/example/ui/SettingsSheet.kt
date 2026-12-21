@@ -1,9 +1,7 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,11 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -186,67 +180,6 @@ fun SettingsOverlay(
                     testTag = "toggle_invert_y"
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = Color(0x288B94A3))
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Character reference sheet card using the attached image
-                Text(
-                    text = stringResource(R.string.settings_reference_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BrassPrimary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.settings_reference_desc, playerTriangleCount, dummyTriangleCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MistText
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Image(
-                    painter = painterResource(id = R.drawable.character_reference),
-                    contentDescription = stringResource(R.string.cd_character_reference),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1.38f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.settings_running_ref_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BrassPrimary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Image(
-                    painter = painterResource(id = R.drawable.running_reference),
-                    contentDescription = stringResource(R.string.cd_running_reference),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1.25f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.settings_wall_ref_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = BrassPrimary
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Image(
-                    painter = painterResource(id = R.drawable.wall_lean_reference),
-                    contentDescription = stringResource(R.string.cd_wall_reference),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(0.95f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(1.dp, SlateBorder, RoundedCornerShape(12.dp))
-                )
                 Spacer(modifier = Modifier.height(4.dp))
             }
         }

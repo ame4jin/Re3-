@@ -282,8 +282,8 @@ class GameEngine {
         const val GUARD_SPEAR_HP_DAMAGE = 25f
         const val GUARD_SPEAR_BALANCE_DAMAGE = 25f
         const val BALANCE_STAGGER_DURATION = 4.5f
-        const val BALANCE_REGEN_DELAY = 1.6f
-        const val BALANCE_REGEN_RATE = 10f
+        const val BALANCE_REGEN_DELAY = 2.0f
+        const val BALANCE_REGEN_RATE = 6.0f
         const val FINISHER_RANGE = 3.60f
         const val FINISHER_DURATION = 1.48f
         const val FINISHER_IMPACT_T = 0.60f
@@ -3738,12 +3738,16 @@ class GameEngine {
             if (g.stunTimer > 0f) {
                 g.stunTimer = (g.stunTimer - dt).coerceAtLeast(0f)
             }
-            if (g.stunTimer <= 0f && g.isBalanceBroken) {
+            if (g.stunTimer <= 0f && g.isBalanceBroken && g.fallState == GuardFallState.STANDING) {
                 g.isBalanceBroken = false
             }
             if (g.balanceRegenDelay > 0f) {
                 g.balanceRegenDelay = (g.balanceRegenDelay - dt).coerceAtLeast(0f)
-            } else if (g.fallState == GuardFallState.STANDING && !g.isBalanceBroken && g.balance < GUARD_MAX_BALANCE) {
+            } else if (
+                !g.isBalanceBroken &&
+                g.balance < GUARD_MAX_BALANCE &&
+                (g.fallState == GuardFallState.STANDING || (g.fallState == GuardFallState.KNOCKED_DOWN && g.balance > 0f))
+            ) {
                 g.balance = (g.balance + BALANCE_REGEN_RATE * dt).coerceAtMost(GUARD_MAX_BALANCE)
             }
             if (g.shieldBreakTimer > 0f) {
@@ -3793,7 +3797,12 @@ class GameEngine {
                     }
                     GuardFallState.KNOCKED_DOWN -> {
                         g.fallAnimProgress = 1f
-                        if (g.fallTimer >= GUARD_DOWN_DURATION) {
+                        if (
+                            activeFinisherGuard !== g &&
+                            g.fallTimer >= GUARD_DOWN_DURATION &&
+                            !g.isBalanceBroken &&
+                            g.balance > 0f
+                        ) {
                             g.fallState = GuardFallState.GETTING_UP
                             g.fallTimer = 0f
                             g.fallAnimProgress = 0f

@@ -521,9 +521,9 @@ class PlayerMeshRenderer(
                 tLArmYaw = 6f
                 tLElbowBend = 38f
                 tRArmPitch = 4f - breath * 0.8f
-                tRArmSpread = -30f
-                tRArmYaw = -28f
-                tRElbowBend = 68f
+                tRArmSpread = -20f
+                tRArmYaw = -16f
+                tRElbowBend = 64f
 
                 tSkirtFlare = 1.08f
                 tSkirtPitch = 6f

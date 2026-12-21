@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,14 +61,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -231,14 +237,16 @@ fun StealthHud(
 
                 Column(verticalArrangement = Arrangement.spacedBy(if (compactWidth) 5.dp else 8.dp)) {
 
-                    // Player HP & Balance bars anchored cleanly top-left
+                    // Player HP & Balance ornate bar switching crest between unsheathed (blade) and sheathed (empty)
                     PlayerVitalBars(
                         hp = snapshot.playerHp,
                         maxHp = snapshot.playerMaxHp,
                         balance = snapshot.playerBalance,
                         maxBalance = snapshot.playerMaxBalance,
                         staggered = snapshot.playerStaggered,
+                        weaponsDrawn = bladesOut,
                         compact = compactWidth,
+                        onToggleWeapons = onToggleWeapons,
                         modifier = Modifier.testTag("player_vital_bars")
                     )
 
@@ -368,82 +376,6 @@ fun StealthHud(
                             text = stringResource(R.string.hud_dust_cancel),
                             style = MaterialTheme.typography.labelLarge,
                             color = aimAccent
-                        )
-                    }
-                }
-            } else if (snapshot.contextPrompt != ContextPrompt.NONE) {
-                // Context Climb/Vault/Cover/Dash/Turn/Sweep hint chip floating gently near lower center
-                val promptAccent = when (snapshot.contextPrompt) {
-                    ContextPrompt.COVER, ContextPrompt.CORNER_TURN -> BrassPrimary
-                    ContextPrompt.COVER_DASH -> CoverDashYellow
-                    ContextPrompt.HELL_SWEEP -> StealthDetected
-                    ContextPrompt.FINISHER -> if (snapshot.finisherIsLethal) StealthDetected else BrassPrimary
-                    else -> ClimbCyan
-                }
-                val promptIcon = when (snapshot.contextPrompt) {
-                    ContextPrompt.COVER -> StealthIcons.Shield
-                    ContextPrompt.CORNER_TURN -> if (snapshot.cornerTurnRight) StealthIcons.TurnRight else StealthIcons.TurnLeft
-                    ContextPrompt.COVER_DASH -> Icons.AutoMirrored.Rounded.ArrowForward
-                    ContextPrompt.HELL_SWEEP -> StealthIcons.HellSweep
-                    ContextPrompt.FINISHER -> StealthIcons.Finisher
-                    else -> StealthIcons.FilterHdr
-                }
-                val promptText = when (snapshot.contextPrompt) {
-                    ContextPrompt.VAULT -> stringResource(R.string.hud_vault_prompt)
-                    ContextPrompt.CLIMB -> stringResource(R.string.hud_climb_prompt)
-                    ContextPrompt.COVER -> stringResource(R.string.hud_cover_prompt)
-                    ContextPrompt.CORNER_TURN -> stringResource(R.string.hud_corner_turn_prompt)
-                    ContextPrompt.COVER_DASH -> stringResource(R.string.hud_cover_dash_prompt)
-                    ContextPrompt.HELL_SWEEP -> stringResource(R.string.hud_hell_sweep_prompt)
-                    ContextPrompt.FINISHER -> if (snapshot.finisherIsLethal) {
-                        stringResource(R.string.hud_finisher_lethal_prompt)
-                    } else {
-                        stringResource(R.string.hud_finisher_ko_prompt)
-                    }
-                    ContextPrompt.NONE -> ""
-                }
-                val chipClickable = snapshot.contextPrompt == ContextPrompt.COVER_DASH ||
-                    snapshot.contextPrompt == ContextPrompt.CORNER_TURN ||
-                    snapshot.contextPrompt == ContextPrompt.HELL_SWEEP ||
-                    snapshot.contextPrompt == ContextPrompt.FINISHER
-                Surface(
-                    color = CharcoalSurface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.2.dp, promptAccent),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 72.dp)
-                        .then(
-                            if (chipClickable) {
-                                Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clickable {
-                                        when (snapshot.contextPrompt) {
-                                            ContextPrompt.CORNER_TURN -> engine.triggerCornerTurn()
-                                            ContextPrompt.HELL_SWEEP -> engine.triggerHellSweep()
-                                            ContextPrompt.FINISHER -> engine.triggerFinisher()
-                                            else -> engine.triggerCoverDash()
-                                        }
-                                    }
-                            } else Modifier
-                        )
-                        .testTag("context_prompt_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = promptIcon,
-                            contentDescription = null,
-                            tint = promptAccent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = promptText,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = promptAccent
                         )
                     }
                 }
@@ -1201,7 +1133,9 @@ private fun PlayerVitalBars(
     balance: Float,
     maxBalance: Float,
     staggered: Boolean,
+    weaponsDrawn: Boolean,
     compact: Boolean,
+    onToggleWeapons: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val hpFrac by animateFloatAsState(
@@ -1214,94 +1148,107 @@ private fun PlayerVitalBars(
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "player_balance_fill"
     )
-    val barWidth = if (compact) 136.dp else 172.dp
-    val borderColor by animateColorAsState(
-        targetValue = if (staggered) StealthDetected else Color(0xFF686F7A),
-        label = "player_vital_border"
+    val balAlpha by animateFloatAsState(
+        targetValue = if (staggered) 0.62f else 1f,
+        label = "player_balance_stagger_alpha"
     )
-
-    Surface(
-        modifier = modifier,
-        color = Color(0xCC16191F),
-        shape = RoundedCornerShape(10.dp),
-        border = androidx.compose.foundation.BorderStroke(1.1.dp, borderColor)
-    ) {
-        Column(
-            modifier = Modifier
-                .width(barWidth)
-                .padding(horizontal = 9.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            VitalBarRow(
-                label = stringResource(R.string.hud_label_hp),
-                value = hp.toInt().coerceAtLeast(0),
-                fraction = hpFrac,
-                trackColor = Color(0xFF28191B),
-                startColor = Color(0xFFB32929),
-                endColor = Color(0xFFE8564B),
-                barHeight = if (compact) 6.dp else 7.5.dp
-            )
-            VitalBarRow(
-                label = stringResource(R.string.hud_label_balance),
-                value = balance.toInt().coerceAtLeast(0),
-                fraction = balFrac,
-                trackColor = Color(0xFF262219),
-                startColor = if (staggered) Color(0xFFD14B2A) else Color(0xFFC28E30),
-                endColor = if (staggered) Color(0xFFFF8F4D) else Color(0xFFF3CB6C),
-                barHeight = if (compact) 5.dp else 6.dp
-            )
-        }
+    val barWidth = if (compact) 216.dp else 276.dp
+    val frameRes = if (weaponsDrawn) {
+        R.drawable.hud_vital_unsheathed
+    } else {
+        R.drawable.hud_vital_sheathed
     }
-}
+    val vitalDesc = stringResource(
+        if (weaponsDrawn) R.string.action_sheathe else R.string.action_draw
+    )
+    val hpClipPath = remember { Path() }
+    val balClipPath = remember { Path() }
 
-@Composable
-private fun VitalBarRow(
-    label: String,
-    value: Int,
-    fraction: Float,
-    trackColor: Color,
-    startColor: Color,
-    endColor: Color,
-    barHeight: Dp
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    letterSpacing = 1.1.sp,
-                    fontWeight = FontWeight.SemiBold
-                ),
-                color = MistText
-            )
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = ParchmentText
+    Box(
+        modifier = modifier
+            .width(barWidth)
+            .aspectRatio(899f / 155f)
+    ) {
+        // 1. Base ornate frame with empty recessed metallic troughs and unsheathed/sheathed crest
+        Image(
+            painter = painterResource(id = frameRes),
+            contentDescription = vitalDesc,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // 2. Dynamic glossy crimson HP fill clipped to the exact slanted trapezoid (899x155 space)
+        if (hpFrac > 0.002f) {
+            Image(
+                painter = painterResource(id = R.drawable.hud_vital_fill_hp),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        val w = size.width
+                        val h = size.height
+                        val topY = 43f / 155f * h
+                        val botY = 72f / 155f * h
+                        val lTop = 135f / 899f * w
+                        val lBot = 163f / 899f * w
+                        val rTop = (135f + (880f - 135f) * hpFrac) / 899f * w
+                        val rBot = (163f + (852f - 163f) * hpFrac) / 899f * w
+                        hpClipPath.reset()
+                        hpClipPath.moveTo(lTop, topY)
+                        hpClipPath.lineTo(rTop, topY)
+                        hpClipPath.lineTo(rBot, botY)
+                        hpClipPath.lineTo(lBot, botY)
+                        hpClipPath.close()
+                        clipPath(hpClipPath) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
             )
         }
+
+        // 3. Dynamic glossy gold Balance fill clipped to the exact slanted parallelogram (899x155 space)
+        if (balFrac > 0.002f) {
+            Image(
+                painter = painterResource(id = R.drawable.hud_vital_fill_bal),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(balAlpha)
+                    .drawWithContent {
+                        val w = size.width
+                        val h = size.height
+                        val topY = 90f / 155f * h
+                        val botY = 108f / 155f * h
+                        val lTop = 152f / 899f * w
+                        val lBot = 134f / 899f * w
+                        val rTop = (152f + (699f - 152f) * balFrac) / 899f * w
+                        val rBot = (134f + (681f - 134f) * balFrac) / 899f * w
+                        balClipPath.reset()
+                        balClipPath.moveTo(lTop, topY)
+                        balClipPath.lineTo(rTop, topY)
+                        balClipPath.lineTo(rBot, botY)
+                        balClipPath.lineTo(lBot, botY)
+                        balClipPath.close()
+                        clipPath(balClipPath) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            )
+        }
+
+        // 4. Tappable diamond crest hitbox (48dp minimum touch target) to toggle sheathe / unsheathe
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(barHeight)
-                .clip(RoundedCornerShape(4.dp))
-                .background(trackColor)
-                .border(0.6.dp, Color(0x55FFFFFF), RoundedCornerShape(4.dp))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction)
-                    .height(barHeight)
-                    .background(Brush.horizontalGradient(listOf(startColor, endColor)))
-            )
-        }
+                .align(Alignment.CenterStart)
+                .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onToggleWeapons
+                )
+        )
     }
 }

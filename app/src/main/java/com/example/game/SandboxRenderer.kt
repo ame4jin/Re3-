@@ -2069,62 +2069,62 @@ class SandboxRenderer(
 
         if (dashing) {
             val p = engine.backJumpProgress.coerceIn(0f, 1f)
-            val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
+            val env = sin(p * Math.PI.toFloat()).coerceIn(0.20f, 1f)
             val goldTint = engine.isPerfectDodge
-            if (p < 0.48f) {
-                val f = 1f - (p / 0.48f)
+            if (p < 0.40f) {
+                val f = 1f - (p / 0.40f)
                 shaders.bindTexture0(textures.shadowBurstTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
                 if (goldTint) {
-                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.92f, 0.78f, 0.42f, 0.78f * f)
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.92f, 0.78f, 0.42f, 0.36f * f)
                 } else {
-                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.06f, 0.07f, 0.10f, 0.85f * f)
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.24f * f)
                 }
-                val bSz = 0.78f + (1f - f) * 0.92f
-                drawBillboardQuad(px + fwdX * 0.55f, py + 0.52f, pz + fwdZ * 0.55f, bSz, bSz, rollDeg = p * 36f)
+                val bSz = 0.50f + (1f - f) * 0.48f
+                drawBillboardQuad(px + fwdX * 0.45f, py + 0.58f, pz + fwdZ * 0.45f, bSz, bSz, rollDeg = p * 30f)
             }
 
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            for (k in 0 until 9) {
-                val frac = k / 8f
-                val forwardTrail = 0.14f + frac * 1.45f
-                val lat = ((k % 3) - 1) * (0.20f + frac * 0.12f)
-                val wy = py + 0.18f + (k % 4) * 0.25f
-                val sz = 0.42f + (1f - frac) * 0.26f
-                val alpha = (0.48f - frac * 0.26f) * env
+            for (k in 0 until 5) {
+                val frac = k / 4f
+                val forwardTrail = 0.12f + frac * 1.15f
+                val lat = ((k % 3) - 1) * (0.14f + frac * 0.08f)
+                val wy = py + 0.24f + (k % 3) * 0.24f
+                val sz = 0.24f + (1f - frac) * 0.16f
+                val alpha = (0.19f - frac * 0.10f) * env
                 if (goldTint && k % 2 == 0) {
-                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.95f, 0.82f, 0.46f, (alpha * 0.85f).coerceIn(0f, 1f))
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.95f, 0.82f, 0.46f, (alpha * 1.25f).coerceIn(0f, 1f))
                 } else {
-                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, alpha.coerceIn(0f, 1f))
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, alpha.coerceIn(0f, 1f))
                 }
                 drawBillboardQuad(
                     px + fwdX * forwardTrail + rightX * lat,
                     wy,
                     pz + fwdZ * forwardTrail + rightZ * lat,
                     sz, sz * 0.86f,
-                    rollDeg = k * 40f + engine.worldTime * 80f
+                    rollDeg = k * 48f + engine.worldTime * 70f
                 )
             }
         }
 
         if (afterTimer > 0f && engine.backJumpIsShadowDash) {
-            val af = (afterTimer / 0.44f).coerceIn(0f, 1f)
+            val af = (afterTimer / 0.22f).coerceIn(0f, 1f)
             val rise = 1f - af
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            for (k in 0 until 6) {
-                val ang = engine.playerYaw + k * 60f + rise * 36f
-                val rad = 0.22f + rise * 0.34f
-                val wy = py + 0.14f + (k % 3) * 0.30f + rise * 0.40f
-                val sz = 0.34f + rise * 0.26f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.05f, 0.08f, 0.48f * af * af)
+            for (k in 0 until 3) {
+                val ang = engine.playerYaw + k * 120f + rise * 30f
+                val rad = 0.18f + rise * 0.24f
+                val wy = py + 0.22f + k * 0.24f + rise * 0.26f
+                val sz = 0.22f + rise * 0.14f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.16f * af * af)
                 drawBillboardQuad(
                     px + sinDeg(ang) * rad,
                     wy,
                     pz + cosDeg(ang) * rad,
                     sz, sz,
-                    rollDeg = k * 54f + rise * 42f
+                    rollDeg = k * 64f + rise * 36f
                 )
             }
         }
@@ -2198,38 +2198,45 @@ class SandboxRenderer(
         val origin = engine.dustThrowSplashPos
         val yaw = engine.dustThrowSplashYaw
         val enhanced = engine.dustThrowSplashEnhanced
+        val maxConeAngle = GameEngine.DUST_THROW_CONE_HALF_DEG * 2f
 
         shaders.useUnlit()
-        // Billowing forward sand-cloud wisps expanding up to ~2.0m range
+        // Billowing cone-tapered wisps: tight at throwing hand apex, widening smoothly out to 2.0m
         shaders.bindTexture0(textures.shadowWispTex)
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-        val puffs = if (enhanced) 9 else 7
+        val puffs = if (enhanced) 11 else 9
         for (k in 0 until puffs) {
-            val frac = k.toFloat() / (puffs - 1).coerceAtLeast(1)
-            val spreadDeg = (frac - 0.5f) * 82f + ((k % 3) - 1) * 8f
-            val dist = (0.35f + (1f - (k % 3) * 0.14f) * GameEngine.DUST_THROW_RANGE * 0.88f) * (0.25f + u * 0.85f)
+            val rayIndex = k % 5
+            val rayFrac = (rayIndex / 4f) - 0.5f
+            val depthLayer = k / 5
+            val layerScale = 0.48f + depthLayer * 0.44f
+            val spreadDeg = rayFrac * (maxConeAngle * 0.88f) + ((k % 2) - 0.5f) * 5f
+            val dist = (0.14f + u * GameEngine.DUST_THROW_RANGE * 0.94f) * layerScale
+            val distNorm = (dist / GameEngine.DUST_THROW_RANGE).coerceIn(0f, 1f)
             val wx = origin.x + sinDeg(yaw + spreadDeg) * dist
             val wz = origin.z + cosDeg(yaw + spreadDeg) * dist
-            val wy = origin.y + 0.08f + u * (0.34f + (k % 3) * 0.14f)
-            val sz = (0.42f + u * 0.52f) * if (enhanced) 1.15f else 1.0f
-            val alpha = f * f * (0.56f - (k % 3) * 0.08f)
+            val wy = origin.y + ((k % 3) - 1) * (0.04f + 0.16f * distNorm) + u * 0.18f * distNorm
+            val sz = (0.14f + distNorm * 0.56f) * if (enhanced) 1.12f else 1.0f
+            val alpha = f * f * (0.58f - depthLayer * 0.10f)
             if (enhanced && k % 2 == 0) {
                 GLES20.glUniform4f(shaders.unlitColorLoc, 0.96f, 0.84f, 0.52f, alpha.coerceIn(0f, 1f))
             } else {
                 GLES20.glUniform4f(shaders.unlitColorLoc, 0.82f, 0.72f, 0.52f, alpha.coerceIn(0f, 1f))
             }
-            drawBillboardQuad(wx, wy, wz, sz, sz * 0.84f, rollDeg = k * 37f + u * 70f)
+            drawBillboardQuad(wx, wy, wz, sz, sz * 0.86f, rollDeg = k * 37f + u * 65f)
         }
 
-        // Tumbling sand grains flying through the 2.0m forward cone
+        // Tumbling sand grains flying strictly along the 2.0m forward cone angle
         GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-        val grains = if (enhanced) 22 else 16
+        val grains = if (enhanced) 26 else 20
         for (i in 0 until grains) {
-            val fan = ((i.toFloat() / (grains - 1).coerceAtLeast(1)) - 0.5f) * 96f
-            val speedScale = 0.52f + (i % 4) * 0.16f
-            val dist = (0.22f + u * GameEngine.DUST_THROW_RANGE * speedScale).coerceAtMost(GameEngine.DUST_THROW_RANGE + 0.18f)
-            val arcY = (0.04f + (i % 5) * 0.09f) * sin(u * Math.PI.toFloat() * 0.88f) + (i % 3 - 1) * 0.08f
-            val sz = 0.024f + (i % 3) * 0.010f
+            val fan = ((i.toFloat() / (grains - 1).coerceAtLeast(1)) - 0.5f) * maxConeAngle * 0.95f
+            val speedScale = 0.42f + (i % 4) * 0.18f
+            val dist = (0.10f + u * GameEngine.DUST_THROW_RANGE * speedScale).coerceAtMost(GameEngine.DUST_THROW_RANGE + 0.12f)
+            val distNorm = (dist / GameEngine.DUST_THROW_RANGE).coerceIn(0f, 1f)
+            val verticalFan = ((i % 3) - 1) * (0.04f + 0.24f * distNorm)
+            val arcY = (0.06f + (i % 4) * 0.05f) * sin(u * Math.PI.toFloat() * 0.85f) + verticalFan
+            val sz = 0.020f + (i % 3) * 0.008f
             if (enhanced && i % 4 == 0) {
                 GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.90f, 0.54f, f * 0.92f)
             } else {

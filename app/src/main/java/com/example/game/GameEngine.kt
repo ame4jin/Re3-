@@ -256,8 +256,8 @@ class GameEngine {
         const val STAND_HEIGHT = 1.58f
         const val CROUCH_HEIGHT = 0.96f
         const val STEP_OVER_MAX_HEIGHT = STAND_HEIGHT * 0.35f
-        const val MAX_JUMP_GRAB_HEIGHT = STAND_HEIGHT * 1.45f
-        const val SHORT_WALL_AUTO_MANTLE_MAX = STAND_HEIGHT * 1.05f
+        const val MAX_JUMP_GRAB_HEIGHT = STAND_HEIGHT * 1.55f
+        const val SHORT_WALL_AUTO_MANTLE_MAX = STAND_HEIGHT * 1.15f
         const val CLIMB_STAND_OFF = 0.345f
         const val CAM_COLLISION_RADIUS = 0.22f
 
@@ -286,8 +286,8 @@ class GameEngine {
 
         const val HELL_SWEEP_RANGE = 2.85f
         const val HELL_SWEEP_CONTACT_DIST = 1.06f
-        const val HELL_SWEEP_DURATION = 1.38f
-        const val HELL_SWEEP_CONTACT_T = 0.34f
+        const val HELL_SWEEP_DURATION = 1.65f
+        const val HELL_SWEEP_CONTACT_T = 0.29f
         const val KICK_RANGE = 2.95f
         const val KICK_CONTACT_DIST = 1.12f
         const val KICK_HIT_DURATION = 1.18f
@@ -304,7 +304,7 @@ class GameEngine {
         const val GUARD_MAX_BALANCE = 100f
         const val KICK_BALANCE_DAMAGE = 40f
         const val KICK_BLOCK_BALANCE_DAMAGE = 20f
-        const val SWEEP_BALANCE_DAMAGE = 45f
+        const val SWEEP_BALANCE_DAMAGE = 15f
         const val GUARD_SPEAR_HP_DAMAGE = 25f
         const val GUARD_SPEAR_BALANCE_DAMAGE = 25f
         const val BALANCE_STAGGER_DURATION = 4.5f
@@ -333,9 +333,12 @@ class GameEngine {
         const val SIDE_DODGE_DURATION = 0.24f
         const val SIDE_DODGE_DIST = 2.05f
         const val SIDE_DODGE_HEIGHT = 0.16f
-        const val GATHER_DUST_DURATION = 0.30f
+        const val DODGE_COOLDOWN = 0.75f
+        const val DODGE_UNSHEATHED_EXTRA_IFRAMES = 0.25f
+        const val GATHER_DUST_DURATION = 0.70f
         const val PERFECT_DODGE_WINDOW_DURATION = 1.50f
         const val DUST_THROW_RANGE = 2.0f
+        const val DUST_THROW_CONE_HALF_DEG = 38f
         const val DUST_THROW_DURATION = 1.0f
         const val DUST_THROW_FAST_DURATION = 0.38f
         const val DUST_THROW_BLIND_DURATION = 2.0f
@@ -685,6 +688,8 @@ class GameEngine {
     private var backJumpStartX = 0f
     private var backJumpStartY = 0f
     private var backJumpStartZ = 0f
+    private var dodgeCooldownTimer = 0f
+    private var dodgeIFrameTimer = 0f
 
     var isGatheringDust = false
         private set
@@ -931,7 +936,7 @@ class GameEngine {
 
     fun triggerPlayerHit(sourcePos: Vec3, sourceYaw: Float) {
         if (actionState == PlayerActionState.FINISHER || actionState == PlayerActionState.HELL_SWEEP) return
-        if (isBackJumping && (isPerfectDodge || backJumpProgress in 0.16f..0.64f)) return
+        if (dodgeIFrameTimer > 0f || (isBackJumping && isPerfectDodge)) return
         if (playerRespawnTimer > 0f) return
         SoundEffects.playHitImpact()
         playerHp = (playerHp - GUARD_SPEAR_HP_DAMAGE).coerceAtLeast(0f)
@@ -1103,7 +1108,7 @@ class GameEngine {
             isGatheringDust = isGatheringDust,
             isThrowingDust = isDustThrowing,
             isPerfectDodgeActive = isPerfectDodge,
-            canDodge = playerBalance >= DODGE_BALANCE_COST && playerStaggerTimer <= 0f,
+            canDodge = playerBalance >= DODGE_BALANCE_COST && dodgeCooldownTimer <= 0f && playerStaggerTimer <= 0f,
             dodgeDirection = dodgeDirection,
             playerHp = playerHp,
             playerMaxHp = PLAYER_MAX_HP,
@@ -1166,6 +1171,12 @@ class GameEngine {
         }
         if (backJumpAftermathTimer > 0f) {
             backJumpAftermathTimer = (backJumpAftermathTimer - dt).coerceAtLeast(0f)
+        }
+        if (dodgeCooldownTimer > 0f) {
+            dodgeCooldownTimer = (dodgeCooldownTimer - dt).coerceAtLeast(0f)
+        }
+        if (dodgeIFrameTimer > 0f) {
+            dodgeIFrameTimer = (dodgeIFrameTimer - dt).coerceAtLeast(0f)
         }
         if (perfectDodgeFlashTimer > 0f) {
             perfectDodgeFlashTimer = (perfectDodgeFlashTimer - dt).coerceAtLeast(0f)
@@ -1400,7 +1411,7 @@ class GameEngine {
             }
         }
 
-        if (backJumpPressed && canMeleeInput && !isFinishing && !isHellSweeping && !isSpinKicking && !isAimingDustBag && !underLowCeiling && playerBalance >= DODGE_BALANCE_COST) {
+        if (backJumpPressed && canMeleeInput && !isFinishing && !isHellSweeping && !isSpinKicking && !isAimingDustBag && !underLowCeiling && dodgeCooldownTimer <= 0f && playerBalance >= DODGE_BALANCE_COST) {
             if (isWallLeaning) exitWallCover()
             if (crouching) {
                 crouching = false
@@ -1611,7 +1622,7 @@ class GameEngine {
         // Character fades smoothly to dark 0.5s after entering cover while undetected, or briefly during combat shadow back-dash
         val undetectedInCover = isWallLeaning && maxAlert < 0.18f && stealthLevel != StealthLevel.DETECTED && stealthLevel != StealthLevel.CAUTION
         if (isBackJumping && backJumpIsShadowDash) {
-            val dashShade = sin(backJumpProgress * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.86f
+            val dashShade = sin(backJumpProgress * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.28f
             playerShadowFade = smoothDamp(playerShadowFade, dashShade, 26f, dt)
         } else if (undetectedInCover) {
             coverDarkenTimer += dt
@@ -1741,6 +1752,8 @@ class GameEngine {
         backJumpProgress = 0f
         backJumpAftermathTimer = 0f
         backJumpTimer = 0f
+        dodgeCooldownTimer = 0f
+        dodgeIFrameTimer = 0f
         isGatheringDust = false
         gatherDustProgress = 0f
         gatherDustTimer = 0f
@@ -2834,19 +2847,25 @@ class GameEngine {
             if (climb != null && !underLowCeiling) {
                 val topDelta = climb.block.bounds.maxY - playerPos.y
                 val onLadder = isPlayerOnLadderFace(climb.block, climb.face, playerPos.x, playerPos.z)
-                if (sprintHeld && !onLadder && topDelta in 0.25f..SHORT_WALL_AUTO_MANTLE_MAX && climb.block.autoMantle) {
+                if (!onLadder && topDelta in 0.22f..SHORT_WALL_AUTO_MANTLE_MAX &&
+                    (climb.block.autoMantle || sprintHeld) && hasLedgeLandingClearance(climb.block, climb.face)
+                ) {
                     landingRecoverTimer = 0f
                     fallElapsed = 0f
-                    startMantle(climb.block, climb.face, climb.normal, fromSprint = true)
+                    startMantle(climb.block, climb.face, climb.normal, fromSprint = sprintHeld)
                     return
-                } else if (sprintHeld && !onLadder && topDelta > SHORT_WALL_AUTO_MANTLE_MAX && topDelta < MAX_JUMP_GRAB_HEIGHT &&
+                } else if (!onLadder && topDelta > SHORT_WALL_AUTO_MANTLE_MAX && topDelta < MAX_JUMP_GRAB_HEIGHT &&
                     hasLedgeLandingClearance(climb.block, climb.face)
                 ) {
                     landingRecoverTimer = 0f
                     fallElapsed = 0f
-                    startMantle(climb.block, climb.face, climb.normal, fromSprint = true)
+                    if (sprintHeld) {
+                        startMantle(climb.block, climb.face, climb.normal, fromSprint = true)
+                    } else {
+                        startClimb(climb)
+                    }
                     return
-                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && (onLadder || (sprintHeld && topDelta < MAX_JUMP_GRAB_HEIGHT))) {
+                } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && onLadder) {
                     landingRecoverTimer = 0f
                     fallElapsed = 0f
                     startClimb(climb)
@@ -2866,23 +2885,27 @@ class GameEngine {
             }
         }
 
-        // Auto-grab climb wall mid-air only on ladders or when holding Run into a climbable ledge
+        // Auto-grab climb wall mid-air when holding into any climbable obstacle or ladder
         if (!grounded && climbCooldown <= 0f) {
             if (playerVel.y <= 0.25f && tryAutoGrabTopLadder()) {
                 fallElapsed = 0f
                 return
             }
-            if (joyMag > 0.30f) {
-                val airClimb = findClimbCandidate(moveDir, maxDist = 0.56f)
+            if (joyMag > 0.22f) {
+                val airClimb = findClimbCandidate(moveDir, maxDist = 0.58f)
                 if (airClimb != null && isFaceClimbable(airClimb.block, airClimb.face)) {
                     val topDelta = airClimb.block.bounds.maxY - playerPos.y
                     val topFromFloor = airClimb.block.bounds.maxY - lastGroundedY
                     val onLadder = isPlayerOnLadderFace(airClimb.block, airClimb.face, playerPos.x, playerPos.z)
-                    if (sprintHeld && !onLadder && topDelta in 0.20f..SHORT_WALL_AUTO_MANTLE_MAX && airClimb.block.autoMantle) {
+                    if (!onLadder && topDelta in 0.15f..SHORT_WALL_AUTO_MANTLE_MAX && airClimb.block.autoMantle &&
+                        hasLedgeLandingClearance(airClimb.block, airClimb.face)
+                    ) {
                         fallElapsed = 0f
-                        startMantle(airClimb.block, airClimb.face, airClimb.normal, fromSprint = true)
+                        startMantle(airClimb.block, airClimb.face, airClimb.normal, fromSprint = sprintHeld)
                         return
-                    } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && playerVel.y < 3.5f && (onLadder || (sprintHeld && topFromFloor < MAX_JUMP_GRAB_HEIGHT))) {
+                    } else if (topDelta > SHORT_WALL_AUTO_MANTLE_MAX && playerVel.y < 4.5f &&
+                        (onLadder || (topFromFloor < MAX_JUMP_GRAB_HEIGHT && hasLedgeLandingClearance(airClimb.block, airClimb.face)))
+                    ) {
                         fallElapsed = 0f
                         startClimb(airClimb)
                         return
@@ -3353,15 +3376,17 @@ class GameEngine {
         // Push start slightly clear of the vertical face so knees/boots never clip during vertical rise
         val b = block.bounds
         val clearDist = CLIMB_STAND_OFF + 0.06f
+        val startPadX = min(0.38f, b.sizeX * 0.45f)
+        val startPadZ = min(0.38f, b.sizeZ * 0.45f)
         val startX = when (face) {
             ClimbFace.WEST -> min(playerPos.x, b.minX - clearDist)
             ClimbFace.EAST -> max(playerPos.x, b.maxX + clearDist)
-            else -> clamp(playerPos.x, b.minX + 0.38f, b.maxX - 0.38f)
+            else -> clamp(playerPos.x, b.minX + startPadX, b.maxX - startPadX)
         }
         val startZ = when (face) {
             ClimbFace.NORTH -> min(playerPos.z, b.minZ - clearDist)
             ClimbFace.SOUTH -> max(playerPos.z, b.maxZ + clearDist)
-            else -> clamp(playerPos.z, b.minZ + 0.38f, b.maxZ - 0.38f)
+            else -> clamp(playerPos.z, b.minZ + startPadZ, b.maxZ - startPadZ)
         }
         mantleStart = Vec3(startX, playerPos.y, startZ)
 
@@ -3510,19 +3535,24 @@ class GameEngine {
 
     private fun isSurfaceClimbable(block: WorldBlock): Boolean {
         if (block.id.startsWith("wall_")) return false
-        if (block.id.startsWith("fence_")) return false
-        if (block.id.startsWith("scaffold_")) return false
+        if (block.id.startsWith("scaffold_post_")) return false
         if (block.id == "hall_east_gate_bars") return false
         if (block.material == BlockMaterial.ROOF_CAP) return false
         if (block.climbFaces.isNotEmpty()) return true
-        // Smooth stone walls without explicit climbFaces are only climbable when within reach
-        // from the player's current floor (never grab tall unclimbable walls mid-jump!).
+        // Interior walls and obstacles up to player reach/jump-grab height are climbable from any side
         val floorRef = if (grounded) playerPos.y else lastGroundedY
         return (block.bounds.maxY - floorRef) < MAX_JUMP_GRAB_HEIGHT
     }
 
     private fun isFaceClimbable(block: WorldBlock, face: ClimbFace): Boolean {
         if (!isSurfaceClimbable(block)) return false
+        if (block.id == "watch_tower" && block.climbFaces.isNotEmpty()) {
+            return face in block.climbFaces
+        }
+        val floorRef = if (grounded) playerPos.y else lastGroundedY
+        if ((block.bounds.maxY - floorRef) < MAX_JUMP_GRAB_HEIGHT) {
+            return true
+        }
         if (block.climbFaces.isNotEmpty()) {
             return face in block.climbFaces
         }
@@ -3682,25 +3712,25 @@ class GameEngine {
 
                 when (face) {
                     ClimbFace.SOUTH -> {
-                        withinSpan = playerPos.x in (b.minX - 0.08f)..(b.maxX + 0.08f)
+                        withinSpan = playerPos.x in (b.minX - 0.16f)..(b.maxX + 0.16f)
                         dist = playerPos.z - PLAYER_RADIUS - b.maxZ
                         normal = Vec3(0f, 0f, 1f)
                         wallCoord = b.maxZ
                     }
                     ClimbFace.NORTH -> {
-                        withinSpan = playerPos.x in (b.minX - 0.08f)..(b.maxX + 0.08f)
+                        withinSpan = playerPos.x in (b.minX - 0.16f)..(b.maxX + 0.16f)
                         dist = b.minZ - (playerPos.z + PLAYER_RADIUS)
                         normal = Vec3(0f, 0f, -1f)
                         wallCoord = b.minZ
                     }
                     ClimbFace.EAST -> {
-                        withinSpan = playerPos.z in (b.minZ - 0.08f)..(b.maxZ + 0.08f)
+                        withinSpan = playerPos.z in (b.minZ - 0.16f)..(b.maxZ + 0.16f)
                         dist = playerPos.x - PLAYER_RADIUS - b.maxX
                         normal = Vec3(1f, 0f, 0f)
                         wallCoord = b.maxX
                     }
                     ClimbFace.WEST -> {
-                        withinSpan = playerPos.z in (b.minZ - 0.08f)..(b.maxZ + 0.08f)
+                        withinSpan = playerPos.z in (b.minZ - 0.16f)..(b.maxZ + 0.16f)
                         dist = b.minX - (playerPos.x + PLAYER_RADIUS)
                         normal = Vec3(-1f, 0f, 0f)
                         wallCoord = b.minX
@@ -3941,7 +3971,7 @@ class GameEngine {
             }
             if (g.fallState != GuardFallState.STANDING) {
                 g.seesPlayer = false
-                g.alertLevel = clamp(g.alertLevel - dt * 1.15f, 0f, 1f)
+                g.alertLevel = clamp(g.alertLevel - dt * 0.04f, 0f, 1f)
                 g.fallTimer += dt
                 when (g.fallState) {
                     GuardFallState.SWEPT_FALLING -> {
@@ -4086,6 +4116,7 @@ class GameEngine {
                             g.waypointIndex = (g.waypointIndex + 1) % waypoints.size
                         }
                     } else {
+                        g.waitTimer = 0f
                         val invD = 1f / dist
                         val dirX = tx * invD
                         val dirZ = tz * invD
@@ -4101,22 +4132,30 @@ class GameEngine {
                         g.walkCycle += dt * g.def.speed * 2.2f
                     }
                 } else {
-                    // Alerted & detected player: pursue and attack when in range
-                    val lookYaw = yawFromDir(px - g.pos.x, pz - g.pos.z)
-                    g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (12f * dt).coerceIn(0f, 1f)))
+                    // Alerted & detected player: pursue and attack when in range (stop tracking player after 0.3s of attack)
+                    val attackTrackingStopped = g.isAttacking && (g.attackDuration - g.attackTimer) >= 0.30f
+                    if (!attackTrackingStopped) {
+                        val lookYaw = yawFromDir(px - g.pos.x, pz - g.pos.z)
+                        g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (12f * dt).coerceIn(0f, 1f)))
+                    }
 
                     val tpx = px - g.pos.x
                     val tpz = pz - g.pos.z
                     val pDist = hypot(tpx, tpz)
 
                     if (g.attackTimer > 0f && !g.shieldBroken) {
+                        g.waitTimer = 0f
                         g.attackTimer = (g.attackTimer - dt).coerceIn(0f, 1.2f)
                         val pAtk = (1f - g.attackTimer / g.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
                         if (!g.hasPlayedAttackSound && pAtk >= 0.28f) {
                             g.hasPlayedAttackSound = true
                             SoundEffects.playSpearAttack()
                         }
-                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.35f && !g.hasDealtDamageThisAttack) {
+                        val gFwdX = sinDeg(g.yawDeg)
+                        val gFwdZ = cosDeg(g.yawDeg)
+                        val thrustDot = if (pDist > 1e-4f) (gFwdX * (tpx / pDist) + gFwdZ * (tpz / pDist)) else 1f
+                        val inThrustCone = pDist < 0.72f || thrustDot >= 0.45f
+                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.35f && inThrustCone && !g.hasDealtDamageThisAttack) {
                             // Guard spear strike hits player!
                             g.hasDealtDamageThisAttack = true
                             triggerPlayerHit(g.pos, g.yawDeg)
@@ -4134,6 +4173,7 @@ class GameEngine {
                         g.isAttacking = false
                         g.attackTimer = 0f
                         if (pDist < 2.2f && pDist > 0.05f) {
+                            g.waitTimer = 0f
                             val invD = 1f / pDist
                             val backX = -tpx * invD
                             val backZ = -tpz * invD
@@ -4151,6 +4191,7 @@ class GameEngine {
                         }
                     } else if (pDist > 1.95f) {
                         // Advance toward player
+                        g.waitTimer = 0f
                         val invD = 1f / pDist
                         val dirX = tpx * invD
                         val dirZ = tpz * invD
@@ -4165,6 +4206,7 @@ class GameEngine {
                         g.walkCycle += dt * g.def.speed * 3.2f
                     } else if (g.attackCooldown <= 0f) {
                         // In attack range and cooldown ready! Trigger guard spear thrust attack
+                        g.waitTimer = 0f
                         g.attackTimer = 1.15f
                         g.attackDuration = 1.15f
                         g.isAttacking = true
@@ -4198,12 +4240,17 @@ class GameEngine {
             g.seesPlayer = hasLos || heardSprint
 
             if (disoriented) {
-                g.alertLevel = clamp(g.alertLevel - dt * 0.75f, 0f, 1f)
+                val disorientedDecay = if (g.dustBlindedTimer > 0f || blindedByCloud) 0.12f else 0.05f
+                g.alertLevel = clamp(g.alertLevel - dt * disorientedDecay, 0f, 1f)
             } else if (g.seesPlayer) {
-                val speed = if (pDist < 3.6f || heardSprint) 1.55f else 0.85f
+                val speed = when {
+                    pDist < 4.5f || heardSprint -> 3.40f
+                    pDist < 8.5f -> 2.35f
+                    else -> 1.75f
+                }
                 g.alertLevel = clamp(g.alertLevel + dt * speed, 0f, 1f)
             } else {
-                g.alertLevel = clamp(g.alertLevel - dt * 0.42f, 0f, 1f)
+                g.alertLevel = clamp(g.alertLevel - dt * 0.34f, 0f, 1f)
             }
             if (g.alertLevel > highestAlert) highestAlert = g.alertLevel
         }
@@ -4343,9 +4390,9 @@ class GameEngine {
         hellSweepProgress = p
         val target = activeSweepGuard
 
-        // Step 1 (0.00..0.15): Fast athletic dash into close sweep range
-        if (p <= 0.16f) {
-            val u = (p / 0.16f).coerceIn(0f, 1f)
+        // Step 1 (0.00..0.13): Fast athletic dash into close sweep range
+        if (p <= 0.13f) {
+            val u = (p / 0.13f).coerceIn(0f, 1f)
             val e = 1f - (1f - u) * (1f - u)
             val nx = lerp(hellSweepStartPos.x, hellSweepDashEndPos.x, e)
             val nz = lerp(hellSweepStartPos.z, hellSweepDashEndPos.z, e)
@@ -4356,19 +4403,19 @@ class GameEngine {
             horizontalSpeed = 0f
         }
 
-        // Smooth 360-degree clockwise low spinning rotation (Steps 3 -> 8) without rewind glitch on exit
+        // Smooth 360-degree clockwise low spinning rotation (Steps 3 -> 8) with slightly longer recovery afterward
         hellSweepSpinYaw = when {
-            p < 0.22f -> 0f
-            p < 0.34f -> lerp(0f, -26f, ((p - 0.22f) / 0.12f).let { it * it * (3f - 2f * it) })
-            p < 0.78f -> {
-                val u = ((p - 0.34f) / 0.44f).coerceIn(0f, 1f)
+            p < 0.19f -> 0f
+            p < 0.29f -> lerp(0f, -26f, ((p - 0.19f) / 0.10f).let { it * it * (3f - 2f * it) })
+            p < 0.68f -> {
+                val u = ((p - 0.29f) / 0.39f).coerceIn(0f, 1f)
                 val eased = u * u * (3f - 2f * u)
                 lerp(-26f, 360f, eased)
             }
             else -> 360f
         }
 
-        // Exact Step 4 contact moment: sweep the guard's ankle out from under him!
+        // Exact Step 4 contact moment: Sweep deals 15 balance damage, alerts guard, and only knocks down unaware or unbalanced guards
         if (!hellSweepHitApplied && p >= HELL_SWEEP_CONTACT_T && target != null) {
             hellSweepHitApplied = true
             SoundEffects.playHitImpact()
@@ -4380,14 +4427,32 @@ class GameEngine {
             hellSweepContactFlashTimer = 0.42f
             combatShakeTimer = 0.18f
             combatShakeMag = 0.065f
-            target.fallState = GuardFallState.SWEPT_FALLING
-            target.fallTimer = 0f
-            target.fallAnimProgress = 0f
-            target.seesPlayer = false
-            target.alertLevel = clamp(target.alertLevel - 0.75f, 0f, 1f)
-            target.stunTimer = GUARD_DOWN_DURATION + GUARD_FALL_DURATION
-            // Sweep is non-lethal: drains balance, zero HP damage
-            applyGuardDamage(target, hpDamage = 0f, balanceDamage = SWEEP_BALANCE_DAMAGE, wasBlocked = false)
+
+            val unaware = target.alertLevel < 0.70f && !target.seesPlayer
+            val wasUnbalanced = target.isBalanceBroken
+            target.alertLevel = 1f
+            target.seesPlayer = true
+            target.isAttacking = false
+            target.attackTimer = 0f
+            target.hasDealtDamageThisAttack = false
+            target.hasPlayedAttackSound = false
+            // Sweep is non-lethal: drains 15 balance, zero HP damage
+            val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = SWEEP_BALANCE_DAMAGE, wasBlocked = false)
+            if (unaware || wasUnbalanced || brokeBalance) {
+                target.kickReactState = GuardKickReactState.NONE
+                target.kickReactTimer = 0f
+                target.fallState = GuardFallState.SWEPT_FALLING
+                target.fallTimer = 0f
+                target.fallAnimProgress = 0f
+                target.stunTimer = GUARD_DOWN_DURATION + GUARD_FALL_DURATION
+            } else {
+                target.kickReactState = GuardKickReactState.HIT_STAGGER
+                target.kickReactTimer = 0f
+                target.kickReactDuration = 0.90f
+                target.kickHitDirX = target.sweepHitDirX
+                target.kickHitDirZ = target.sweepHitDirZ
+                target.stunTimer = max(target.stunTimer, 1.05f)
+            }
             spawnRipple(hellSweepContactPos.x, target.pos.y + 0.03f, hellSweepContactPos.z, 2.0f, loud = true)
         }
 
@@ -4557,7 +4622,8 @@ class GameEngine {
                     target.kickReactTimer = 0f
                     target.kickReactDuration = if (brokeBalance) 1.25f else 0.96f
                     target.stunTimer = max(target.stunTimer, if (brokeBalance) BALANCE_STAGGER_DURATION else 1.35f)
-                    target.alertLevel = max(target.alertLevel, 0.85f)
+                    target.alertLevel = 1f
+                    target.seesPlayer = true
                     spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.0f, loud = true)
                 } else {
                     // Blocked non-lethal kick: deals 20 balance damage and consumes spear durability
@@ -4609,7 +4675,7 @@ class GameEngine {
     }
 
     private fun startBackJump(joyX: Float = 0f) {
-        if (playerBalance < DODGE_BALANCE_COST) return
+        if (dodgeCooldownTimer > 0f || playerBalance < DODGE_BALANCE_COST) return
         playerBalance = (playerBalance - DODGE_BALANCE_COST).coerceAtLeast(0f)
         playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
 
@@ -4653,7 +4719,7 @@ class GameEngine {
         perfectDodgePendingGather = triggeredPerfect
         if (triggeredPerfect) {
             perfectDodgeFlashTimer = 0.50f
-            SoundEffects.playSpearBlock()
+            SoundEffects.playPerfectDodge()
         }
         backJumpTimer = 0f
         backJumpProgress = 0f
@@ -4681,6 +4747,9 @@ class GameEngine {
             backJumpDirX = -sinDeg(playerYaw)
             backJumpDirZ = -cosDeg(playerYaw)
         }
+        dodgeCooldownTimer = backJumpDuration + DODGE_COOLDOWN
+        val baseIFrames = if (triggeredPerfect) backJumpDuration else backJumpDuration * 0.65f
+        dodgeIFrameTimer = baseIFrames + (if (settings.weaponsDrawn) DODGE_UNSHEATHED_EXTRA_IFRAMES else 0f)
         backJumpStartX = playerPos.x
         backJumpStartY = playerPos.y
         backJumpStartZ = playerPos.z
@@ -4689,12 +4758,12 @@ class GameEngine {
         horizontalSpeed = 0f
         actionState = if (dodgeDirection == DodgeDirection.BACK) PlayerActionState.BACK_JUMP else PlayerActionState.SIDE_DODGE
         if (triggeredPerfect) {
-            backJumpAftermathTimer = 0.50f
+            backJumpAftermathTimer = 0.26f
             combatShakeTimer = 0.12f
             combatShakeMag = 0.038f
             spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 1.95f, loud = false)
         } else if (inCombatShadow) {
-            backJumpAftermathTimer = 0.44f
+            backJumpAftermathTimer = 0.22f
             combatShakeTimer = 0.11f
             combatShakeMag = 0.032f
             spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 1.55f, loud = false)
@@ -4754,6 +4823,7 @@ class GameEngine {
             isPerfectDodge = false
             perfectDodgePendingGather = false
             backJumpProgress = 0f
+            dodgeCooldownTimer = DODGE_COOLDOWN
             val endFloor = findSupportFloor(nx, backJumpStartY + 0.18f, nz)
             if (endFloor < backJumpStartY - 0.12f) {
                 grounded = false
@@ -4897,27 +4967,20 @@ class GameEngine {
             val fwdX = sinDeg(playerYaw)
             val fwdZ = cosDeg(playerYaw)
             dustThrowSplashPos = Vec3(
-                playerPos.x + fwdX * 0.42f,
-                playerPos.y + 1.02f,
-                playerPos.z + fwdZ * 0.42f
+                playerPos.x + fwdX * 0.34f,
+                playerPos.y + 1.04f,
+                playerPos.z + fwdZ * 0.34f
             )
             dustThrowSplashYaw = playerYaw
             dustThrowSplashEnhanced = dustThrowIsEnhanced
             dustThrowSplashTimer = if (dustThrowIsEnhanced) 0.80f else 0.72f
-
-            // Subtle brief dust plume along the throw cone
-            if (dustClouds.size >= 4) dustClouds.removeAt(0)
-            dustClouds.add(
-                DustCloud(
-                    center = Vec3(playerPos.x + fwdX * 1.15f, playerPos.y + 0.92f, playerPos.z + fwdZ * 1.15f),
-                    maxAge = 1.35f,
-                    maxRadius = 1.35f
-                )
-            )
-            spawnRipple(playerPos.x + fwdX * 1.0f, playerPos.y + 0.03f, playerPos.z + fwdZ * 1.0f, 2.0f, loud = false)
+            spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 0.90f, loud = false)
 
             var landedAny = false
             if (settings.guardsEnabled) {
+                val apexX = playerPos.x - fwdX * 0.18f
+                val apexZ = playerPos.z - fwdZ * 0.18f
+                val minConeDot = cosDeg(DUST_THROW_CONE_HALF_DEG)
                 for (gi in guards.indices) {
                     val g = guards[gi]
                     if (g.fallState != GuardFallState.STANDING) continue
@@ -4926,12 +4989,16 @@ class GameEngine {
                     val dz = g.pos.z - playerPos.z
                     val d = hypot(dx, dz)
                     if (d > DUST_THROW_RANGE + 0.15f) continue
+                    val cdx = g.pos.x - apexX
+                    val cdz = g.pos.z - apexZ
+                    val cd = hypot(cdx, cdz)
+                    val cInv = if (cd > 1e-4f) 1f / cd else 1f
+                    val coneDot = (cdx * cInv) * fwdX + (cdz * cInv) * fwdZ
+                    if (coneDot < minConeDot) continue
+                    if (!hasLineOfSightRaw(playerPos.x, playerPos.y + 1.0f, playerPos.z, g.pos.x, g.pos.y + 1.05f, g.pos.z)) continue
                     val invD = if (d > 1e-4f) 1f / d else 1f
                     val dirX = dx * invD
                     val dirZ = dz * invD
-                    val dot = dirX * fwdX + dirZ * fwdZ
-                    if (d > 0.75f && dot < 0.42f) continue
-                    if (!hasLineOfSightRaw(playerPos.x, playerPos.y + 1.0f, playerPos.z, g.pos.x, g.pos.y + 1.05f, g.pos.z)) continue
 
                     // Normal 1s throw can be evaded by alert facing guards; enhanced throw from Perfect Dodge hits cleanly
                     val gFwdX = sinDeg(g.yawDeg)
@@ -4948,6 +5015,8 @@ class GameEngine {
                         g.attackTimer = 0f
                         g.hasDealtDamageThisAttack = false
                         g.hasPlayedAttackSound = false
+                        g.seesPlayer = true
+                        g.alertLevel = 1f
                     } else {
                         landedAny = true
                         g.dustBlindedTimer = DUST_THROW_BLIND_DURATION
@@ -4956,8 +5025,8 @@ class GameEngine {
                         g.attackTimer = 0f
                         g.hasDealtDamageThisAttack = false
                         g.hasPlayedAttackSound = false
-                        g.seesPlayer = false
-                        g.alertLevel = clamp(g.alertLevel - 0.55f, 0f, 1f)
+                        g.seesPlayer = true
+                        g.alertLevel = 1f
                     }
                 }
             }
@@ -5377,8 +5446,8 @@ class GameEngine {
 
         if (hitGuard != null) {
             hitGuard.stunTimer = 2.6f
-            hitGuard.alertLevel = clamp(hitGuard.alertLevel - 0.65f, 0f, 1f)
-            hitGuard.seesPlayer = false
+            hitGuard.alertLevel = 1f
+            hitGuard.seesPlayer = true
         }
         val blastRadSq = (DUST_CLOUD_RADIUS * 0.85f) * (DUST_CLOUD_RADIUS * 0.85f)
         for (gi in guards.indices) {

@@ -15,6 +15,7 @@ import kotlin.random.Random
  *  - Hit Impact: Deep sub-bass thud + leather/armor impact crunch
  *  - Spear Attack: Fast aerodynamic thrust whoosh + steel tip whistle
  *  - Spear Break: Sharp ashwood snap/crack + splinter crunch + metallic rattle
+ *  - Perfect Dodge: Crisp shadow-step wind snap + crystalline harmonic chime
  */
 object SoundEffects {
     private const val SAMPLE_RATE = 22050
@@ -26,11 +27,13 @@ object SoundEffects {
     private var hitPcm: ShortArray? = null
     private var attackPcm: ShortArray? = null
     private var breakPcm: ShortArray? = null
+    private var perfectDodgePcm: ShortArray? = null
 
     private var blockTrack: AudioTrack? = null
     private var hitTrack: AudioTrack? = null
     private var attackTrack: AudioTrack? = null
     private var breakTrack: AudioTrack? = null
+    private var perfectDodgeTrack: AudioTrack? = null
 
     private val initLock = Any()
 
@@ -42,14 +45,17 @@ object SoundEffects {
             val hPcm = synthesizeHitImpact()
             val aPcm = synthesizeSpearAttack()
             val kPcm = synthesizeSpearBreak()
+            val pdPcm = synthesizePerfectDodge()
             blockPcm = bPcm
             hitPcm = hPcm
             attackPcm = aPcm
             breakPcm = kPcm
+            perfectDodgePcm = pdPcm
             blockTrack = createStaticTrack(bPcm)
             hitTrack = createStaticTrack(hPcm)
             attackTrack = createStaticTrack(aPcm)
             breakTrack = createStaticTrack(kPcm)
+            perfectDodgeTrack = createStaticTrack(pdPcm)
         }
     }
 
@@ -78,6 +84,13 @@ object SoundEffects {
         audioExecutor.execute {
             ensureInitialized()
             playStaticTrack(breakTrack)
+        }
+    }
+
+    fun playPerfectDodge() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(perfectDodgeTrack)
         }
     }
 
@@ -243,6 +256,49 @@ object SoundEffects {
 
             val sample = (woodSnap * 0.85f + crack2 * 0.65f + clatter * 0.48f).coerceIn(-0.98f, 0.98f)
             out[i] = (sample * 30500f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizePerfectDodge(): ShortArray {
+        val durationSec = 0.44f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(6061)
+        var lp1 = 0f
+        var lp2 = 0f
+        var glidePhase = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val u = (t / durationSec).coerceIn(0f, 1f)
+            val twoPiT = (2.0 * PI * t).toFloat()
+
+            // Swift shadow-step air snap transient
+            val rawNoise = rng.nextFloat() * 2f - 1f
+            val cutoff = 0.22f + 0.45f * exp(-t * 14f)
+            lp1 += cutoff * (rawNoise - lp1)
+            lp2 += cutoff * 0.55f * (lp1 - lp2)
+            val airSnap = (lp1 - lp2) * exp(-t * 19f) * 1.45f
+
+            // Rising ethereal resonance glide (420 Hz -> 980 Hz)
+            val glideFreq = 420f + 560f * (1f - exp(-t * 11f))
+            glidePhase += (2.0 * PI * glideFreq / SAMPLE_RATE).toFloat()
+            val glide = sin(glidePhase) * exp(-t * 9.5f) * 0.36f
+
+            // Crisp crystalline bell harmonics (dual dagger flash chime)
+            val attackRamp = (t / 0.012f).coerceIn(0f, 1f)
+            val chimeEnv = attackRamp * exp(-t * 7.8f)
+            val chime = (
+                sin(twoPiT * 1046.5f) * 0.38f +
+                    sin(twoPiT * 1568.0f) * 0.32f +
+                    sin(twoPiT * 2349.3f) * 0.20f +
+                    sin(twoPiT * 3136.0f) * 0.12f
+                ) * chimeEnv
+
+            // Soft tail fade-out on final 10%
+            val tailFade = if (u > 0.88f) ((1f - u) / 0.12f).coerceIn(0f, 1f) else 1f
+            val sample = ((airSnap * 0.48f + glide + chime * 0.72f) * tailFade).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 30000f).toInt().toShort()
         }
         return out
     }

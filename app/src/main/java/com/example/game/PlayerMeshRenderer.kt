@@ -1437,7 +1437,7 @@ class PlayerMeshRenderer(
                 // 7: Step 8 Guard Hard Impact / Low Arrest (0.80)
                 // 8: Step 9 Recovery Spin (0.90)
                 // 9: Step 10 Combat Re-Stance (1.00)
-                val stops = floatArrayOf(0.00f, 0.16f, 0.26f, 0.35f, 0.46f, 0.58f, 0.70f, 0.80f, 0.90f, 1.00f)
+                val stops = floatArrayOf(0.00f, 0.13f, 0.22f, 0.29f, 0.39f, 0.49f, 0.59f, 0.70f, 0.84f, 1.00f)
                 val kfHipY   = floatArrayOf(0.76f, 0.38f, 0.34f, 0.33f, 0.33f, 0.34f, 0.38f, 0.42f, 0.64f, 0.79f)
                 val kfTorsoP = floatArrayOf(22f,   56f,   62f,   60f,   58f,   54f,   46f,   44f,   28f,   12f)
                 val kfTorsoY = floatArrayOf(14f,  -18f,  -36f,   22f,   28f,   24f,   18f,  -10f,  -12f,    8f)
@@ -3055,7 +3055,7 @@ class PlayerMeshRenderer(
                         if (!spearGone) {
                             // Python-verified DIAGONAL SPEAR BRACE (left hand grips shaft at d=0.032m!)
                             tTPitch = lerp(tTPitch, 2f, readyBlend)
-                            tTYaw = lerp(tTYaw, -6f, readyBlend)
+                            tTYaw = lerp(tTYaw, if (isStationaryWait) -6f else -6f - s * 4f, readyBlend)
                             tRArmP = lerp(tRArmP, -8f, readyBlend)
                             tRArmSpr = lerp(tRArmSpr, -6f, readyBlend)
                             tRArmYaw = lerp(tRArmYaw, 0f, readyBlend)
@@ -3070,7 +3070,7 @@ class PlayerMeshRenderer(
                         } else {
                             // Unarmed defensive crouch-guard (spear shattered!)
                             tTPitch = lerp(tTPitch, 10f, readyBlend)
-                            tTYaw = lerp(tTYaw, sin(lastAnimTime * 1.8f) * 5f, readyBlend)
+                            tTYaw = lerp(tTYaw, if (isStationaryWait) sin(lastAnimTime * 1.8f) * 5f else -s * 5f, readyBlend)
                             tLArmP = lerp(tLArmP, 38f, readyBlend)
                             tLArmSpr = lerp(tLArmSpr, -14f, readyBlend)
                             tLArmYaw = lerp(tLArmYaw, 18f, readyBlend)
@@ -3080,12 +3080,14 @@ class PlayerMeshRenderer(
                             tRArmYaw = lerp(tRArmYaw, 0f, readyBlend)
                             tRElb = lerp(tRElb, 18f, readyBlend)
                         }
-                        tLSw = lerp(tLSw, 14f, readyBlend)
-                        tRSw = lerp(tRSw, -14f, readyBlend)
-                        tLKn = lerp(tLKn, 22f, readyBlend)
-                        tRKn = lerp(tRKn, 18f, readyBlend)
-                        tLLegSpr = lerp(tLLegSpr, 5f, readyBlend)
-                        tRLegSpr = lerp(tRLegSpr, -5f, readyBlend)
+                        if (isStationaryWait) {
+                            tLSw = lerp(tLSw, 14f, readyBlend)
+                            tRSw = lerp(tRSw, -14f, readyBlend)
+                            tLKn = lerp(tLKn, 22f, readyBlend)
+                            tRKn = lerp(tRKn, 18f, readyBlend)
+                            tLLegSpr = lerp(tLLegSpr, 5f, readyBlend)
+                            tRLegSpr = lerp(tRLegSpr, -5f, readyBlend)
+                        }
                     }
 
                     if (guard.kickReactState == GuardKickReactState.BLOCKED && !spearGone) {

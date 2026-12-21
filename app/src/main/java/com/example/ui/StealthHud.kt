@@ -230,41 +230,17 @@ fun StealthHud(
                 val sheathColor = if (bladesOut) StealthDetected else BrassPrimary
 
                 Column(verticalArrangement = Arrangement.spacedBy(if (compactWidth) 5.dp else 8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            color = Color(0xCC1B1E24),
-                            shape = RoundedCornerShape(10.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.2.dp, Color(0xFF686F7A))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(BrassPrimary)
-                                )
-                                Text(
-                                    text = stringResource(R.string.app_name).uppercase(Locale.getDefault()),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontFamily = com.example.ui.theme.CinzelFontFamily,
-                                        letterSpacing = 1.4.sp
-                                    ),
-                                    color = ParchmentText
-                                )
-                            }
-                        }
 
-                        if (settings.showTelemetry) {
-                            TelemetryChip(snapshot = snapshot)
-                        }
-                    }
+                    // Player HP & Balance bars anchored cleanly top-left
+                    PlayerVitalBars(
+                        hp = snapshot.playerHp,
+                        maxHp = snapshot.playerMaxHp,
+                        balance = snapshot.playerBalance,
+                        maxBalance = snapshot.playerMaxBalance,
+                        staggered = snapshot.playerStaggered,
+                        compact = compactWidth,
+                        modifier = Modifier.testTag("player_vital_bars")
+                    )
 
                     // Stacked left-side forged iron medallions matching the mockup's Bag & Crossed Swords!
                     TapActionButton(
@@ -417,12 +393,12 @@ fun StealthHud(
                     ContextPrompt.CLIMB -> stringResource(R.string.hud_climb_prompt)
                     ContextPrompt.COVER -> stringResource(R.string.hud_cover_prompt)
                     ContextPrompt.CORNER_TURN -> stringResource(R.string.hud_corner_turn_prompt)
-                    ContextPrompt.COVER_DASH -> stringResource(R.string.hud_cover_dash_prompt, snapshot.coverDashDistMeters)
-                    ContextPrompt.HELL_SWEEP -> stringResource(R.string.hud_hell_sweep_prompt, snapshot.hellSweepDistMeters)
+                    ContextPrompt.COVER_DASH -> stringResource(R.string.hud_cover_dash_prompt)
+                    ContextPrompt.HELL_SWEEP -> stringResource(R.string.hud_hell_sweep_prompt)
                     ContextPrompt.FINISHER -> if (snapshot.finisherIsLethal) {
-                        stringResource(R.string.hud_finisher_lethal_prompt, snapshot.finisherDistMeters)
+                        stringResource(R.string.hud_finisher_lethal_prompt)
                     } else {
-                        stringResource(R.string.hud_finisher_ko_prompt, snapshot.finisherDistMeters)
+                        stringResource(R.string.hud_finisher_ko_prompt)
                     }
                     ContextPrompt.NONE -> ""
                 }
@@ -631,70 +607,6 @@ fun StealthHud(
     }
 }
 
-@Composable
-private fun TelemetryChip(snapshot: HudSnapshot) {
-    val stateLabel = when (snapshot.actionState) {
-        PlayerActionState.IDLE -> stringResource(R.string.hud_state_idle)
-        PlayerActionState.WALK -> stringResource(R.string.hud_state_walk)
-        PlayerActionState.RUN -> stringResource(R.string.hud_state_run)
-        PlayerActionState.CROUCH_IDLE -> stringResource(R.string.hud_state_crouch)
-        PlayerActionState.CROUCH_WALK -> stringResource(R.string.hud_state_sneak)
-        PlayerActionState.CLIMB -> stringResource(R.string.hud_state_climb)
-        PlayerActionState.MANTLE -> stringResource(R.string.hud_state_mantle)
-        PlayerActionState.WALL_LEAN -> stringResource(R.string.hud_state_cover)
-        PlayerActionState.WALL_LEAN_CROUCH -> stringResource(R.string.hud_state_cover_crouch)
-        PlayerActionState.COVER_DASH -> stringResource(R.string.hud_state_cover_dash)
-        PlayerActionState.HELL_SWEEP -> stringResource(R.string.hud_state_hell_sweep)
-        PlayerActionState.SPIN_KICK -> stringResource(R.string.hud_state_spin_kick)
-        PlayerActionState.FINISHER -> stringResource(R.string.hud_state_finisher)
-        PlayerActionState.STEP_UP -> stringResource(R.string.hud_state_step)
-        PlayerActionState.BACK_JUMP -> stringResource(R.string.hud_state_back_jump)
-        PlayerActionState.STAGGER -> stringResource(R.string.hud_state_stagger)
-        PlayerActionState.JUMP, PlayerActionState.FALL -> stringResource(R.string.hud_state_air)
-    }
-    Surface(
-        color = Color(0xAA14181F),
-        shape = RoundedCornerShape(8.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x388B94A3))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stateLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = when (snapshot.actionState) {
-                    PlayerActionState.RUN, PlayerActionState.WALL_LEAN, PlayerActionState.SPIN_KICK, PlayerActionState.BACK_JUMP -> BrassPrimary
-                    PlayerActionState.COVER_DASH -> CoverDashYellow
-                    PlayerActionState.HELL_SWEEP, PlayerActionState.FINISHER -> StealthDetected
-                    PlayerActionState.CLIMB, PlayerActionState.MANTLE, PlayerActionState.STEP_UP -> ClimbCyan
-                    PlayerActionState.CROUCH_IDLE, PlayerActionState.CROUCH_WALK, PlayerActionState.WALL_LEAN_CROUCH -> StealthHidden
-                    else -> ParchmentText
-                }
-            )
-            Text(
-                text = String.format(Locale.US, "%.1f m/s", snapshot.speedMps),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = MistText
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = StealthIcons.Height,
-                    contentDescription = null,
-                    tint = MistText,
-                    modifier = Modifier.size(12.dp)
-                )
-                Text(
-                    text = String.format(Locale.US, "%.1fm", snapshot.heightMeters),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = MistText
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun StealthIndicatorPill(
@@ -1282,3 +1194,114 @@ private fun DrawScope.drawCornerCrestBacking(center: Offset, radius: Float) {
     )
 }
 
+@Composable
+private fun PlayerVitalBars(
+    hp: Float,
+    maxHp: Float,
+    balance: Float,
+    maxBalance: Float,
+    staggered: Boolean,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val hpFrac by animateFloatAsState(
+        targetValue = (hp / maxHp.coerceAtLeast(1f)).coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "player_hp_fill"
+    )
+    val balFrac by animateFloatAsState(
+        targetValue = (balance / maxBalance.coerceAtLeast(1f)).coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "player_balance_fill"
+    )
+    val barWidth = if (compact) 136.dp else 172.dp
+    val borderColor by animateColorAsState(
+        targetValue = if (staggered) StealthDetected else Color(0xFF686F7A),
+        label = "player_vital_border"
+    )
+
+    Surface(
+        modifier = modifier,
+        color = Color(0xCC16191F),
+        shape = RoundedCornerShape(10.dp),
+        border = androidx.compose.foundation.BorderStroke(1.1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(barWidth)
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            VitalBarRow(
+                label = stringResource(R.string.hud_label_hp),
+                value = hp.toInt().coerceAtLeast(0),
+                fraction = hpFrac,
+                trackColor = Color(0xFF28191B),
+                startColor = Color(0xFFB32929),
+                endColor = Color(0xFFE8564B),
+                barHeight = if (compact) 6.dp else 7.5.dp
+            )
+            VitalBarRow(
+                label = stringResource(R.string.hud_label_balance),
+                value = balance.toInt().coerceAtLeast(0),
+                fraction = balFrac,
+                trackColor = Color(0xFF262219),
+                startColor = if (staggered) Color(0xFFD14B2A) else Color(0xFFC28E30),
+                endColor = if (staggered) Color(0xFFFF8F4D) else Color(0xFFF3CB6C),
+                barHeight = if (compact) 5.dp else 6.dp
+            )
+        }
+    }
+}
+
+@Composable
+private fun VitalBarRow(
+    label: String,
+    value: Int,
+    fraction: Float,
+    trackColor: Color,
+    startColor: Color,
+    endColor: Color,
+    barHeight: Dp
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    letterSpacing = 1.1.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = MistText
+            )
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                color = ParchmentText
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(barHeight)
+                .clip(RoundedCornerShape(4.dp))
+                .background(trackColor)
+                .border(0.6.dp, Color(0x55FFFFFF), RoundedCornerShape(4.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(barHeight)
+                    .background(Brush.horizontalGradient(listOf(startColor, endColor)))
+            )
+        }
+    }
+}

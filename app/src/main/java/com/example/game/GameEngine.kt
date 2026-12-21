@@ -94,7 +94,12 @@ data class HudSnapshot(
     val finisherIsLethal: Boolean = false,
     val finisherDistMeters: Float = 0f,
     val isFinishing: Boolean = false,
-    val weaponsDrawn: Boolean = false
+    val weaponsDrawn: Boolean = false,
+    val playerHp: Float = GameEngine.PLAYER_MAX_HP,
+    val playerMaxHp: Float = GameEngine.PLAYER_MAX_HP,
+    val playerBalance: Float = GameEngine.PLAYER_MAX_BALANCE,
+    val playerMaxBalance: Float = GameEngine.PLAYER_MAX_BALANCE,
+    val playerStaggered: Boolean = false
 )
 
 data class FootstepRipple(
@@ -149,7 +154,13 @@ data class GuardRuntime(
     var attackTimer: Float = 0f,
     var attackDuration: Float = 1.15f,
     var isAttacking: Boolean = false,
-    var hasDealtDamageThisAttack: Boolean = false
+    var hasDealtDamageThisAttack: Boolean = false,
+    var hasPlayedAttackSound: Boolean = false,
+    var attackCooldown: Float = 0f,
+    var hp: Float = GameEngine.GUARD_MAX_HP,
+    var balance: Float = GameEngine.GUARD_MAX_BALANCE,
+    var balanceRegenDelay: Float = 0f,
+    var isBalanceBroken: Boolean = false
 )
 
 data class DustBagProjectile(
@@ -257,8 +268,22 @@ class GameEngine {
         const val KICK_BLOCK_DURATION = 1.32f
         const val KICK_IMPACT_T = 0.42f
         const val KICK_BLOCK_CHANCE = 0.50f
-        const val GUARD_SHIELD_MAX_HITS = 3
+        const val GUARD_SHIELD_MAX_HITS = 3 // Max spear blocks before spear shaft snaps
+        const val GUARD_ATTACK_MIN_INTERVAL = 3.0f
+        const val GUARD_ATTACK_MAX_INTERVAL = 6.0f
         const val SHIELD_BREAK_FX_DURATION = 0.62f
+        const val PLAYER_MAX_HP = 100f
+        const val PLAYER_MAX_BALANCE = 100f
+        const val GUARD_MAX_HP = 100f
+        const val GUARD_MAX_BALANCE = 100f
+        const val KICK_BALANCE_DAMAGE = 40f
+        const val KICK_BLOCK_BALANCE_DAMAGE = 20f
+        const val SWEEP_BALANCE_DAMAGE = 45f
+        const val GUARD_SPEAR_HP_DAMAGE = 25f
+        const val GUARD_SPEAR_BALANCE_DAMAGE = 25f
+        const val BALANCE_STAGGER_DURATION = 4.5f
+        const val BALANCE_REGEN_DELAY = 1.6f
+        const val BALANCE_REGEN_RATE = 10f
         const val FINISHER_RANGE = 3.60f
         const val FINISHER_DURATION = 1.48f
         const val FINISHER_IMPACT_T = 0.60f
@@ -357,6 +382,12 @@ class GameEngine {
         private set
     var playerStaggerDuration = 0.65f
         private set
+    var playerHp: Float = PLAYER_MAX_HP
+        private set
+    var playerBalance: Float = PLAYER_MAX_BALANCE
+        private set
+    private var playerBalanceRegenDelay = 0f
+    private var playerRespawnTimer = 0f
     var lastFrameDt = 0.016f
         private set
 
@@ -808,10 +839,20 @@ class GameEngine {
 
     fun triggerPlayerHit(sourcePos: Vec3, sourceYaw: Float) {
         if (actionState == PlayerActionState.FINISHER || actionState == PlayerActionState.HELL_SWEEP) return
+        if (playerRespawnTimer > 0f) return
+        SoundEffects.playHitImpact()
+        playerHp = (playerHp - GUARD_SPEAR_HP_DAMAGE).coerceAtLeast(0f)
+        playerBalance = (playerBalance - GUARD_SPEAR_BALANCE_DAMAGE).coerceAtLeast(0f)
+        playerBalanceRegenDelay = BALANCE_REGEN_DELAY
+        val balanceBroken = playerBalance <= 0f
         actionState = PlayerActionState.STAGGER
-        playerStaggerTimer = 0.65f
+        playerStaggerDuration = if (balanceBroken) 1.45f else 0.65f
+        playerStaggerTimer = playerStaggerDuration
+        if (playerHp <= 0f) {
+            playerRespawnTimer = 1.0f
+        }
         combatShakeTimer = 0.28f
-        combatShakeMag = 0.11f
+        combatShakeMag = if (balanceBroken) 0.14f else 0.11f
         isAimingDustBag = false
         crouching = false
         val fwdX = sinDeg(sourceYaw)
@@ -820,6 +861,56 @@ class GameEngine {
         grounded = false
         if (isWallLeaning) exitWallCover()
         spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 2.2f, loud = true)
+    }
+
+    /**
+     * Applies attack damage obeying stealth/combat balance rules:
+     * - Non-lethal attacks (kick, sweep): hpDamage = 0f, reduce balance.
+     * - Lethal attacks: blocked -> reduce balance only; unblocked -> reduce HP.
+     * Reaching 0 balance triggers a 4.5s stagger.
+     */
+    private fun applyGuardDamage(
+        target: GuardRuntime,
+        hpDamage: Float,
+        balanceDamage: Float,
+        wasBlocked: Boolean
+    ): Boolean {
+        if (target.fallState == GuardFallState.DEFEATED || target.fallState == GuardFallState.KNOCKED_OUT) return false
+        if (hpDamage > 0f && !wasBlocked) {
+            target.hp = (target.hp - hpDamage).coerceAtLeast(0f)
+            if (target.hp <= 0f) {
+                target.fallState = GuardFallState.DEFEATED
+                target.fallTimer = 0f
+                target.fallAnimProgress = 1f
+                target.seesPlayer = false
+                target.alertLevel = 0f
+                target.stunTimer = 999f
+                target.isAttacking = false
+                target.attackTimer = 0f
+                if (lockedGuard === target) lockedGuard = null
+                return false
+            }
+        }
+        if (balanceDamage > 0f) {
+            val wasAlreadyBroken = target.isBalanceBroken
+            target.balance = (target.balance - balanceDamage).coerceAtLeast(0f)
+            target.balanceRegenDelay = BALANCE_REGEN_DELAY
+            if (target.balance <= 0f && !wasAlreadyBroken) {
+                target.isBalanceBroken = true
+                target.stunTimer = max(target.stunTimer, BALANCE_STAGGER_DURATION)
+                target.isAttacking = false
+                target.attackTimer = 0f
+                target.hasDealtDamageThisAttack = false
+                target.hasPlayedAttackSound = false
+                if (target.fallState == GuardFallState.STANDING) {
+                    target.kickReactState = GuardKickReactState.HIT_STAGGER
+                    target.kickReactTimer = 0f
+                    target.kickReactDuration = 1.25f
+                }
+                return true
+            }
+        }
+        return false
     }
 
     fun toggleWeaponsDrawn(): Boolean {
@@ -907,7 +998,12 @@ class GameEngine {
             finisherIsLethal = settings.weaponsDrawn,
             finisherDistMeters = finDist,
             isFinishing = isFinishing,
-            weaponsDrawn = settings.weaponsDrawn
+            weaponsDrawn = settings.weaponsDrawn,
+            playerHp = playerHp,
+            playerMaxHp = PLAYER_MAX_HP,
+            playerBalance = playerBalance,
+            playerMaxBalance = PLAYER_MAX_BALANCE,
+            playerStaggered = playerStaggerTimer > 0f && playerBalance <= 0.01f
         )
     }
 
@@ -973,6 +1069,18 @@ class GameEngine {
         }
         if (playerStaggerTimer > 0f) {
             playerStaggerTimer = (playerStaggerTimer - dt).coerceAtLeast(0f)
+        }
+        if (playerBalanceRegenDelay > 0f) {
+            playerBalanceRegenDelay = (playerBalanceRegenDelay - dt).coerceAtLeast(0f)
+        } else if (playerStaggerTimer <= 0f && playerRespawnTimer <= 0f && playerBalance < PLAYER_MAX_BALANCE) {
+            playerBalance = (playerBalance + BALANCE_REGEN_RATE * dt).coerceAtMost(PLAYER_MAX_BALANCE)
+        }
+        if (playerRespawnTimer > 0f) {
+            playerRespawnTimer = (playerRespawnTimer - dt).coerceAtLeast(0f)
+            if (playerRespawnTimer <= 0f) {
+                performReset()
+                return
+            }
         }
         if (isSheathingAnim) {
             sheathAnimTimer += dt
@@ -1510,7 +1618,21 @@ class GameEngine {
             g.shieldBroken = false
             g.shieldBreakTimer = 0f
             g.shieldBreakPos = Vec3()
+            g.isAttacking = false
+            g.attackTimer = 0f
+            g.attackCooldown = 0f
+            g.hasDealtDamageThisAttack = false
+            g.hasPlayedAttackSound = false
+            g.hp = GUARD_MAX_HP
+            g.balance = GUARD_MAX_BALANCE
+            g.balanceRegenDelay = 0f
+            g.isBalanceBroken = false
         }
+        playerHp = PLAYER_MAX_HP
+        playerBalance = PLAYER_MAX_BALANCE
+        playerBalanceRegenDelay = 0f
+        playerRespawnTimer = 0f
+        playerStaggerTimer = 0f
         ripples.clear()
     }
 
@@ -3616,8 +3738,19 @@ class GameEngine {
             if (g.stunTimer > 0f) {
                 g.stunTimer = (g.stunTimer - dt).coerceAtLeast(0f)
             }
+            if (g.stunTimer <= 0f && g.isBalanceBroken) {
+                g.isBalanceBroken = false
+            }
+            if (g.balanceRegenDelay > 0f) {
+                g.balanceRegenDelay = (g.balanceRegenDelay - dt).coerceAtLeast(0f)
+            } else if (g.fallState == GuardFallState.STANDING && !g.isBalanceBroken && g.balance < GUARD_MAX_BALANCE) {
+                g.balance = (g.balance + BALANCE_REGEN_RATE * dt).coerceAtMost(GUARD_MAX_BALANCE)
+            }
             if (g.shieldBreakTimer > 0f) {
                 g.shieldBreakTimer = (g.shieldBreakTimer - dt).coerceAtLeast(0f)
+            }
+            if (g.attackCooldown > 0f) {
+                g.attackCooldown = (g.attackCooldown - dt).coerceAtLeast(0f)
             }
             if (g.fallState != GuardFallState.STANDING) {
                 g.seesPlayer = false
@@ -3784,9 +3917,14 @@ class GameEngine {
                     val tpz = pz - g.pos.z
                     val pDist = hypot(tpx, tpz)
 
-                    if (g.attackTimer > 0f) {
+                    if (g.attackTimer > 0f && !g.shieldBroken) {
                         g.attackTimer = (g.attackTimer - dt).coerceIn(0f, 1.2f)
-                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.3f && !g.hasDealtDamageThisAttack) {
+                        val pAtk = (1f - g.attackTimer / g.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                        if (!g.hasPlayedAttackSound && pAtk >= 0.28f) {
+                            g.hasPlayedAttackSound = true
+                            SoundEffects.playSpearAttack()
+                        }
+                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.35f && !g.hasDealtDamageThisAttack) {
                             // Guard spear strike hits player!
                             g.hasDealtDamageThisAttack = true
                             triggerPlayerHit(g.pos, g.yawDeg)
@@ -3794,8 +3932,32 @@ class GameEngine {
                         if (g.attackTimer <= 0.02f) {
                             g.isAttacking = false
                             g.hasDealtDamageThisAttack = false
+                            g.hasPlayedAttackSound = false
+                            // Wait 3 to 6 seconds before next spear thrust
+                            g.attackCooldown = GUARD_ATTACK_MIN_INTERVAL +
+                                kotlin.random.Random.nextFloat() * (GUARD_ATTACK_MAX_INTERVAL - GUARD_ATTACK_MIN_INTERVAL)
                         }
-                    } else if (pDist > 1.85f) {
+                    } else if (g.shieldBroken) {
+                        // Spear shattered: guard cannot attack and keeps cautious spacing away from player
+                        g.isAttacking = false
+                        g.attackTimer = 0f
+                        if (pDist < 2.2f && pDist > 0.05f) {
+                            val invD = 1f / pDist
+                            val backX = -tpx * invD
+                            val backZ = -tpz * invD
+                            val step = g.def.speed * 0.72f * dt
+                            resolveHorizontalCollisionsInto(
+                                g.pos.x + backX * step, g.pos.y, g.pos.z + backZ * step,
+                                outXZ = tmpXZ,
+                                radius = GUARD_RADIUS,
+                                includeGuards = false
+                            )
+                            g.pos = Vec3(tmpXZ[0], g.pos.y, tmpXZ[1])
+                            g.walkCycle += dt * g.def.speed * 1.8f
+                        } else {
+                            g.waitTimer = 0.1f // Stationary nervous guard stance
+                        }
+                    } else if (pDist > 1.95f) {
                         // Advance toward player
                         val invD = 1f / pDist
                         val dirX = tpx * invD
@@ -3809,12 +3971,16 @@ class GameEngine {
                         )
                         g.pos = Vec3(tmpXZ[0], g.pos.y, tmpXZ[1])
                         g.walkCycle += dt * g.def.speed * 3.2f
-                    } else {
-                        // In attack range! Trigger guard melee attack
+                    } else if (g.attackCooldown <= 0f) {
+                        // In attack range and cooldown ready! Trigger guard spear thrust attack
                         g.attackTimer = 1.15f
                         g.attackDuration = 1.15f
                         g.isAttacking = true
                         g.hasDealtDamageThisAttack = false
+                        g.hasPlayedAttackSound = false
+                    } else {
+                        // Holding combat diagonal spear brace between attacks (3-6s interval)
+                        g.waitTimer = 0.1f
                     }
                 }
             }
@@ -4010,6 +4176,7 @@ class GameEngine {
         // Exact Step 4 contact moment: sweep the guard's ankle out from under him!
         if (!hellSweepHitApplied && p >= HELL_SWEEP_CONTACT_T && target != null) {
             hellSweepHitApplied = true
+            SoundEffects.playHitImpact()
             hellSweepContactPos = Vec3(
                 target.pos.x - target.sweepHitDirX * 0.24f,
                 target.pos.y + 0.16f,
@@ -4024,6 +4191,8 @@ class GameEngine {
             target.seesPlayer = false
             target.alertLevel = clamp(target.alertLevel - 0.75f, 0f, 1f)
             target.stunTimer = GUARD_DOWN_DURATION + GUARD_FALL_DURATION
+            // Sweep is non-lethal: drains balance, zero HP damage
+            applyGuardDamage(target, hpDamage = 0f, balanceDamage = SWEEP_BALANCE_DAMAGE, wasBlocked = false)
             spawnRipple(hellSweepContactPos.x, target.pos.y + 0.03f, hellSweepContactPos.z, 2.0f, loud = true)
         }
 
@@ -4093,8 +4262,11 @@ class GameEngine {
             target.kickHitDirX = nx
             target.kickHitDirZ = nz
             target.waitTimer = 0f
+            target.isAttacking = false
+            target.hasDealtDamageThisAttack = false
+            target.hasPlayedAttackSound = false
             if (blocked) {
-                // Guard immediately raises oak round shield across chest during player's wind-up spin (Steps 1–2)
+                // Guard raises spear diagonally across chest in DIAGONAL SPEAR BRACE to deflect kick
                 target.kickReactState = GuardKickReactState.BLOCKED
                 target.kickReactTimer = 0f
                 target.kickReactDuration = 1.22f
@@ -4176,15 +4348,18 @@ class GameEngine {
                 combatShakeTimer = 0.20f
                 combatShakeMag = if (spinKickIsBlocked) 0.068f else 0.088f
                 if (!spinKickIsBlocked) {
-                    // Hit variation: guard takes stagger & heavy knockback recoil
+                    // Direct non-lethal kick hit: deals 40 balance damage (zero HP damage)
+                    SoundEffects.playHitImpact()
+                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = KICK_BALANCE_DAMAGE, wasBlocked = false)
                     target.kickReactState = GuardKickReactState.HIT_STAGGER
                     target.kickReactTimer = 0f
-                    target.kickReactDuration = 0.96f
-                    target.stunTimer = 1.35f
+                    target.kickReactDuration = if (brokeBalance) 1.25f else 0.96f
+                    target.stunTimer = max(target.stunTimer, if (brokeBalance) BALANCE_STAGGER_DURATION else 1.35f)
                     target.alertLevel = max(target.alertLevel, 0.85f)
                     spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.0f, loud = true)
                 } else {
-                    // Blocked variation: guard wooden shield absorbs kick (shatters after GUARD_SHIELD_MAX_HITS)
+                    // Blocked non-lethal kick: deals 20 balance damage and consumes spear durability
+                    val brokeBalance = applyGuardDamage(target, hpDamage = 0f, balanceDamage = KICK_BLOCK_BALANCE_DAMAGE, wasBlocked = true)
                     target.shieldHp = (target.shieldHp - 1).coerceAtLeast(0)
                     if (target.shieldHp <= 0 && !target.shieldBroken) {
                         target.shieldBroken = true
@@ -4193,11 +4368,27 @@ class GameEngine {
                         target.kickReactState = GuardKickReactState.HIT_STAGGER
                         target.kickReactTimer = 0f
                         target.kickReactDuration = 1.15f
-                        target.stunTimer = 2.10f
+                        target.stunTimer = max(target.stunTimer, if (brokeBalance) BALANCE_STAGGER_DURATION else 2.0f)
+                        target.isAttacking = false
+                        target.attackTimer = 0f
+                        combatShakeMag = 0.125f
+                        combatShakeTimer = 0.28f
+                        SoundEffects.playSpearBreak()
+                        spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.8f, loud = true)
+                    } else if (brokeBalance) {
+                        SoundEffects.playSpearBlock()
+                        target.kickReactState = GuardKickReactState.HIT_STAGGER
+                        target.kickReactTimer = 0f
+                        target.kickReactDuration = 1.25f
+                        target.stunTimer = max(target.stunTimer, BALANCE_STAGGER_DURATION)
+                        target.isAttacking = false
+                        target.attackTimer = 0f
+                        combatShakeMag = 0.105f
                         combatShakeTimer = 0.24f
-                        combatShakeMag = 0.115f
-                        spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.5f, loud = true)
+                        spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 2.4f, loud = true)
                     } else {
+                        // Spear block deflection sound + shockwave
+                        SoundEffects.playSpearBlock()
                         spawnRipple(kickContactPos.x, target.pos.y + 0.03f, kickContactPos.z, 1.75f, loud = true)
                     }
                 }
@@ -4398,6 +4589,7 @@ class GameEngine {
         // Step 6 Impact (exact plunge contact!)
         if (!finisherImpactApplied && p >= FINISHER_IMPACT_T && target != null) {
             finisherImpactApplied = true
+            SoundEffects.playHitImpact()
             finisherImpactPos = Vec3(target.pos.x + target.sweepHitDirX * 0.12f, target.pos.y + 0.28f, target.pos.z + target.sweepHitDirZ * 0.12f)
             finisherImpactFlashTimer = 0.52f
             guardSlamDustPos = Vec3(target.pos.x, target.pos.y + 0.12f, target.pos.z)
@@ -4407,6 +4599,12 @@ class GameEngine {
             target.fallState = if (finisherIsLethal) GuardFallState.DEFEATED else GuardFallState.KNOCKED_OUT
             target.fallTimer = 0f
             target.fallAnimProgress = 1f
+            if (finisherIsLethal) {
+                target.hp = 0f
+            } else {
+                target.balance = 0f
+                target.isBalanceBroken = true
+            }
             target.seesPlayer = false
             target.alertLevel = 0f
             target.stunTimer = 999f

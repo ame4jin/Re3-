@@ -61,8 +61,9 @@ data class PatrolGuardDef(
  *  - Wide unobstructed patrol lane for the Viking sentinel (verified mathematically)
  */
 object LevelData {
-    const val ARENA_HALF_SIZE = 10.5f
-    val PLAYER_SPAWN = Vec3(-6.4f, 0f, 6.8f)
+    const val MAP_SCALE = 1.30f
+    const val ARENA_HALF_SIZE = 10.5f * MAP_SCALE
+    val PLAYER_SPAWN = Vec3(-6.4f * MAP_SCALE, 0f, 6.8f * MAP_SCALE)
     const val PLAYER_SPAWN_YAW = 214f // Facing NE up entry lane toward watchtower & yard
 
     private fun box(
@@ -77,26 +78,34 @@ object LevelData {
         climbFaces: Set<ClimbFace> = emptySet(),
         autoMantle: Boolean = true,
         hasLadder: Boolean = false,
-        allowWallCover: Boolean = true
-    ): WorldBlock = WorldBlock(
-        id = id,
-        bounds = Aabb(
-            cx - w * 0.5f, minY, cz - d * 0.5f,
-            cx + w * 0.5f, minY + h, cz + d * 0.5f
-        ),
-        material = material,
-        climbFaces = climbFaces,
-        autoMantle = autoMantle,
-        hasLadder = hasLadder,
-        allowWallCover = allowWallCover
-    )
+        allowWallCover: Boolean = true,
+        scaleHoriz: Boolean = true
+    ): WorldBlock {
+        val sx = if (scaleHoriz) MAP_SCALE else 1f
+        val scx = cx * sx
+        val scz = cz * sx
+        val sw = w * sx
+        val sd = d * sx
+        return WorldBlock(
+            id = id,
+            bounds = Aabb(
+                scx - sw * 0.5f, minY, scz - sd * 0.5f,
+                scx + sw * 0.5f, minY + h, scz + sd * 0.5f
+            ),
+            material = material,
+            climbFaces = climbFaces,
+            autoMantle = autoMantle,
+            hasLadder = hasLadder,
+            allowWallCover = allowWallCover
+        )
+    }
 
     val blocks: List<WorldBlock> = listOf(
         // === Subtle Low Outer Perimeter Framing (keeps courtyard silhouette open & readable) ===
-        box("wall_north", 0f, 0f, -ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.4f, 1.0f, BlockMaterial.STONE_WALL),
-        box("wall_south", 0f, 0f, ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.1f, 1.0f, BlockMaterial.LOW_COVER),
-        box("wall_west", -ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
-        box("wall_east", ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL),
+        box("wall_north", 0f, 0f, -ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.4f, 1.0f, BlockMaterial.STONE_WALL, scaleHoriz = false),
+        box("wall_south", 0f, 0f, ARENA_HALF_SIZE, ARENA_HALF_SIZE * 2f + 1.0f, 1.1f, 1.0f, BlockMaterial.LOW_COVER, scaleHoriz = false),
+        box("wall_west", -ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL, scaleHoriz = false),
+        box("wall_east", ARENA_HALF_SIZE, 0f, 0f, 1.0f, 1.3f, ARENA_HALF_SIZE * 2f - 1.0f, BlockMaterial.STONE_WALL, scaleHoriz = false),
 
         // === Bottom-Left Wooden Post-and-Rail Entrance Fences ===
         box("fence_sw_1", -8.3f, 0f, 6.2f, 0.24f, 1.05f, 0.24f, BlockMaterial.WOOD_BRIDGE, allowWallCover = false),
@@ -143,11 +152,11 @@ object LevelData {
 
         // === Right-Side Ruined Stone Hall / Enclosure ===
         box("hall_north", 5.95f, 0f, -5.60f, 5.80f, 3.50f, 0.90f, BlockMaterial.STONE_WALL),
-        // West wall facing courtyard with OPEN ARCHED DOORWAY (Z in [-2.9, -1.1], clear height 2.35m)
+        // West wall facing courtyard with OPEN ARCHED DOORWAY (clear height 2.35m)
         box("hall_west_n", 3.60f, 0f, -4.25f, 0.90f, 3.00f, 2.70f, BlockMaterial.STONE_WALL),
         box("hall_west_s", 3.60f, 0f, 0.55f, 0.90f, 1.55f, 3.30f, BlockMaterial.STONE_WALL),
         box("hall_west_lintel", 3.60f, 2.35f, -2.00f, 0.90f, 0.65f, 1.80f, BlockMaterial.ROOF_CAP, allowWallCover = false),
-        // East wall with ARCHED IRON PORTCULLIS GATE (Z in [-2.8, -0.4])
+        // East wall with ARCHED IRON PORTCULLIS GATE
         box("hall_east_n", 8.40f, 0f, -4.20f, 0.90f, 3.50f, 2.80f, BlockMaterial.STONE_WALL),
         box("hall_east_s", 8.40f, 0f, 0.90f, 0.90f, 2.90f, 2.60f, BlockMaterial.STONE_WALL),
         box("hall_east_lintel", 8.40f, 2.45f, -1.60f, 0.90f, 1.05f, 2.40f, BlockMaterial.ROOF_CAP, allowWallCover = false),
@@ -158,17 +167,17 @@ object LevelData {
     )
 
     val grassPatches: List<GrassPatch> = listOf(
-        GrassPatch(cx = -7.6f, cz = 5.4f, radius = 1.6f),
-        GrassPatch(cx = -3.6f, cz = 6.9f, radius = 1.5f),
-        GrassPatch(cx = -5.6f, cz = -0.7f, radius = 1.1f),
-        GrassPatch(cx = -0.1f, cz = -1.0f, radius = 0.85f),
-        GrassPatch(cx = 3.0f, cz = 2.6f, radius = 1.15f),
-        GrassPatch(cx = 7.9f, cz = 2.9f, radius = 1.25f)
+        GrassPatch(cx = -7.6f * MAP_SCALE, cz = 5.4f * MAP_SCALE, radius = 1.6f * MAP_SCALE),
+        GrassPatch(cx = -3.6f * MAP_SCALE, cz = 6.9f * MAP_SCALE, radius = 1.5f * MAP_SCALE),
+        GrassPatch(cx = -5.6f * MAP_SCALE, cz = -0.7f * MAP_SCALE, radius = 1.1f * MAP_SCALE),
+        GrassPatch(cx = -0.1f * MAP_SCALE, cz = -1.0f * MAP_SCALE, radius = 0.85f * MAP_SCALE),
+        GrassPatch(cx = 3.0f * MAP_SCALE, cz = 2.6f * MAP_SCALE, radius = 1.15f * MAP_SCALE),
+        GrassPatch(cx = 7.9f * MAP_SCALE, cz = 2.9f * MAP_SCALE, radius = 1.25f * MAP_SCALE)
     )
 
     val braziers: List<BrazierLight> = listOf(
-        BrazierLight(x = -5.6f, y = 1.05f, z = 4.1f, phaseOffset = 0.0f),
-        BrazierLight(x = 5.8f, y = 1.05f, z = -3.9f, phaseOffset = 1.8f)
+        BrazierLight(x = -5.6f * MAP_SCALE, y = 1.05f, z = 4.1f * MAP_SCALE, phaseOffset = 0.0f),
+        BrazierLight(x = 5.8f * MAP_SCALE, y = 1.05f, z = -3.9f * MAP_SCALE, phaseOffset = 1.8f)
     )
 
     val brazierColliders: List<Aabb> = braziers.map { br ->
@@ -182,20 +191,20 @@ object LevelData {
         )
     }
 
-    // Viking sentinel patrolling the wide open courtyard lane between watchtower & hall archway
+    // Viking spearman patrolling the wide open courtyard lane between watchtower & hall archway
     val patrolGuards: List<PatrolGuardDef> = listOf(
         PatrolGuardDef(
             id = 0,
             waypoints = listOf(
-                Vec3(-3.4f, 0f, 1.3f),
-                Vec3(0.4f, 0f, 1.8f),
-                Vec3(1.5f, 0f, -0.6f),
-                Vec3(1.5f, 0f, -2.8f),
-                Vec3(1.5f, 0f, -0.6f),
-                Vec3(0.2f, 0f, 1.6f)
+                Vec3(-3.4f * MAP_SCALE, 0f, 1.3f * MAP_SCALE),
+                Vec3(0.4f * MAP_SCALE, 0f, 1.8f * MAP_SCALE),
+                Vec3(1.5f * MAP_SCALE, 0f, -0.6f * MAP_SCALE),
+                Vec3(1.5f * MAP_SCALE, 0f, -2.8f * MAP_SCALE),
+                Vec3(1.5f * MAP_SCALE, 0f, -0.6f * MAP_SCALE),
+                Vec3(0.2f * MAP_SCALE, 0f, 1.6f * MAP_SCALE)
             ),
-            speed = 1.38f,
-            viewDistance = 7.6f,
+            speed = 1.50f,
+            viewDistance = 7.6f * 1.15f,
             viewHalfAngleDeg = 22f
         )
     )

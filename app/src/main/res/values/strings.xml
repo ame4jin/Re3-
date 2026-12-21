@@ -5,6 +5,8 @@
     <string name="hud_stealth_exposed">EXPOSED</string>
     <string name="hud_stealth_caution">CAUTION</string>
     <string name="hud_stealth_detected">DETECTED</string>
+    <string name="hud_label_hp">HP</string>
+    <string name="hud_label_balance">BAL</string>
     <string name="hud_state_idle">IDLE</string>
     <string name="hud_state_walk">WALK</string>
     <string name="hud_state_run">SPRINT</string>
@@ -25,12 +27,12 @@
     <string name="hud_climb_prompt">HOLD RUN • CLIMB</string>
     <string name="hud_vault_prompt">HOLD RUN • VAULT</string>
     <string name="hud_cover_prompt">LEAN</string>
-    <string name="hud_cover_dash_prompt">DASH • %1$.1fm</string>
+    <string name="hud_cover_dash_prompt">DASH</string>
     <string name="hud_corner_turn_prompt">TURN</string>
-    <string name="hud_hell_sweep_prompt">SWEEP • %1$.1fm</string>
-    <string name="hud_kick_prompt">KICK • %1$.1fm</string>
-    <string name="hud_finisher_lethal_prompt">EXECUTE • %1$.1fm</string>
-    <string name="hud_finisher_ko_prompt">KNOCKOUT • %1$.1fm</string>
+    <string name="hud_hell_sweep_prompt">SWEEP</string>
+    <string name="hud_kick_prompt">KICK</string>
+    <string name="hud_finisher_lethal_prompt">EXECUTE</string>
+    <string name="hud_finisher_ko_prompt">KNOCKOUT</string>
     <string name="hud_dust_aim_prompt">AIM • TAP THROW</string>
     <string name="hud_dust_cancel">CANCEL</string>
     <string name="hud_crouch_locked">LOW CEILING</string>

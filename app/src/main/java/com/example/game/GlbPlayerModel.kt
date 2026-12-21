@@ -41,7 +41,9 @@ class GlbPlayerModel private constructor(
         val bone0: IntArray,
         val bone1: IntArray,
         val weight0: FloatArray,
-        val textureBitmap: Bitmap?
+        val textureBitmap: Bitmap?,
+        val isGuard: Boolean = false,
+        val isSpearOnly: BooleanArray? = null
     )
 
     private val vboId: Int
@@ -141,8 +143,30 @@ class GlbPlayerModel private constructor(
         rArmSpread: Float,
         rArmYaw: Float,
         rElbowBend: Float,
-        shieldBlock: Float = 0f
+        spearPitch: Float = 0f,
+        spearRoll: Float = 0f,
+        spearYaw: Float = 0f,
+        spearBroken: Boolean = false,
+        lFootWorldTilt: Float = Float.NaN,
+        rFootWorldTilt: Float = Float.NaN
     ) {
+        val g = data.isGuard
+        val pivPelvisY = if (g) G_PIVOT_PELVIS_Y else PIVOT_PELVIS_Y
+        val pivHipY = if (g) G_PIVOT_HIP_Y else PIVOT_HIP_Y
+        val pivKneeY = if (g) G_PIVOT_KNEE_Y else PIVOT_KNEE_Y
+        val hipOffX = if (g) G_HIP_OFFSET_X else HIP_OFFSET_X
+        val pivTorsoY = if (g) G_PIVOT_TORSO_Y else PIVOT_TORSO_Y
+        val pivHeadY = if (g) G_PIVOT_HEAD_Y else PIVOT_HEAD_Y
+        val pivShldY = if (g) G_PIVOT_SHOULDER_Y else PIVOT_SHOULDER_Y
+        val shldOffX = if (g) G_SHOULDER_OFFSET_X else SHOULDER_OFFSET_X
+        val shldOffZ = if (g) G_SHOULDER_OFFSET_Z else SHOULDER_OFFSET_Z
+        val pivElbY = if (g) G_PIVOT_ELBOW_Y else PIVOT_ELBOW_Y
+        val elbOffX = if (g) G_ELBOW_OFFSET_X else ELBOW_OFFSET_X
+        val elbOffZ = if (g) G_ELBOW_OFFSET_Z else ELBOW_OFFSET_Z
+        val gripX = if (g) G_PIVOT_GRIP_X else PIVOT_GRIP_X
+        val gripY = if (g) G_PIVOT_GRIP_Y else PIVOT_GRIP_Y
+        val gripZ = if (g) G_PIVOT_GRIP_Z else PIVOT_GRIP_Z
+
         sp = 0
         Matrix.setIdentityM(curMat, 0)
         Matrix.translateM(curMat, 0, hipX, pelvisY, hipZ)
@@ -150,120 +174,158 @@ class GlbPlayerModel private constructor(
         if (hipRoll != 0f) Matrix.rotateM(curMat, 0, hipRoll, 0f, 0f, 1f)
 
         // Bone 0: Pelvis
-        writeBone(BONE_PELVIS, 0f, PIVOT_PELVIS_Y, 0f)
+        writeBone(BONE_PELVIS, 0f, pivPelvisY, 0f)
 
         // Bone 7 & 8: Left Leg (+X)
         push()
-        Matrix.translateM(curMat, 0, HIP_OFFSET_X, PIVOT_HIP_Y - PIVOT_PELVIS_Y, 0f)
-        val clampedLSpread = (lLegSpread - 1.6f).coerceIn(-25f, 35f)
+        Matrix.translateM(curMat, 0, hipOffX, pivHipY - pivPelvisY, 0f)
+        val clampedLSpread = (if (g) lLegSpread else lLegSpread - 1.6f).coerceIn(-25f, 35f)
         if (clampedLSpread != 0f) Matrix.rotateM(curMat, 0, clampedLSpread, 0f, 0f, 1f)
         val clampedLSwing = lLegSwing.coerceIn(-68f, 92f)
         if (clampedLSwing != 0f) Matrix.rotateM(curMat, 0, -clampedLSwing, 1f, 0f, 0f)
-        writeBone(BONE_L_THIGH, HIP_OFFSET_X, PIVOT_HIP_Y, 0f)
+        writeBone(BONE_L_THIGH, hipOffX, pivHipY, 0f)
 
-        Matrix.translateM(curMat, 0, 0f, PIVOT_KNEE_Y - PIVOT_HIP_Y, 0f)
+        Matrix.translateM(curMat, 0, 0f, pivKneeY - pivHipY, 0f)
         val clampedLKnee = lKneeBend.coerceIn(-5f, 134f)
         if (clampedLKnee != 0f) Matrix.rotateM(curMat, 0, clampedLKnee, 1f, 0f, 0f)
-        writeBone(BONE_L_SHIN, HIP_OFFSET_X, PIVOT_KNEE_Y, 0f)
+        writeBone(BONE_L_SHIN, hipOffX, pivKneeY, 0f)
+
+        if (!g) {
+            Matrix.translateM(curMat, 0, ANKLE_OFFSET_X - hipOffX, PIVOT_ANKLE_Y - pivKneeY, ANKLE_OFFSET_Z)
+            if (!lFootWorldTilt.isNaN()) {
+                val lAnkPitch = (clampedLSwing - clampedLKnee + lFootWorldTilt).coerceIn(-65f, 65f)
+                if (lAnkPitch != 0f) Matrix.rotateM(curMat, 0, lAnkPitch, 1f, 0f, 0f)
+            }
+            writeBone(BONE_L_FOOT, ANKLE_OFFSET_X, PIVOT_ANKLE_Y, ANKLE_OFFSET_Z)
+        }
         pop()
 
         // Bone 9 & 10: Right Leg (-X)
         push()
-        Matrix.translateM(curMat, 0, -HIP_OFFSET_X, PIVOT_HIP_Y - PIVOT_PELVIS_Y, 0f)
-        val clampedRSpread = (rLegSpread + 1.6f).coerceIn(-35f, 25f)
+        Matrix.translateM(curMat, 0, -hipOffX, pivHipY - pivPelvisY, 0f)
+        val clampedRSpread = (if (g) rLegSpread else rLegSpread + 1.6f).coerceIn(-35f, 25f)
         if (clampedRSpread != 0f) Matrix.rotateM(curMat, 0, clampedRSpread, 0f, 0f, 1f)
         val clampedRSwing = rLegSwing.coerceIn(-68f, 92f)
         if (clampedRSwing != 0f) Matrix.rotateM(curMat, 0, -clampedRSwing, 1f, 0f, 0f)
-        writeBone(BONE_R_THIGH, -HIP_OFFSET_X, PIVOT_HIP_Y, 0f)
+        writeBone(BONE_R_THIGH, -hipOffX, pivHipY, 0f)
 
-        Matrix.translateM(curMat, 0, 0f, PIVOT_KNEE_Y - PIVOT_HIP_Y, 0f)
+        Matrix.translateM(curMat, 0, 0f, pivKneeY - pivHipY, 0f)
         val clampedRKnee = rKneeBend.coerceIn(-5f, 134f)
         if (clampedRKnee != 0f) Matrix.rotateM(curMat, 0, clampedRKnee, 1f, 0f, 0f)
-        writeBone(BONE_R_SHIN, -HIP_OFFSET_X, PIVOT_KNEE_Y, 0f)
+        writeBone(BONE_R_SHIN, -hipOffX, pivKneeY, 0f)
+
+        if (!g) {
+            Matrix.translateM(curMat, 0, -(ANKLE_OFFSET_X - hipOffX), PIVOT_ANKLE_Y - pivKneeY, ANKLE_OFFSET_Z)
+            if (!rFootWorldTilt.isNaN()) {
+                val rAnkPitch = (clampedRSwing - clampedRKnee + rFootWorldTilt).coerceIn(-65f, 65f)
+                if (rAnkPitch != 0f) Matrix.rotateM(curMat, 0, rAnkPitch, 1f, 0f, 0f)
+            }
+            writeBone(BONE_R_FOOT, -ANKLE_OFFSET_X, PIVOT_ANKLE_Y, ANKLE_OFFSET_Z)
+        }
         pop()
 
         // Bone 1: Torso
-        Matrix.translateM(curMat, 0, 0f, PIVOT_TORSO_Y - PIVOT_PELVIS_Y, 0f)
-        val clampedTPitch = torsoPitch.coerceIn(-32f, 64f)
+        Matrix.translateM(curMat, 0, 0f, pivTorsoY - pivPelvisY, 0f)
+        val clampedTPitch = torsoPitch.coerceIn(-32f, 68f)
         val clampedTYaw = torsoYaw.coerceIn(-65f, 65f)
         val clampedTRoll = torsoRoll.coerceIn(-32f, 32f)
         if (clampedTPitch != 0f) Matrix.rotateM(curMat, 0, clampedTPitch, 1f, 0f, 0f)
         if (clampedTYaw != 0f) Matrix.rotateM(curMat, 0, clampedTYaw, 0f, 1f, 0f)
         if (clampedTRoll != 0f) Matrix.rotateM(curMat, 0, clampedTRoll, 0f, 0f, 1f)
-        writeBone(BONE_TORSO, 0f, PIVOT_TORSO_Y, 0f)
+        writeBone(BONE_TORSO, 0f, pivTorsoY, 0f)
 
-        // Bone 11: Shield (on guard's back, or unslung and swung to front of left arm/chest to block incoming attacks)
+        // Bone 2: Head / Hood / Helmet
         push()
-        Matrix.translateM(curMat, 0, PIVOT_SHIELD_X, PIVOT_SHIELD_Y - PIVOT_TORSO_Y, PIVOT_SHIELD_Z)
-        if (shieldBlock > 0.001f) {
-            val sb = shieldBlock.coerceIn(0f, 1f)
-            // Arc shield around left flank to front of chest & left forearm
-            Matrix.translateM(curMat, 0, 0.14f * sb, 0.05f * sb, 0.56f * sb)
-            Matrix.rotateM(curMat, 0, 180f * sb, 0f, 1f, 0f)
-            Matrix.rotateM(curMat, 0, -12f * sb, 1f, 0f, 0f)
-            Matrix.rotateM(curMat, 0, 12f * sb, 0f, 0f, 1f)
-        }
-        writeBone(BONE_SHIELD, PIVOT_SHIELD_X, PIVOT_SHIELD_Y, PIVOT_SHIELD_Z)
-        pop()
-
-        // Bone 2: Head / Hood
-        push()
-        Matrix.translateM(curMat, 0, 0f, PIVOT_HEAD_Y - PIVOT_TORSO_Y, 0f)
+        Matrix.translateM(curMat, 0, 0f, pivHeadY - pivTorsoY, 0f)
         val clampedHYaw = headYaw.coerceIn(-48f, 48f)
-        val clampedHPitch = headPitch.coerceIn(-48f, 34f)
+        val clampedHPitch = headPitch.coerceIn(-58f, 34f)
         if (clampedHYaw != 0f) Matrix.rotateM(curMat, 0, clampedHYaw, 0f, 1f, 0f)
         if (clampedHPitch != 0f) Matrix.rotateM(curMat, 0, clampedHPitch, 1f, 0f, 0f)
-        writeBone(BONE_HEAD, 0f, PIVOT_HEAD_Y, 0f)
+        writeBone(BONE_HEAD, 0f, pivHeadY, 0f)
         pop()
 
-        // Bone 3 & 4: Left Arm (+X) — adjusted cleanly from the GLB's relaxed combat rest pose
+        // Bone 3 & 4: Left Arm (+X) — zero-delta rest angles for guard En2.glb, relaxed offsets for player GLB
         push()
-        Matrix.translateM(curMat, 0, SHOULDER_OFFSET_X, PIVOT_SHOULDER_Y - PIVOT_TORSO_Y, SHOULDER_OFFSET_Z)
-        val dLArmSpread = (lArmSpread - 13f).coerceIn(-36f, 88f)
-        val dLArmPitch = (lArmPitch - 8f).coerceIn(-75f, 138f)
+        Matrix.translateM(curMat, 0, shldOffX, pivShldY - pivTorsoY, shldOffZ)
+        val dLArmSpread = (if (g) lArmSpread else lArmSpread - 13f).coerceIn(-55f, 88f)
+        val dLArmPitch = (if (g) lArmPitch else lArmPitch - 8f).coerceIn(-75f, 148f)
         val dLArmYaw = lArmYaw.coerceIn(-45f, 45f)
         if (dLArmSpread != 0f) Matrix.rotateM(curMat, 0, dLArmSpread, 0f, 0f, 1f)
         if (dLArmPitch != 0f) Matrix.rotateM(curMat, 0, -dLArmPitch, 1f, 0f, 0f)
         if (dLArmYaw != 0f) Matrix.rotateM(curMat, 0, dLArmYaw, 0f, 1f, 0f)
-        writeBone(BONE_L_ARM, SHOULDER_OFFSET_X, PIVOT_SHOULDER_Y, SHOULDER_OFFSET_Z)
+        writeBone(BONE_L_ARM, shldOffX, pivShldY, shldOffZ)
 
-        Matrix.translateM(curMat, 0, ELBOW_OFFSET_X - SHOULDER_OFFSET_X, PIVOT_ELBOW_Y - PIVOT_SHOULDER_Y, ELBOW_OFFSET_Z - SHOULDER_OFFSET_Z)
-        val dLElbow = (lElbowBend - 18f).coerceIn(-14f, 96f)
+        Matrix.translateM(curMat, 0, elbOffX - shldOffX, pivElbY - pivShldY, elbOffZ - shldOffZ)
+        val dLElbow = (if (g) lElbowBend else lElbowBend - 18f).coerceIn(-14f, 112f)
         if (dLElbow != 0f) Matrix.rotateM(curMat, 0, -dLElbow, 1f, 0f, 0f)
-        writeBone(BONE_L_FOREARM, ELBOW_OFFSET_X, PIVOT_ELBOW_Y, ELBOW_OFFSET_Z)
+        writeBone(BONE_L_FOREARM, elbOffX, pivElbY, elbOffZ)
         pop()
 
         // Bone 5 & 6: Right Arm (-X)
         push()
-        Matrix.translateM(curMat, 0, -SHOULDER_OFFSET_X, PIVOT_SHOULDER_Y - PIVOT_TORSO_Y, SHOULDER_OFFSET_Z)
-        val dRArmSpread = (rArmSpread + 13f).coerceIn(-88f, 36f)
-        val dRArmPitch = (rArmPitch - 8f).coerceIn(-75f, 138f)
+        Matrix.translateM(curMat, 0, -shldOffX, pivShldY - pivTorsoY, shldOffZ)
+        val dRArmSpread = (if (g) rArmSpread else rArmSpread + 13f).coerceIn(-88f, 55f)
+        val dRArmPitch = (if (g) rArmPitch else rArmPitch - 8f).coerceIn(-75f, 148f)
         val dRArmYaw = rArmYaw.coerceIn(-45f, 45f)
         if (dRArmSpread != 0f) Matrix.rotateM(curMat, 0, dRArmSpread, 0f, 0f, 1f)
         if (dRArmPitch != 0f) Matrix.rotateM(curMat, 0, -dRArmPitch, 1f, 0f, 0f)
         if (dRArmYaw != 0f) Matrix.rotateM(curMat, 0, -dRArmYaw, 0f, 1f, 0f)
-        writeBone(BONE_R_ARM, -SHOULDER_OFFSET_X, PIVOT_SHOULDER_Y, SHOULDER_OFFSET_Z)
+        writeBone(BONE_R_ARM, -shldOffX, pivShldY, shldOffZ)
 
-        Matrix.translateM(curMat, 0, -(ELBOW_OFFSET_X - SHOULDER_OFFSET_X), PIVOT_ELBOW_Y - PIVOT_SHOULDER_Y, ELBOW_OFFSET_Z - SHOULDER_OFFSET_Z)
-        val dRElbow = (rElbowBend - 18f).coerceIn(-14f, 96f)
+        Matrix.translateM(curMat, 0, -(elbOffX - shldOffX), pivElbY - pivShldY, elbOffZ - shldOffZ)
+        val dRElbow = (if (g) rElbowBend else rElbowBend - 18f).coerceIn(if (g) -85f else -14f, 112f)
         if (dRElbow != 0f) Matrix.rotateM(curMat, 0, -dRElbow, 1f, 0f, 0f)
-        writeBone(BONE_R_FOREARM, -ELBOW_OFFSET_X, PIVOT_ELBOW_Y, ELBOW_OFFSET_Z)
+        writeBone(BONE_R_FOREARM, -elbOffX, pivElbY, elbOffZ)
+
+        // Bone 11: Spear (child of Right Forearm, pivoting around right fist grip)
+        Matrix.translateM(curMat, 0, gripX + elbOffX, gripY - pivElbY, gripZ - elbOffZ)
+        val effSpearYaw = if (spearBroken) 0f else spearYaw
+        val effSpearRoll = if (spearBroken) 0f else spearRoll
+        val effSpearPitch = if (spearBroken) 0f else spearPitch
+        if (effSpearYaw != 0f) Matrix.rotateM(curMat, 0, effSpearYaw, 0f, 1f, 0f)
+        if (effSpearRoll != 0f) Matrix.rotateM(curMat, 0, effSpearRoll, 0f, 0f, 1f)
+        if (effSpearPitch != 0f) Matrix.rotateM(curMat, 0, effSpearPitch, 1f, 0f, 0f)
+        writeBone(BONE_SPEAR, gripX, gripY, gripZ)
         pop()
 
-        skinVerticesToGpu()
+        skinVerticesToGpu(spearBroken)
     }
 
-    private fun skinVerticesToGpu() {
+    private fun skinVerticesToGpu(spearBroken: Boolean) {
         val count = data.vertexCount
         val rp = data.restPos
         val rn = data.restNormal
         val b0Arr = data.bone0
         val b1Arr = data.bone1
         val w0Arr = data.weight0
+        val spearMask = if (spearBroken) data.isSpearOnly else null
         val out = interleavedVerts
         val bm = boneMats
 
+        var collapseX = 0f
+        var collapseY = 0f
+        var collapseZ = 0f
+        if (spearMask != null) {
+            val sb = BONE_SPEAR * 16
+            val gx = if (data.isGuard) G_PIVOT_GRIP_X else PIVOT_GRIP_X
+            val gy = if (data.isGuard) G_PIVOT_GRIP_Y else PIVOT_GRIP_Y
+            val gz = if (data.isGuard) G_PIVOT_GRIP_Z else PIVOT_GRIP_Z
+            collapseX = bm[sb] * gx + bm[sb + 4] * gy + bm[sb + 8] * gz + bm[sb + 12]
+            collapseY = bm[sb + 1] * gx + bm[sb + 5] * gy + bm[sb + 9] * gz + bm[sb + 13]
+            collapseZ = bm[sb + 2] * gx + bm[sb + 6] * gy + bm[sb + 10] * gz + bm[sb + 14]
+        }
+
         for (i in 0 until count) {
+            if (spearMask != null && spearMask[i]) {
+                val oIdx = i * 8
+                out[oIdx] = collapseX
+                out[oIdx + 1] = collapseY
+                out[oIdx + 2] = collapseZ
+                out[oIdx + 3] = 0f
+                out[oIdx + 4] = 1f
+                out[oIdx + 5] = 0f
+                continue
+            }
             val pIdx = i * 3
             val px = rp[pIdx]
             val py = rp[pIdx + 1]
@@ -369,6 +431,25 @@ class GlbPlayerModel private constructor(
         const val THIGH_LEN = 0.31f
         const val SHIN_LEN = 0.38f
 
+        // Exact measured bone segment lengths & rest pivots for guard model (En2.glb)
+        const val G_PIVOT_PELVIS_Y = 0.620f
+        const val G_PIVOT_HIP_Y = 0.565f
+        const val G_PIVOT_KNEE_Y = 0.376f
+        const val G_HIP_OFFSET_X = 0.126f
+        const val G_THIGH_LEN = 0.189f
+        const val G_SHIN_LEN = 0.376f
+        private const val G_PIVOT_TORSO_Y = 0.680f
+        private const val G_PIVOT_HEAD_Y = 1.180f
+        private const val G_PIVOT_SHOULDER_Y = 1.080f
+        private const val G_SHOULDER_OFFSET_X = 0.199f
+        private const val G_SHOULDER_OFFSET_Z = -0.052f
+        private const val G_PIVOT_ELBOW_Y = 0.878f
+        private const val G_ELBOW_OFFSET_X = 0.230f
+        private const val G_ELBOW_OFFSET_Z = -0.024f
+        private const val G_PIVOT_GRIP_X = -0.210f
+        private const val G_PIVOT_GRIP_Y = 0.889f
+        private const val G_PIVOT_GRIP_Z = 0.208f
+
         private const val BONE_PELVIS = 0
         private const val BONE_TORSO = 1
         private const val BONE_HEAD = 2
@@ -380,19 +461,25 @@ class GlbPlayerModel private constructor(
         private const val BONE_L_SHIN = 8
         private const val BONE_R_THIGH = 9
         private const val BONE_R_SHIN = 10
-        private const val BONE_SHIELD = 11
-        private const val BONE_COUNT = 12
+        private const val BONE_SPEAR = 11
+        private const val BONE_L_FOOT = 12
+        private const val BONE_R_FOOT = 13
+        private const val BONE_COUNT = 14
 
+        // Exact player model (player_model.glb) pivots
         private const val PIVOT_PELVIS_Y = 0.74f
         private const val PIVOT_HIP_Y = 0.73f
         private const val PIVOT_KNEE_Y = 0.40f
+        private const val PIVOT_ANKLE_Y = 0.080f
+        private const val ANKLE_OFFSET_X = 0.125f
+        private const val ANKLE_OFFSET_Z = -0.032f
         private const val PIVOT_TORSO_Y = 0.78f
         private const val PIVOT_HEAD_Y = 1.21f
         private const val PIVOT_SHOULDER_Y = 1.13f
         private const val PIVOT_ELBOW_Y = 0.86f
-        private const val PIVOT_SHIELD_X = 0.011f
-        private const val PIVOT_SHIELD_Y = 0.916f
-        private const val PIVOT_SHIELD_Z = -0.239f
+        private const val PIVOT_GRIP_X = -0.210f
+        private const val PIVOT_GRIP_Y = 0.889f
+        private const val PIVOT_GRIP_Z = 0.208f
         private const val HIP_OFFSET_X = 0.095f
         private const val SHOULDER_OFFSET_X = 0.180f
         private const val SHOULDER_OFFSET_Z = -0.02f
@@ -596,10 +683,12 @@ class GlbPlayerModel private constructor(
             }
 
             // Build anatomical 2-bone LBS weights
+            val isGuardModel = fileName.contains("guard")
             val bone0 = IntArray(vCount)
             val bone1 = IntArray(vCount)
             val weight0 = FloatArray(vCount)
-            assignAnatomicalSkinWeights(vCount, restPos, bone0, bone1, weight0, isGuard = fileName.contains("guard"))
+            val isSpearOnly = if (isGuardModel) BooleanArray(vCount) else null
+            assignAnatomicalSkinWeights(vCount, restPos, bone0, bone1, weight0, isGuard = isGuardModel, isSpearOnly = isSpearOnly)
 
             // Decode baseColor texture if present
             var texBitmap: Bitmap? = null
@@ -634,7 +723,9 @@ class GlbPlayerModel private constructor(
                 bone0 = bone0,
                 bone1 = bone1,
                 weight0 = weight0,
-                textureBitmap = texBitmap
+                textureBitmap = texBitmap,
+                isGuard = isGuardModel,
+                isSpearOnly = isSpearOnly
             )
         }
 
@@ -649,7 +740,8 @@ class GlbPlayerModel private constructor(
             bone0: IntArray,
             bone1: IntArray,
             weight0: FloatArray,
-            isGuard: Boolean = false
+            isGuard: Boolean = false,
+            isSpearOnly: BooleanArray? = null
         ) {
             for (i in 0 until vCount) {
                 val x = pos[i * 3]
@@ -658,61 +750,83 @@ class GlbPlayerModel private constructor(
                 val ax = abs(x)
 
                 if (isGuard) {
-                    // 1. Shield on guard's back: round disc spanning x in [-0.32, 0.34], y in [0.58, 1.26], z < -0.135m
-                    if (y in 0.58f..1.26f && z < -0.135f) {
-                        bone0[i] = BONE_SHIELD
-                        bone1[i] = BONE_SHIELD
-                        weight0[i] = 1f
+                    // 1. Spear shaft/blade vs right fist grip in En2.glb
+                    if (x < -0.145f && z >= 0.130f) {
+                        val isShaftOrBlade = y < 0.785f || y > 0.955f
+                        if (isShaftOrBlade) {
+                            bone0[i] = BONE_SPEAR
+                            bone1[i] = BONE_SPEAR
+                            weight0[i] = 1f
+                            if (isSpearOnly != null) isSpearOnly[i] = true
+                        } else {
+                            // Right fist stays visible when spear breaks!
+                            val w = smoothstep(0.130f, 0.175f, z)
+                            bone0[i] = BONE_SPEAR
+                            bone1[i] = BONE_R_FOREARM
+                            weight0[i] = w * 0.85f
+                        }
                         continue
                     }
 
-                    // 2. Spear in guard's right hand: tall vertical rod on right side (x < -0.21f, z >= -0.135f)
-                    if (x < -0.21f && z >= -0.135f) {
-                        bone0[i] = BONE_R_FOREARM
-                        bone1[i] = BONE_R_FOREARM
-                        weight0[i] = 1f
-                        continue
-                    }
-
-                    // 3. Helmet & head:
-                    if (y > 1.22f) {
-                        val hW = smoothstep(1.20f, 1.28f, y)
+                    // 2. Helmet & head (En2.glb neck/beard line ~1.18m)
+                    if (y > 1.20f) {
+                        val hW = smoothstep(1.18f, 1.26f, y)
                         bone0[i] = BONE_HEAD
                         bone1[i] = BONE_TORSO
                         weight0[i] = hW
                         continue
                     }
 
-                    // 4. Arms:
-                    // Left arm: x > 0.14f, y in 0.70f..1.22f
-                    if (x > 0.14f && y in 0.70f..1.22f) {
-                        val fW = smoothstep(0.95f, 0.82f, y)
+                    // 3. Arms — measured linear gap between left forearm/hand and tunic skirt
+                    val lArmCutX = 0.218f - 0.020f * ((y - 0.55f) / 0.25f).coerceIn(0f, 1f)
+                    if (x > lArmCutX && y in 0.52f..0.90f) {
+                        val fW = smoothstep(0.92f, 0.82f, y)
                         bone0[i] = BONE_L_FOREARM
                         bone1[i] = BONE_L_ARM
                         weight0[i] = fW
                         continue
                     }
-                    // Right arm: -0.21f <= x < -0.11f, y in 0.70f..1.22f
-                    if (x in -0.21f..-0.11f && y in 0.70f..1.22f) {
-                        val fW = smoothstep(0.95f, 0.82f, y)
-                        bone0[i] = BONE_R_FOREARM
-                        bone1[i] = BONE_R_ARM
-                        weight0[i] = fW
+                    if (x > 0.165f && y in 0.84f..1.20f) {
+                        val fW = smoothstep(0.94f, 0.84f, y)
+                        val shW = smoothstep(0.165f, 0.210f, x)
+                        if (y > 1.00f && shW < 0.99f) {
+                            bone0[i] = BONE_L_ARM
+                            bone1[i] = BONE_TORSO
+                            weight0[i] = shW
+                        } else {
+                            bone0[i] = BONE_L_FOREARM
+                            bone1[i] = BONE_L_ARM
+                            weight0[i] = fW
+                        }
+                        continue
+                    }
+                    if (x < -0.150f && y in 0.74f..1.20f && z < 0.130f) {
+                        val fW = smoothstep(0.95f, 0.83f, y)
+                        val shW = smoothstep(0.150f, 0.205f, -x)
+                        if (y > 1.00f && shW < 0.99f) {
+                            bone0[i] = BONE_R_ARM
+                            bone1[i] = BONE_TORSO
+                            weight0[i] = shW
+                        } else {
+                            bone0[i] = BONE_R_FOREARM
+                            bone1[i] = BONE_R_ARM
+                            weight0[i] = fW
+                        }
                         continue
                     }
 
-                    // 5. Legs (y <= 0.74f, excluding spear which was x < -0.21f):
-                    if (y <= 0.74f) {
+                    // 4. Legs (measured En2.glb hip Y=0.565, knee Y=0.376)
+                    if (y <= 0.66f) {
                         val left = x >= 0f
                         val thighBone = if (left) BONE_L_THIGH else BONE_R_THIGH
                         val shinBone = if (left) BONE_L_SHIN else BONE_R_SHIN
                         if (y < 0.42f) {
-                            val shinW = smoothstep(0.42f, 0.35f, y)
+                            val shinW = smoothstep(0.42f, 0.34f, y)
                             bone0[i] = shinBone
                             bone1[i] = thighBone
                             weight0[i] = shinW
                         } else {
-                            val thighMask = smoothstep(0.74f, 0.60f, y)
+                            val thighMask = smoothstep(0.66f, 0.54f, y)
                             bone0[i] = thighBone
                             bone1[i] = BONE_PELVIS
                             weight0[i] = thighMask
@@ -720,8 +834,8 @@ class GlbPlayerModel private constructor(
                         continue
                     }
 
-                    // 6. Torso & belt
-                    val torsoW = smoothstep(0.72f, 0.84f, y)
+                    // 5. Torso & belt
+                    val torsoW = smoothstep(0.64f, 0.78f, y)
                     bone0[i] = BONE_TORSO
                     bone1[i] = BONE_PELVIS
                     weight0[i] = torsoW
@@ -771,13 +885,19 @@ class GlbPlayerModel private constructor(
                     continue
                 }
 
-                // Legs (y <= 0.74)
+                // Legs + articulated ankles/boots (y <= 0.74)
                 if (y <= 0.74f) {
                     val thighMask = smoothstep(0.76f, 0.61f, y)
                     val left = x >= 0f
                     val thighBone = if (left) BONE_L_THIGH else BONE_R_THIGH
                     val shinBone = if (left) BONE_L_SHIN else BONE_R_SHIN
-                    if (y < 0.45f) {
+                    val footBone = if (left) BONE_L_FOOT else BONE_R_FOOT
+                    if (y < 0.105f) {
+                        val ftW = smoothstep(0.105f, 0.060f, y)
+                        bone0[i] = footBone
+                        bone1[i] = shinBone
+                        weight0[i] = ftW
+                    } else if (y < 0.45f) {
                         val shinW = smoothstep(0.45f, 0.35f, y)
                         bone0[i] = shinBone
                         bone1[i] = thighBone

@@ -156,7 +156,7 @@ class SandboxRenderer(
         }
         textures = TextureGenerator.fromBundle(skyTexId, bundle)
         boxMesh = MeshFactory.createUnitBox()
-        groundMesh = MeshFactory.createGroundQuad(LevelData.ARENA_HALF_SIZE + 0.6f, uvRepeat = 6f)
+        groundMesh = MeshFactory.createGroundQuad(LevelData.ARENA_HALF_SIZE + 0.6f, uvRepeat = 8f)
         quadMesh = MeshFactory.createGroundQuad(0.5f, uvRepeat = 1f)
         cylMesh = MeshFactory.createCylinder(topRadius = 0.5f, bottomRadius = 0.5f, segments = 10)
         sphereMesh = MeshFactory.createSphere(stacks = 10, slices = 14, insideOut = false)
@@ -413,6 +413,7 @@ class SandboxRenderer(
         drawFinisherShadowFx()
         drawHellSweepSlamDust()
         drawEnemyLockOnReticle()
+        drawEnemyStatusBars()
 
         GLES20.glDepthMask(true)
         shaders.setCullFace(true)
@@ -455,23 +456,24 @@ class SandboxRenderer(
             drawLitBox(b.centerX, b.centerY, b.centerZ, b.sizeX, b.sizeY, b.sizeZ, entry.texId, entry.color, entry.uvX, entry.uvY)
         }
 
+        val s = LevelData.MAP_SCALE
         // Raised flagstone inner floor inside the ruined hall enclosure
-        drawLitBox(6.0f, 0.015f, -1.72f, 4.9f, 0.03f, 7.6f, textures.stoneWallTex, hallFloorTint, 2.5f, 3.8f)
+        drawLitBox(6.0f * s, 0.015f, -1.72f * s, 4.9f * s, 0.03f, 7.6f * s, textures.stoneWallTex, hallFloorTint, 3.2f, 4.8f)
 
-        // Weathered timber top wall trim beams on right hall enclosure (concept art top-right!)
-        drawLitBox(5.95f, 3.56f, -5.60f, 5.85f, 0.14f, 0.24f, textures.woodBridgeTex, woodScaffoldColor, 2.5f, 1f)
-        drawLitBox(8.40f, 3.56f, -4.20f, 0.24f, 0.14f, 2.85f, textures.woodBridgeTex, woodScaffoldColor, 1f, 2f)
+        // Weathered timber top wall trim beams on right hall enclosure
+        drawLitBox(5.95f * s, 3.56f, -5.60f * s, 5.85f * s, 0.14f, 0.24f * s, textures.woodBridgeTex, woodScaffoldColor, 3.2f, 1f)
+        drawLitBox(8.40f * s, 3.56f, -4.20f * s, 0.24f * s, 0.14f, 2.85f * s, textures.woodBridgeTex, woodScaffoldColor, 1f, 2.5f)
 
-        // Watchtower wooden ladder (fixed ID from legacy "tower_base" -> "watch_tower"!)
+        // Watchtower wooden ladder
         for (i in ladderBlocks.indices) {
             val block = ladderBlocks[i]
             val b = block.bounds
             if (block.id == "watch_tower") {
-                drawLadder(b.centerX + 0.90f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
+                drawLadder(b.centerX + 0.90f * s, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
             }
         }
 
-        // Concept-art architectural details: fences, merlons, handholds, X-braces, archways, portcullis, bushes
+        // Architectural details: fences, merlons, handholds, X-braces, archways, portcullis, bushes
         drawEntranceFences()
         drawWatchtowerDetails()
         drawScaffoldingFrame()
@@ -497,36 +499,33 @@ class SandboxRenderer(
     }
 
     private fun drawEntranceFences() {
-        // Left entrance post-and-rail fence (between (-8.3, 6.2) and (-8.0, 4.4))
-        drawLitBoxRotated(-8.15f, 0.42f, 5.30f, 0.08f, 0.10f, 1.92f, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBoxRotated(-8.15f, 0.82f, 5.30f, 0.08f, 0.10f, 1.92f, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
-        // Right entrance post-and-rail fence (between (-4.4, 7.6) and (-2.5, 7.6))
-        drawLitBox(-3.45f, 0.42f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBox(-3.45f, 0.82f, 7.60f, 1.95f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        // Extra corner return rails matching concept art foreground fence silhouette (colliders live in LevelData)
-        drawLitBox(-8.95f, 0.42f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBox(-8.95f, 0.82f, 6.20f, 1.25f, 0.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBox(-9.50f, 0.525f, 6.20f, 0.24f, 1.05f, 0.24f, textures.woodBridgeTex, woodFenceColor)
+        val s = LevelData.MAP_SCALE
+        // Left entrance post-and-rail fence
+        drawLitBoxRotated(-8.15f * s, 0.42f, 5.30f * s, 0.08f * s, 0.10f, 1.92f * s, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-8.15f * s, 0.82f, 5.30f * s, 0.08f * s, 0.10f, 1.92f * s, 0f, -9.5f, 0f, textures.woodBridgeTex, woodFenceColor)
+        // Right entrance post-and-rail fence
+        drawLitBox(-3.45f * s, 0.42f, 7.60f * s, 1.95f * s, 0.10f, 0.08f * s, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-3.45f * s, 0.82f, 7.60f * s, 1.95f * s, 0.10f, 0.08f * s, textures.woodBridgeTex, woodFenceColor)
+        // Extra corner return rails
+        drawLitBox(-8.95f * s, 0.42f, 6.20f * s, 1.25f * s, 0.10f, 0.08f * s, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-8.95f * s, 0.82f, 6.20f * s, 1.25f * s, 0.10f, 0.08f * s, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-9.50f * s, 0.525f, 6.20f * s, 0.24f * s, 1.05f, 0.24f * s, textures.woodBridgeTex, woodFenceColor)
     }
 
     private fun drawWatchtowerDetails() {
-        // Crenellations / Merlons crowning watchtower (-3.6, 4.3, -3.2, size 3.4 x 3.4)
+        val s = LevelData.MAP_SCALE
         val topY = 4.55f
         for (ox in floatArrayOf(-1.35f, -0.45f, 0.45f, 1.35f)) {
-            // North & South edges
-            drawLitBox(-3.6f + ox, topY, -4.65f, 0.52f, 0.54f, 0.48f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox((-3.6f + ox) * s, topY, -4.65f * s, 0.52f * s, 0.54f, 0.48f * s, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
             if (ox < 0.8f) {
-                drawLitBox(-3.6f + ox, topY, -1.75f, 0.52f, 0.54f, 0.48f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+                drawLitBox((-3.6f + ox) * s, topY, -1.75f * s, 0.52f * s, 0.54f, 0.48f * s, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
             }
         }
         for (oz in floatArrayOf(-0.45f, 0.45f)) {
-            // West edge merlons
-            drawLitBox(-5.05f, topY, -3.2f + oz, 0.48f, 0.54f, 0.52f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox(-5.05f * s, topY, (-3.2f + oz) * s, 0.48f * s, 0.54f, 0.52f * s, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
         }
-        // Wooden deck planks crowning top of watchtower
-        drawLitBox(-3.55f, 4.34f, -3.2f, 2.75f, 0.10f, 2.75f, textures.woodBridgeTex, woodScaffoldColor, 2.0f, 2.0f)
+        drawLitBox(-3.55f * s, 4.34f, -3.2f * s, 2.75f * s, 0.10f, 2.75f * s, textures.woodBridgeTex, woodScaffoldColor, 2.4f, 2.4f)
 
-        // Protruding climbable stone handholds on SOUTH face (z = -1.50) & WEST side edge
         val handholdCoords = arrayOf(
             floatArrayOf(-4.55f, 1.05f, 0.34f, 0.18f),
             floatArrayOf(-4.05f, 1.55f, 0.28f, 0.18f),
@@ -537,80 +536,83 @@ class SandboxRenderer(
             floatArrayOf(-3.50f, 3.05f, 0.28f, 0.18f),
             floatArrayOf(-3.45f, 3.72f, 0.30f, 0.18f)
         )
+        val southWallOuterZ = -1.50f * s + 0.06f
         for (h in handholdCoords) {
-            drawLitBox(h[0], h[1], -1.44f, h[2], h[3], 0.18f, textures.stoneWallTex, climbGreyColor, 0.5f, 0.5f)
+            drawLitBox(h[0] * s, h[1], southWallOuterZ, h[2] * s, h[3], 0.18f, textures.stoneWallTex, climbGreyColor, 0.5f, 0.5f)
         }
     }
 
     private fun drawScaffoldingFrame() {
-        // Horizontal timber ledgers connecting watchtower wall (-1.9) to outer posts (-0.42)
+        val s = LevelData.MAP_SCALE
         for (y in floatArrayOf(1.10f, 2.15f, 3.05f)) {
-            drawLitBox(-0.42f, y, -3.0f, 0.16f, 0.14f, 2.55f, textures.woodBridgeTex, woodScaffoldColor)
-            drawLitBox(-1.16f, y, -4.22f, 1.56f, 0.14f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
-            drawLitBox(-1.16f, y, -1.78f, 1.56f, 0.14f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
+            drawLitBox(-0.42f * s, y, -3.0f * s, 0.16f * s, 0.14f, 2.55f * s, textures.woodBridgeTex, woodScaffoldColor)
+            drawLitBox(-1.16f * s, y, -4.22f * s, 1.56f * s, 0.14f, 0.14f * s, textures.woodBridgeTex, woodScaffoldColor)
+            drawLitBox(-1.16f * s, y, -1.78f * s, 1.56f * s, 0.14f, 0.14f * s, textures.woodBridgeTex, woodScaffoldColor)
         }
-        // Signature X-bracing diagonal timbers across outer east scaffolding face (x = -0.34)
-        drawLitBoxRotated(-0.34f, 1.62f, -3.0f, 0.10f, 0.10f, 3.12f, 39f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
-        drawLitBoxRotated(-0.34f, 1.62f, -3.0f, 0.10f, 0.10f, 3.12f, -39f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
+        // Signature X-bracing diagonal timbers across outer east scaffolding face
+        drawLitBoxRotated(-0.34f * s, 1.62f, -3.0f * s, 0.10f, 0.10f, 3.75f, 32.2f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBoxRotated(-0.34f * s, 1.62f, -3.0f * s, 0.10f, 0.10f, 3.75f, -32.2f, 0f, 0f, textures.woodBridgeTex, woodScaffoldColor)
         // Upper wooden handrail posts & rail atop scaffold deck
-        drawLitBox(-0.42f, 3.60f, -4.22f, 0.14f, 0.96f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
-        drawLitBox(-0.42f, 3.60f, -1.78f, 0.14f, 0.96f, 0.14f, textures.woodBridgeTex, woodScaffoldColor)
-        drawLitBox(-0.42f, 4.02f, -3.0f, 0.12f, 0.10f, 2.56f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBox(-0.42f * s, 3.60f, -4.22f * s, 0.14f * s, 0.96f, 0.14f * s, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBox(-0.42f * s, 3.60f, -1.78f * s, 0.14f * s, 0.96f, 0.14f * s, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBox(-0.42f * s, 4.02f, -3.0f * s, 0.12f * s, 0.10f, 2.56f * s, textures.woodBridgeTex, woodScaffoldColor)
     }
 
     private fun drawDoorwayAndPortcullis() {
-        // Semicircular stone voussoir arch stones framing OPEN west hall doorway (x = 3.6, z = -2.0)
+        val s = LevelData.MAP_SCALE
+        // Semicircular stone voussoir arch stones framing OPEN west hall doorway
+        val westEdgeX = (3.60f - 0.45f) * s
         for (i in 0..8) {
             val ang = (i.toFloat() / 8f) * Math.PI.toFloat()
-            val az = -2.0f + kotlin.math.cos(ang) * 0.90f
+            val az = -2.0f * s + kotlin.math.cos(ang) * 0.90f * s
             val ay = 1.62f + kotlin.math.sin(ang) * 0.80f
             val tiltX = (ang * 57.2958f) - 90f
-            drawLitBoxRotated(3.15f, ay, az, 0.24f, 0.24f, 0.26f, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
+            drawLitBoxRotated(westEdgeX, ay, az, 0.24f * s, 0.24f, 0.26f * s, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
         }
-        // Decorative stone jamb columns framing west doorway
-        drawLitBox(3.16f, 0.82f, -2.90f, 0.24f, 1.64f, 0.24f, textures.stoneWallTex, stoneCapColor)
-        drawLitBox(3.16f, 0.82f, -1.10f, 0.24f, 1.64f, 0.24f, textures.stoneWallTex, stoneCapColor)
+        drawLitBox(westEdgeX + 0.01f, 0.82f, -2.90f * s, 0.24f * s, 1.64f, 0.24f * s, textures.stoneWallTex, stoneCapColor)
+        drawLitBox(westEdgeX + 0.01f, 0.82f, -1.10f * s, 0.24f * s, 1.64f, 0.24f * s, textures.stoneWallTex, stoneCapColor)
 
-        // East arched iron portcullis gate (x = 8.4, Z in [-2.8, -0.4], Y in [0, 2.45])
-        var gz = -2.62f
-        while (gz <= -0.58f) {
-            drawLitBox(8.40f, 1.22f, gz, 0.08f, 2.44f, 0.08f, 0, ironPortcullisColor)
-            gz += 0.34f
+        // East arched iron portcullis gate
+        var gz = -2.62f * s
+        while (gz <= -0.58f * s) {
+            drawLitBox(8.40f * s, 1.22f, gz, 0.08f, 2.44f, 0.08f, 0, ironPortcullisColor)
+            gz += 0.34f * s
         }
         for (gy in floatArrayOf(0.65f, 1.35f, 2.05f)) {
-            drawLitBox(8.40f, gy, -1.60f, 0.11f, 0.08f, 2.38f, 0, ironPortcullisColor)
+            drawLitBox(8.40f * s, gy, -1.60f * s, 0.11f, 0.08f, 2.38f * s, 0, ironPortcullisColor)
         }
-        // Arched stone voussoir ring crowning the east portcullis gate
+        val eastArchX = (8.40f - 0.48f) * s
         for (i in 0..10) {
             val ang = (i.toFloat() / 10f) * Math.PI.toFloat()
-            val az = -1.60f + kotlin.math.cos(ang) * 1.18f
+            val az = -1.60f * s + kotlin.math.cos(ang) * 1.18f * s
             val ay = 1.65f + kotlin.math.sin(ang) * 0.90f
             val tiltX = (ang * 57.2958f) - 90f
-            drawLitBoxRotated(7.92f, ay, az, 0.28f, 0.28f, 0.28f, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
+            drawLitBoxRotated(eastArchX, ay, az, 0.28f * s, 0.28f, 0.28f * s, tiltX, 0f, 0f, textures.stoneWallTex, stoneCapColor)
         }
     }
 
     private fun drawLeaningPlanks() {
-        // Two weathered wooden planks leaning against the inside of the left stepped ruined wall
-        drawLitBoxRotated(-6.12f, 0.68f, 1.45f, 0.07f, 1.42f, 0.24f, 0f, 0f, 22f, textures.woodBridgeTex, woodFenceColor)
-        drawLitBoxRotated(-6.18f, 0.62f, 1.12f, 0.07f, 1.28f, 0.22f, 6f, 0f, 20f, textures.woodBridgeTex, woodScaffoldColor)
+        val s = LevelData.MAP_SCALE
+        val leftWallInnerX = (-6.8f + 0.45f) * s
+        drawLitBoxRotated(leftWallInnerX + 0.23f, 0.68f, 1.45f * s, 0.07f, 1.42f, 0.24f, 0f, 0f, 22f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(leftWallInnerX + 0.17f, 0.62f, 1.12f * s, 0.07f, 1.28f, 0.22f, 6f, 0f, 20f, textures.woodBridgeTex, woodScaffoldColor)
     }
 
     private fun drawCornerBushes() {
-        // Clustered mossy olive-green bushes tucked in ruined wall corners (matching concept art!)
+        val s = LevelData.MAP_SCALE
         val bushClusters = arrayOf(
-            floatArrayOf(-5.85f, 0.25f, -0.75f, 0.56f),
-            floatArrayOf(-0.20f, 0.22f, -1.15f, 0.48f),
-            floatArrayOf(2.85f, 0.28f, 2.50f, 0.62f),
-            floatArrayOf(7.85f, 0.26f, 2.85f, 0.52f),
-            floatArrayOf(-3.10f, 0.22f, 5.25f, 0.42f),
-            floatArrayOf(-7.55f, 0.24f, 3.85f, 0.46f)
+            floatArrayOf(-5.85f * s, 0.25f, -0.75f * s, 0.56f * s),
+            floatArrayOf(-0.20f * s, 0.22f, -1.15f * s, 0.48f * s),
+            floatArrayOf(2.85f * s, 0.28f, 2.50f * s, 0.62f * s),
+            floatArrayOf(7.85f * s, 0.26f, 2.85f * s, 0.52f * s),
+            floatArrayOf(-3.10f * s, 0.22f, 5.25f * s, 0.42f * s),
+            floatArrayOf(-7.55f * s, 0.24f, 3.85f * s, 0.46f * s)
         )
         for (bc in bushClusters) {
-            val x = bc[0]; val y = bc[1]; val z = bc[2]; val s = bc[3]
-            drawLitSphere(x, y, z, s * 1.15f, s * 0.72f, s * 1.05f, bushDarkColor)
-            drawLitSphere(x - s * 0.40f, y + s * 0.14f, z + s * 0.18f, s * 0.72f, s * 0.62f, s * 0.68f, bushMidColor)
-            drawLitSphere(x + s * 0.36f, y + s * 0.18f, z - s * 0.15f, s * 0.65f, s * 0.56f, s * 0.62f, bushLightColor)
+            val x = bc[0]; val y = bc[1]; val z = bc[2]; val rad = bc[3]
+            drawLitSphere(x, y, z, rad * 1.15f, rad * 0.72f, rad * 1.05f, bushDarkColor)
+            drawLitSphere(x - rad * 0.40f, y + rad * 0.14f, z + rad * 0.18f, rad * 0.72f, rad * 0.62f, rad * 0.68f, bushMidColor)
+            drawLitSphere(x + rad * 0.36f, y + rad * 0.18f, z - rad * 0.15f, rad * 0.65f, rad * 0.56f, rad * 0.62f, bushLightColor)
         }
     }
 
@@ -1581,6 +1583,75 @@ class SandboxRenderer(
         drawBillboardQuad(target.pos.x, target.pos.y + hOff, target.pos.z, dot, dot, rollDeg = 45f)
     }
 
+    /** Crisp overhead HP and Balance bars rendered above every active guard. */
+    private fun drawEnemyStatusBars() {
+        if (!engine.settings.guardsEnabled) return
+        shaders.useUnlit()
+        GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
+        val camX = engine.camPos.x
+        val camZ = engine.camPos.z
+        val rx = viewMat[0]; val ry = viewMat[4]; val rz = viewMat[8]
+        val ux = viewMat[1]; val uy = viewMat[5]; val uz = viewMat[9]
+        val barWidth = 0.86f
+        val hpHeight = 0.072f
+        val balHeight = 0.056f
+        val gap = 0.036f
+        val pulse = 0.5f + 0.5f * sin(engine.worldTime * 11f)
+
+        for (i in engine.guards.indices) {
+            val g = engine.guards[i]
+            if (g.fallState == GuardFallState.DEFEATED || g.fallState == GuardFallState.KNOCKED_OUT) continue
+            val dx = g.pos.x - camX
+            val dz = g.pos.z - camZ
+            if (dx * dx + dz * dz > 26f * 26f) continue
+
+            val baseY = g.pos.y + if (g.fallState == GuardFallState.KNOCKED_DOWN) 0.92f else 2.10f
+            val hpFrac = (g.hp / GameEngine.GUARD_MAX_HP).coerceIn(0f, 1f)
+            val balFrac = (g.balance / GameEngine.GUARD_MAX_BALANCE).coerceIn(0f, 1f)
+
+            // HP bar (crimson) centered on top
+            val hpY = baseY + (hpHeight + balHeight + gap) * 0.5f
+            drawBillboardBar(g.pos.x, hpY, g.pos.z, rx, ry, rz, barWidth, hpHeight, hpFrac, 0.85f, 0.22f, 0.22f, 0.96f)
+
+            // Balance bar (warm gold, pulses when balance-broken stagger is active)
+            val balY = hpY - (hpHeight + balHeight) * 0.5f - gap
+            val br = if (g.isBalanceBroken) 1.0f else 0.92f
+            val bg = if (g.isBalanceBroken) 0.58f + 0.36f * pulse else 0.70f
+            val bb = if (g.isBalanceBroken) 0.22f + 0.28f * pulse else 0.26f
+            drawBillboardBar(
+                g.pos.x + ux * 0f, balY + uy * 0f, g.pos.z + uz * 0f,
+                rx, ry, rz, barWidth, balHeight, balFrac,
+                br, bg, bb, 0.96f,
+                borderR = if (g.isBalanceBroken) 0.95f else 0.08f,
+                borderG = if (g.isBalanceBroken) 0.58f else 0.09f,
+                borderB = if (g.isBalanceBroken) 0.22f else 0.12f
+            )
+        }
+    }
+
+    private fun drawBillboardBar(
+        cx: Float, cy: Float, cz: Float,
+        rx: Float, ry: Float, rz: Float,
+        fullW: Float, h: Float,
+        fillFrac: Float,
+        r: Float, g: Float, b: Float, a: Float,
+        borderR: Float = 0.08f, borderG: Float = 0.09f, borderB: Float = 0.12f
+    ) {
+        // Outer iron hairline border
+        GLES20.glUniform4f(shaders.unlitColorLoc, borderR, borderG, borderB, 0.92f)
+        drawBillboardQuad(cx, cy, cz, fullW + 0.036f, h + 0.034f)
+        // Recessed dark track
+        GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.13f, 0.16f, 0.88f)
+        drawBillboardQuad(cx, cy, cz, fullW, h)
+        // Left-aligned fill
+        if (fillFrac > 0.005f) {
+            val fillW = fullW * fillFrac
+            val offset = -0.5f * (fullW - fillW)
+            GLES20.glUniform4f(shaders.unlitColorLoc, r, g, b, a)
+            drawBillboardQuad(cx + rx * offset, cy + ry * offset, cz + rz * offset, fillW, h)
+        }
+    }
+
     /** Full 8-step shadow finisher FX matching [SHADOW FINISHER FX: ON] concept sheet. */
     private fun drawFinisherShadowFx() {
         val finishing = engine.isFinishing
@@ -1707,46 +1778,46 @@ class SandboxRenderer(
         val spinYaw = engine.playerYaw + engine.spinKickSpinYaw
 
         if (kicking) {
-            // A. Mid-height swirling black crescent arc during spin load & launch (Steps 2–5)
-            if (p in 0.14f..0.62f) {
-                val u = ((p - 0.14f) / 0.48f).coerceIn(0f, 1f)
+            // A. Subtle mid-height shadow arc during spin launch (Steps 2–5)
+            if (p in 0.16f..0.60f) {
+                val u = ((p - 0.16f) / 0.44f).coerceIn(0f, 1f)
                 val arcEnv = sin(u * Math.PI.toFloat()).coerceIn(0f, 1f)
                 shaders.bindTexture0(textures.shadowArcTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.92f * arcEnv)
-                val sc = 0.95f + u * 0.25f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.42f * arcEnv)
+                val sc = 0.88f + u * 0.18f
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.56f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw + 20f, 0f, 1f, 0f)
                 Matrix.rotateM(modelMat, 0, -8f, 0f, 0f, 1f)
-                Matrix.scaleM(modelMat, 0, sc * 1.12f, 1.0f, sc * 1.12f)
+                Matrix.scaleM(modelMat, 0, sc * 1.04f, 1.0f, sc * 1.04f)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowWaistRibbon.drawUnlit(shaders)
 
-                // Outer lower ground echo arc
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.07f, 0.07f, 0.10f, 0.65f * arcEnv)
+                // Soft outer ground echo arc
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.11f, 0.14f, 0.24f * arcEnv)
                 Matrix.setIdentityM(modelMat, 0)
                 Matrix.translateM(modelMat, 0, px, py + 0.06f, pz)
                 Matrix.rotateM(modelMat, 0, spinYaw - 26f, 0f, 1f, 0f)
-                Matrix.scaleM(modelMat, 0, sc * 0.88f, 1.0f, sc * 0.88f)
+                Matrix.scaleM(modelMat, 0, sc * 0.80f, 1.0f, sc * 0.80f)
                 Matrix.multiplyMM(mvpMat, 0, vpMat, 0, modelMat, 0)
                 GLES20.glUniformMatrix4fv(shaders.unlitMvpLoc, 1, false, mvpMat, 0)
                 shadowGroundRibbon.drawUnlit(shaders)
             }
 
-            // B. Trailing dark shadow wisps around pivoting boots and shoulders
+            // B. Light trailing shadow wisps around pivoting boots
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            val env = sin(p * Math.PI.toFloat()).coerceIn(0.25f, 1f)
-            for (k in 0 until 8) {
-                val frac = k.toFloat() / 8f
-                val ang = spinYaw + 15f - frac * 195f
-                val rad = 0.28f + (k % 3) * 0.24f
-                val wy = py + 0.16f + (k % 4) * 0.26f
-                val sz = 0.34f + (k % 2) * 0.16f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, (0.36f + (1f - frac) * 0.30f) * env)
-                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz * 0.88f, rollDeg = k * 46f + engine.worldTime * 68f)
+            val env = sin(p * Math.PI.toFloat()).coerceIn(0.15f, 1f)
+            for (k in 0 until 4) {
+                val frac = k.toFloat() / 4f
+                val ang = spinYaw + 12f - frac * 165f
+                val rad = 0.24f + (k % 2) * 0.20f
+                val wy = py + 0.18f + (k % 3) * 0.22f
+                val sz = 0.24f + (k % 2) * 0.10f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, (0.14f + (1f - frac) * 0.12f) * env)
+                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz * 0.86f, rollDeg = k * 52f + engine.worldTime * 54f)
             }
         }
 
@@ -1792,22 +1863,22 @@ class SandboxRenderer(
                     lowSphereMesh.drawUnlit(shaders)
                 }
             } else {
-                // Direct Hit Impact: jagged black-and-silver shadow starburst + flying ink droplets
+                // Direct Hit Impact: toned-down shadow starburst + crisp ink droplets
                 shaders.bindTexture0(textures.shadowBurstTex)
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-                val burstSz = 0.76f + kotlin.math.sqrt(u) * 1.24f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 1.25f).coerceIn(0f, 1f))
+                val burstSz = 0.56f + kotlin.math.sqrt(u) * 0.82f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 1f, 1f, 1f, (f * 0.72f).coerceIn(0f, 1f))
                 drawBillboardQuad(c.x, c.y, c.z, burstSz, burstSz, rollDeg = u * 26f)
 
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.10f, 0.10f, 0.14f, f * 0.72f)
-                drawBillboardQuad(c.x, c.y, c.z, burstSz * 1.28f, burstSz * 1.28f, rollDeg = -20f - u * 16f)
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.12f, 0.12f, 0.16f, f * 0.34f)
+                drawBillboardQuad(c.x, c.y, c.z, burstSz * 1.15f, burstSz * 1.15f, rollDeg = -20f - u * 16f)
 
-                if (f > 0.58f) {
-                    val coreA = ((f - 0.58f) / 0.42f).coerceIn(0f, 1f)
+                if (f > 0.62f) {
+                    val coreA = ((f - 0.62f) / 0.38f).coerceIn(0f, 1f)
                     GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
                     GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-                    val coreD = 0.24f + (1f - coreA) * 0.36f
-                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.85f * coreA)
+                    val coreD = 0.18f + (1f - coreA) * 0.24f
+                    GLES20.glUniform4f(shaders.unlitColorLoc, 0.90f, 0.94f, 1.0f, 0.58f * coreA)
                     modelMat[0] = coreD; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
                     modelMat[4] = 0f; modelMat[5] = coreD; modelMat[6] = 0f; modelMat[7] = 0f
                     modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = coreD; modelMat[11] = 0f
@@ -1819,12 +1890,12 @@ class SandboxRenderer(
                 }
 
                 GLES20.glUniform1f(shaders.unlitUseTexLoc, 0f)
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.04f, 0.04f, 0.06f, 0.88f * f)
-                for (d in 0 until 8) {
-                    val ang = d * 45f + 10f
-                    val dist = 0.16f + u * 1.05f
-                    val lift = sin(u * Math.PI.toFloat()) * (0.30f + (d % 3) * 0.14f)
-                    val sz = 0.040f + (1f - u) * 0.024f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.52f * f)
+                for (d in 0 until 5) {
+                    val ang = d * 72f + 10f
+                    val dist = 0.14f + u * 0.78f
+                    val lift = sin(u * Math.PI.toFloat()) * (0.24f + (d % 3) * 0.10f)
+                    val sz = 0.030f + (1f - u) * 0.016f
                     modelMat[0] = sz; modelMat[1] = 0f; modelMat[2] = 0f; modelMat[3] = 0f
                     modelMat[4] = 0f; modelMat[5] = sz; modelMat[6] = 0f; modelMat[7] = 0f
                     modelMat[8] = 0f; modelMat[9] = 0f; modelMat[10] = sz; modelMat[11] = 0f
@@ -1839,19 +1910,19 @@ class SandboxRenderer(
             }
         }
 
-        // D. Re-stance aftermath wisps
+        // D. Subtle re-stance aftermath wisps
         if (!kicking && afterTimer > 0f) {
             val af = (afterTimer / 0.50f).coerceIn(0f, 1f)
             val rise = 1f - af
             shaders.bindTexture0(textures.shadowWispTex)
             GLES20.glUniform1f(shaders.unlitUseTexLoc, 1f)
-            for (k in 0 until 5) {
-                val ang = engine.playerYaw + k * 72f + rise * 30f
-                val rad = 0.22f + rise * 0.26f
-                val wy = py + 0.18f + (k % 3) * 0.34f + rise * 0.38f
-                val sz = 0.34f + rise * 0.24f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.05f, 0.05f, 0.07f, 0.42f * af * af)
-                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz, rollDeg = k * 48f + rise * 36f)
+            for (k in 0 until 3) {
+                val ang = engine.playerYaw + k * 120f + rise * 28f
+                val rad = 0.20f + rise * 0.20f
+                val wy = py + 0.20f + (k % 2) * 0.30f + rise * 0.28f
+                val sz = 0.24f + rise * 0.16f
+                GLES20.glUniform4f(shaders.unlitColorLoc, 0.08f, 0.09f, 0.12f, 0.18f * af * af)
+                drawBillboardQuad(px + sinDeg(ang) * rad, wy, pz + cosDeg(ang) * rad, sz, sz, rollDeg = k * 56f + rise * 32f)
             }
         }
     }

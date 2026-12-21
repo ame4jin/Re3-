@@ -100,7 +100,7 @@ class PlayerMeshRenderer(
         core + weapons + oneArm * 2 + oneLeg * 2
     }
 
-    val dummyTriangleCount: Int = run {
+    val dummyTriangleCount: Int = glbGuardModel?.triangleCount ?: run {
         val core = (headMesh.vertexCount + vikingHelm.vertexCount + vikingAventail.vertexCount +
             vikingBeard.vertexCount + vikingHair.vertexCount + vikingShield.vertexCount +
             vikingShieldRim.vertexCount + vikingShieldBoss.vertexCount + vikingFurMantle.vertexCount +
@@ -212,6 +212,26 @@ class PlayerMeshRenderer(
     private var smoothSlideDir = 1f
     private var smoothWallSlideAmt = 0f
     private var wallLeanHoodBlend = 0f
+    private var crouchLFootTilt = 0f
+    private var crouchRFootTilt = 10f
+    private var smoothCrouchAnkleBlend = 0f
+
+    // Per-guard smoothed pose state (avoids instant snapping between patrol, brace, thrust, block, stagger & unarmed)
+    private class GuardPoseState {
+        var initialized = false
+        var lastTime = -1f
+        var hipZ = 0f
+        var hipYaw = 0f
+        var lSw = 0f; var rSw = 0f
+        var lKn = 0f; var rKn = 0f
+        var lLegSpr = 0f; var rLegSpr = 0f
+        var tPitch = 0f; var tYaw = 0f; var tRoll = 0f
+        var headP = 0f; var headY = 0f
+        var lArmP = 0f; var lArmSpr = 0f; var lArmYaw = 0f; var lElb = 0f
+        var rArmP = 0f; var rArmSpr = 0f; var rArmYaw = 0f; var rElb = 0f
+        var spearPitch = 0f; var spearRoll = 0f; var spearYaw = 0f
+    }
+    private val guardPoseStates = HashMap<Int, GuardPoseState>(8)
 
     private val modelMat = FloatArray(16)
     private val mvpMat = FloatArray(16)
@@ -464,92 +484,121 @@ class PlayerMeshRenderer(
                 }
             }
 
+            // === TRUE HUMAN CROUCH STANCE & 8-FRAME PROWL (matched to 4-view reference sheet & ankle bones) ===
             PlayerActionState.CROUCH_IDLE -> {
-                val breath = sin(t * 2.15f)
-                // Low staggered ninja/assassin crouch: lead knee tucked forward, trail leg coiled low behind
-                tHipY = 0.34f + breath * 0.008f
-                tHipYaw = -22f
-                tHipRoll = 3f
-                tHipZ = -0.02f
-                tTorsoPitch = 54f + breath * 1.2f
-                tTorsoYaw = 16f
-                tTorsoRoll = -3f
-                tHeadPitch = -44f - breath * 0.8f
-                tHeadYaw = 6f + sin(t * 0.7f) * 9f
+                val breath = sin(t * 2.1f)
+                // Wide balanced human crouch: ~24° lean, upright alert gaze, hips nearly square
+                tHipYaw = -5f
+                tHipRoll = 0.8f
+                tHipZ = 0f
+                tTorsoPitch = 24f + breath * 1.0f
+                tTorsoYaw = 4f
+                tTorsoRoll = -0.8f
+                tHeadPitch = -21f - breath * 0.7f
+                tHeadYaw = 2f + sin(t * 0.65f) * 6f
 
-                // Front leg (Left) forward & deeply bent; Back leg (Right) swept low behind
-                tLLegSwing = 84f
-                tLKneeBend = 120f
-                tLFootPitch = -36f
-                tLLegSpread = 12f
-                tRLegSwing = -28f
-                tRKneeBend = 100f
-                tRFootPitch = 42f
-                tRLegSpread = -10f
+                // Both thighs bend forward/down like a real human crouch (back knee tucked under torso, NOT a lunge!)
+                // Front (Left) boot flat on sole; Back (Right) boot on ball of foot with gentle heel lift
+                tLLegSwing = 60f
+                tLKneeBend = 72f
+                tLFootPitch = -12f
+                tLLegSpread = 8.0f
+                tRLegSwing = 24f
+                tRKneeBend = 78f
+                tRFootPitch = 40f
+                tRLegSpread = -8.0f
+                crouchLFootTilt = 0f
+                crouchRFootTilt = 12f
 
-                // Sleek coiled arms: lead hand poised low near front knee, trailing arm swept back low
-                tLArmPitch = 16f + breath * 1.0f
-                tLArmSpread = 22f
-                tLArmYaw = 14f
-                tLElbowBend = 58f
-                tRArmPitch = -34f - breath * 1.0f
-                tRArmSpread = -20f
-                tRArmYaw = -12f
-                tRElbowBend = 42f
+                val lDrop = 0.33f * cosDeg(tLLegSwing) + 0.32f * cosDeg(tLLegSwing - tLKneeBend) + 0.080f
+                val rDrop = 0.33f * cosDeg(tRLegSwing) + 0.32f * cosDeg(tRLegSwing - tRKneeBend) +
+                    (0.080f * cosDeg(crouchRFootTilt) + 0.145f * sinDeg(crouchRFootTilt))
+                tHipY = (maxOf(lDrop, rDrop) + breath * 0.004f).coerceIn(0.52f, 0.68f)
 
-                tSkirtFlare = 1.24f
-                tSkirtPitch = 18f
+                // Left arm hangs forward-down outside thigh; Right arm bent out at elbow with forearm tucked inward to hip/dagger
+                tLArmPitch = 40f + breath * 1.0f
+                tLArmSpread = 24f
+                tLArmYaw = 6f
+                tLElbowBend = 38f
+                tRArmPitch = 4f - breath * 0.8f
+                tRArmSpread = -30f
+                tRArmYaw = -28f
+                tRElbowBend = 68f
+
+                tSkirtFlare = 1.08f
+                tSkirtPitch = 6f
                 tCowlBob = breath * 0.003f
-                tSheathRock = breath * 0.8f
+                tSheathRock = breath * 0.5f
                 blendSpeed = 14f
             }
 
             PlayerActionState.CROUCH_WALK -> {
-                val s = sin(wc)
-                val c = cos(wc)
-                val lFwd = maxOf(0f, s)
-                val rFwd = maxOf(0f, -s)
-                tHipYaw = -s * 14f
-                tHipRoll = s * 4.2f
-                tHipZ = -0.04f
-                tTorsoPitch = 56f + abs(c) * 2.0f
-                tTorsoYaw = s * 14f
-                tTorsoRoll = -s * 4.0f
-                tHeadPitch = -46f
-                tHeadYaw = -s * 6f
+                // 8-frame human crouching stealth walk cycle anchored to the 4-view reference sheet:
+                // 1: Planted Crouch -> 2: Low Load -> 3: Passing -> 4: Forward Step -> 5..8 Mirror
+                val twoPi = (Math.PI * 2.0).toFloat()
+                val phase = (((wc % twoPi) + twoPi) % twoPi) / twoPi * 8f
+                val k0 = phase.toInt().coerceIn(0, 7)
+                val k1 = (k0 + 1) % 8
+                val rawF = phase - k0
+                val f = rawF * rawF * (3f - 2f * rawF)
 
-                // Keep hips gliding ultra-low through the entire sneaky prowl cycle
-                tLLegSwing = 52f + s * 36f
-                tRLegSwing = 52f - s * 36f
-                tLKneeBend = 104f + maxOf(0f, c) * 22f + rFwd * 10f
-                tRKneeBend = 104f + maxOf(0f, -c) * 22f + lFwd * 10f
-                tLLegSpread = 8.5f
-                tRLegSpread = -8.5f
-                val lWorldTilt = lFwd * -10f + rFwd * 18f
-                val rWorldTilt = rFwd * -10f + lFwd * 18f
-                tLFootPitch = (tLLegSwing - tLKneeBend) + lWorldTilt
-                tRFootPitch = (tRLegSwing - tRKneeBend) + rWorldTilt
+                //                         F1     F2     F3     F4     F5     F6     F7     F8
+                val kfLSwing = floatArrayOf( 58f,   68f,   42f,   52f,   22f,   30f,    8f,   -4f)
+                val kfLKnee  = floatArrayOf( 68f,   86f,   52f,   40f,   74f,   90f,   64f,   48f)
+                val kfLFootT = floatArrayOf(  0f,    0f,    0f,   -8f,   12f,   14f,   18f,   20f)
+                val kfRSwing = floatArrayOf( 22f,   30f,    8f,   -4f,   58f,   68f,   42f,   52f)
+                val kfRKnee  = floatArrayOf( 74f,   90f,   64f,   48f,   68f,   86f,   52f,   40f)
+                val kfRFootT = floatArrayOf( 12f,   14f,   18f,   20f,    0f,    0f,    0f,   -8f)
+                val kfTorsoP = floatArrayOf( 24f,   28f,   21f,   22f,   24f,   28f,   21f,   22f)
+                val kfHeadP  = floatArrayOf(-21f,  -25f,  -19f,  -19f,  -21f,  -25f,  -19f,  -19f)
+                val kfHipYaw = floatArrayOf( -4f,   -4f,   -2f,   -5f,    4f,    4f,    2f,    5f)
+                val kfHipRol = floatArrayOf(  1.2f,  2.0f,  0.8f,  1.2f, -1.2f, -2.0f, -0.8f, -1.2f)
+                val kfLArmP  = floatArrayOf( 40f,   46f,   36f,   38f,   36f,   42f,   34f,   36f)
+                val kfLElb   = floatArrayOf( 38f,   42f,   36f,   38f,   36f,   40f,   34f,   36f)
+                val kfRArmP  = floatArrayOf(  4f,    8f,    2f,    4f,    6f,   10f,    4f,    6f)
+                val kfRElb   = floatArrayOf( 68f,   70f,   64f,   66f,   70f,   72f,   66f,   68f)
 
-                val lDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(tLLegSwing) + GlbPlayerModel.SHIN_LEN * cosDeg(tLLegSwing - tLKneeBend)) * cosDeg(tLLegSpread)
-                val rDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(tRLegSwing) + GlbPlayerModel.SHIN_LEN * cosDeg(tRLegSwing - tRKneeBend)) * cosDeg(tRLegSpread)
-                tHipY = (0.04f + maxOf(lDrop, rDrop)).coerceIn(0.30f, 0.39f)
+                tLLegSwing = lerp(kfLSwing[k0], kfLSwing[k1], f)
+                tLKneeBend = lerp(kfLKnee[k0], kfLKnee[k1], f)
+                tRLegSwing = lerp(kfRSwing[k0], kfRSwing[k1], f)
+                tRKneeBend = lerp(kfRKnee[k0], kfRKnee[k1], f)
+                crouchLFootTilt = lerp(kfLFootT[k0], kfLFootT[k1], f)
+                crouchRFootTilt = lerp(kfRFootT[k0], kfRFootT[k1], f)
+                tLFootPitch = (tLLegSwing - tLKneeBend) + crouchLFootTilt
+                tRFootPitch = (tRLegSwing - tRKneeBend) + crouchRFootTilt
+                tLLegSpread = 8.0f
+                tRLegSpread = -8.0f
 
-                // Low stealth-prowl arm carriage (hands kept close to body/knees)
-                val lArmFwd = 0.5f - 0.5f * s
-                val rArmFwd = 0.5f + 0.5f * s
-                tLArmPitch = lerp(-28f, 30f, lArmFwd)
-                tRArmPitch = lerp(-28f, 30f, rArmFwd)
-                tLElbowBend = lerp(38f, 72f, lArmFwd)
-                tRElbowBend = lerp(38f, 72f, rArmFwd)
-                tLArmSpread = lerp(24f, 16f, lArmFwd)
-                tRArmSpread = -lerp(24f, 16f, rArmFwd)
-                tLArmYaw = lerp(-10f, 14f, lArmFwd)
-                tRArmYaw = lerp(-10f, 14f, rArmFwd)
+                tTorsoPitch = lerp(kfTorsoP[k0], kfTorsoP[k1], f)
+                tHeadPitch = lerp(kfHeadP[k0], kfHeadP[k1], f)
+                tHipYaw = lerp(kfHipYaw[k0], kfHipYaw[k1], f)
+                tTorsoYaw = -tHipYaw * 0.8f
+                tHipRoll = lerp(kfHipRol[k0], kfHipRol[k1], f)
+                tTorsoRoll = -tHipRoll * 0.85f
+                tHeadYaw = -tTorsoYaw * 0.5f
+                tHipZ = 0f
 
-                tSkirtFlare = 1.20f + abs(s) * 0.08f
-                tSkirtPitch = 18f
-                tCowlBob = c * 0.005f
-                tSheathRock = s * 4.2f
+                val lAnkDrop = if (crouchLFootTilt >= 0f) 0.080f * cosDeg(crouchLFootTilt) + 0.145f * sinDeg(crouchLFootTilt)
+                               else 0.080f * cosDeg(-crouchLFootTilt) + 0.066f * sinDeg(-crouchLFootTilt)
+                val rAnkDrop = if (crouchRFootTilt >= 0f) 0.080f * cosDeg(crouchRFootTilt) + 0.145f * sinDeg(crouchRFootTilt)
+                               else 0.080f * cosDeg(-crouchRFootTilt) + 0.066f * sinDeg(-crouchRFootTilt)
+                val lDrop = 0.33f * cosDeg(tLLegSwing) + 0.32f * cosDeg(tLLegSwing - tLKneeBend) + lAnkDrop
+                val rDrop = 0.33f * cosDeg(tRLegSwing) + 0.32f * cosDeg(tRLegSwing - tRKneeBend) + rAnkDrop
+                tHipY = maxOf(lDrop, rDrop).coerceIn(0.50f, 0.68f)
+
+                tLArmPitch = lerp(kfLArmP[k0], kfLArmP[k1], f)
+                tLElbowBend = lerp(kfLElb[k0], kfLElb[k1], f)
+                tRArmPitch = lerp(kfRArmP[k0], kfRArmP[k1], f)
+                tRElbowBend = lerp(kfRElb[k0], kfRElb[k1], f)
+                tLArmSpread = 24f
+                tRArmSpread = -30f
+                tLArmYaw = 6f
+                tRArmYaw = -28f
+
+                tSkirtFlare = 1.08f + abs(sin(wc)) * 0.04f
+                tSkirtPitch = 6f
+                tCowlBob = cos(wc * 2f) * 0.005f
+                tSheathRock = sin(wc) * 2.2f
                 blendSpeed = 15f
             }
 
@@ -690,29 +739,30 @@ class PlayerMeshRenderer(
 
             PlayerActionState.JUMP -> {
                 if (engine.isClimbLeaping) {
-                    // Athletic upward jump reaching BOTH hands up toward the cliff/wall ledge to cling
+                    // Concept Art Frames 1 -> 2 -> 3: Low crouch prep -> explosive upward leap reaching BOTH arms high overhead
                     val k = engine.climbLeapProgress.coerceIn(0f, 1f)
                     val s = k * k * (3f - 2f * k)
-                    tHipY = lerp(0.84f, 0.88f, s)
-                    tTorsoPitch = lerp(18f, 10f, s)
-                    tHeadPitch = lerp(-18f, -26f, s)
-                    tLLegSwing = lerp(42f, 54f, s)
-                    tLKneeBend = lerp(66f, 74f, s)
-                    tRLegSwing = lerp(14f, 30f, s)
-                    tRKneeBend = lerp(44f, 40f, s)
-                    tLFootPitch = lerp(-12f, 14f, s)
-                    tRFootPitch = lerp(8f, 18f, s)
-                    tLArmPitch = lerp(52f, 140f, s)
-                    tRArmPitch = lerp(52f, 140f, s)
-                    tLArmSpread = lerp(22f, 16f, s)
-                    tRArmSpread = -lerp(22f, 16f, s)
-                    tLElbowBend = lerp(42f, 18f, s)
-                    tRElbowBend = lerp(42f, 18f, s)
-                    tLHandFlat = s * 0.90f
-                    tRHandFlat = s * 0.90f
-                    tSkirtFlare = 1.18f
-                    tSkirtPitch = lerp(14f, -2f, s)
-                    blendSpeed = 20f
+                    val prepW = (1f - s).coerceIn(0f, 1f)
+                    tHipY = lerp(0.56f, 0.87f, s)
+                    tTorsoPitch = lerp(36f, 12f, s)
+                    tHeadPitch = lerp(-28f, -32f, s)
+                    tLLegSwing = lerp(52f, 64f, s)
+                    tLKneeBend = lerp(74f, 88f, s)
+                    tRLegSwing = lerp(-18f, -24f, s)
+                    tRKneeBend = lerp(42f, 18f, s)
+                    tLFootPitch = lerp(-12f, 16f, s)
+                    tRFootPitch = lerp(16f, 28f, s)
+                    tLArmPitch = lerp(42f, 150f, s)
+                    tRArmPitch = lerp(36f, 152f, s)
+                    tLArmSpread = lerp(16f, 12f, s)
+                    tRArmSpread = -lerp(16f, 12f, s)
+                    tLElbowBend = lerp(46f, 16f, s)
+                    tRElbowBend = lerp(46f, 16f, s)
+                    tLHandFlat = s * 0.92f
+                    tRHandFlat = s * 0.92f
+                    tSkirtFlare = 1.14f + prepW * 0.04f
+                    tSkirtPitch = lerp(16f, -2f, s)
+                    blendSpeed = 22f
                 } else {
                     tHipY = 0.88f
                     tTorsoPitch = 14f
@@ -1162,88 +1212,60 @@ class PlayerMeshRenderer(
                     tSheathRock = -7f
                     blendSpeed = 28f
                 } else {
-                    // Smooth pull-up -> ledge press (palms flush on stone top, knees tucked clear) -> stealth stand
-                    if (p < 0.36f) {
-                        // Phase 1: Pull-up off the wall edge (chest rising over ledge)
-                        val k = p / 0.36f
-                        val s = k * k * (3f - 2f * k)
-                        tHipY = lerp(0.84f, 0.54f, s)
-                        tHipZ = lerp(-0.05f, -0.03f, s)
-                        tTorsoPitch = lerp(12f, 52f, s)
-                        tHeadPitch = lerp(-24f, -42f, s)
-                        tLArmPitch = lerp(138f, 76f, s)
-                        tRArmPitch = lerp(138f, 76f, s)
-                        tLElbowBend = lerp(24f, 44f, s)
-                        tRElbowBend = lerp(24f, 44f, s)
-                        tLArmSpread = 18f
-                        tRArmSpread = -18f
-                        tLHandFlat = 1f
-                        tRHandFlat = 1f
-                        tLLegSwing = lerp(42f, 46f, s)
-                        tLKneeBend = lerp(60f, 88f, s)
-                        tRLegSwing = lerp(26f, 24f, s)
-                        tRKneeBend = lerp(40f, 68f, s)
-                        tLLegSpread = 16f
-                        tRLegSpread = -16f
-                        tLFootPitch = 14f
-                        tRFootPitch = 22f
-                        tSkirtFlare = 1.16f
-                        tSkirtPitch = 10f
-                    } else if (p < 0.74f) {
-                        // Phase 2: Palms braced directly onto top ledge surface, knees tucked cleanly above stone
-                        val k = (p - 0.36f) / 0.38f
-                        val s = k * k * (3f - 2f * k)
-                        tHipY = lerp(0.54f, 0.415f, s)
-                        tHipZ = lerp(-0.03f, -0.02f, s)
-                        tTorsoPitch = lerp(52f, 80f, s)
-                        tHeadPitch = lerp(-42f, -66f, s)
-                        // Straight-down braced arms pressing firmly into the top stone lip (y ≈ 0.034)
-                        tLArmPitch = lerp(76f, 86f, s)
-                        tRArmPitch = lerp(76f, 86f, s)
-                        tLElbowBend = lerp(44f, 12f, s)
-                        tRElbowBend = lerp(44f, 12f, s)
-                        tLArmSpread = 14f
-                        tRArmSpread = -14f
-                        tLHandFlat = 1f
-                        tRHandFlat = 1f
-                        // Kneeling tuck: both knees & shins stay strictly above ledge Y = 0
-                        tLLegSwing = lerp(46f, 56f, s)
-                        tLKneeBend = lerp(88f, 124f, s)
-                        tRLegSwing = lerp(24f, 36f, s)
-                        tRKneeBend = lerp(68f, 114f, s)
-                        tLLegSpread = 12f
-                        tRLegSpread = -12f
-                        tLFootPitch = 10f
-                        tRFootPitch = 14f
-                        tSkirtFlare = 1.24f
-                        tSkirtPitch = 20f
-                    } else {
-                        // Phase 3: Smoothly push off ledge top from hands-and-knees into alert stealth stance
-                        val k = (p - 0.74f) / 0.26f
-                        val s = k * k * (3f - 2f * k)
-                        tHipY = lerp(0.415f, 0.844f, s)
-                        tHipZ = lerp(-0.02f, 0f, s)
-                        tTorsoPitch = lerp(80f, 12f, s)
-                        tHeadPitch = lerp(-66f, -8f, s)
-                        tLArmPitch = lerp(86f, 12f, s)
-                        tRArmPitch = lerp(86f, 36f, s)
-                        tLElbowBend = lerp(12f, 28f, s)
-                        tRElbowBend = lerp(12f, 66f, s)
-                        tLArmSpread = lerp(14f, 24f, s)
-                        tRArmSpread = lerp(-14f, -18f, s)
-                        tLHandFlat = lerp(1f, 0f, s)
-                        tRHandFlat = lerp(1f, 0f, s)
-                        tLLegSwing = lerp(56f, 16f, s)
-                        tLKneeBend = lerp(124f, 26f, s)
-                        tRLegSwing = lerp(36f, -10f, s)
-                        tRKneeBend = lerp(114f, 22f, s)
-                        tLLegSpread = 10f
-                        tRLegSpread = -10f
-                        tLFootPitch = lerp(10f, -8f, s)
-                        tRFootPitch = lerp(14f, 6f, s)
-                        tSkirtFlare = lerp(1.24f, 1.05f, s)
-                        tSkirtPitch = lerp(20f, 5f, s)
-                    }
+                    // === 10-FRAME WALL CLIMB & MANTLE (Frames 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 concept sheet) ===
+                    // 4: Two-hand ledge hang -> 5: Pull-up tuck -> 6: Chest-over-lip -> 7: One-leg-up/one-hanging crouch press ->
+                    // 8-9: Push-up clearing edge -> 10: Low stealth crouch landing on top
+                    val stops      = floatArrayOf(0.00f, 0.16f, 0.34f, 0.52f, 0.68f, 0.84f, 1.00f)
+                    val kfHipY     = floatArrayOf(0.86f, 0.80f, 0.72f, 0.52f, 0.50f, 0.49f, 0.53f)
+                    val kfHipZ     = floatArrayOf(-0.05f, -0.05f, -0.04f, -0.02f, -0.01f, 0.00f, -0.01f)
+                    val kfTorsoP   = floatArrayOf( 12f,   16f,   28f,   46f,   50f,   46f,   36f)
+                    val kfHeadP    = floatArrayOf(-26f,  -28f,  -30f,  -36f,  -40f,  -36f,  -30f)
+                    val kfLArmP    = floatArrayOf(146f,  126f,  106f,   76f,   72f,   62f,   34f)
+                    val kfRArmP    = floatArrayOf(146f,  126f,  106f,   76f,   72f,   62f,   30f)
+                    val kfLElb     = floatArrayOf( 18f,   70f,   78f,   34f,   26f,   30f,   44f)
+                    val kfRElb     = floatArrayOf( 18f,   70f,   78f,   34f,   26f,   30f,   40f)
+                    val kfLArmSpr  = floatArrayOf( 14f,   16f,   18f,   16f,   16f,   18f,   14f)
+                    val kfRArmSpr  = floatArrayOf(-14f,  -16f,  -18f,  -16f,  -16f,  -18f,  -14f)
+                    val kfHandFlat = floatArrayOf(1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  0.85f, 0.0f)
+                    // Lead leg (L) tucks up high onto top stone lip by F7; trail leg (R) stays hanging down wall side in F7-F8!
+                    val kfLLeg     = floatArrayOf( 46f,   74f,   78f,   82f,   80f,   70f,   62f)
+                    val kfLKnee    = floatArrayOf( 58f,   96f,  104f,  116f,  112f,   98f,   86f)
+                    val kfRLeg     = floatArrayOf( 20f,   44f,   26f,   -6f,   10f,   38f,   48f)
+                    val kfRKnee    = floatArrayOf( 32f,   72f,   56f,   26f,   44f,   78f,   88f)
+                    val kfLLegSpr  = floatArrayOf( 12f,   14f,   14f,   12f,   12f,   10f,    6f)
+                    val kfRLegSpr  = floatArrayOf(-12f,  -14f,  -14f,  -12f,  -12f,  -10f,   -6f)
+                    val kfLFoot    = floatArrayOf( 16f,   12f,   10f,  -18f,  -16f,  -18f,  -22f)
+                    val kfRFoot    = floatArrayOf( 22f,   18f,   20f,   28f,   22f,   10f,  -16f)
+                    val kfSkirtF   = floatArrayOf(1.08f, 1.12f, 1.16f, 1.20f, 1.20f, 1.18f, 1.14f)
+                    val kfSkirtP   = floatArrayOf(  2f,    6f,   12f,   18f,   18f,   16f,   14f)
+
+                    var idx = 0
+                    while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                    val u = ((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f)).coerceIn(0f, 1f)
+                    val s = u * u * (3f - 2f * u)
+
+                    tHipY = lerp(kfHipY[idx], kfHipY[idx + 1], s)
+                    tHipZ = lerp(kfHipZ[idx], kfHipZ[idx + 1], s)
+                    tTorsoPitch = lerp(kfTorsoP[idx], kfTorsoP[idx + 1], s)
+                    tHeadPitch = lerp(kfHeadP[idx], kfHeadP[idx + 1], s)
+                    tLArmPitch = lerp(kfLArmP[idx], kfLArmP[idx + 1], s)
+                    tRArmPitch = lerp(kfRArmP[idx], kfRArmP[idx + 1], s)
+                    tLElbowBend = lerp(kfLElb[idx], kfLElb[idx + 1], s)
+                    tRElbowBend = lerp(kfRElb[idx], kfRElb[idx + 1], s)
+                    tLArmSpread = lerp(kfLArmSpr[idx], kfLArmSpr[idx + 1], s)
+                    tRArmSpread = lerp(kfRArmSpr[idx], kfRArmSpr[idx + 1], s)
+                    tLHandFlat = lerp(kfHandFlat[idx], kfHandFlat[idx + 1], s)
+                    tRHandFlat = lerp(kfHandFlat[idx], kfHandFlat[idx + 1], s)
+                    tLLegSwing = lerp(kfLLeg[idx], kfLLeg[idx + 1], s)
+                    tLKneeBend = lerp(kfLKnee[idx], kfLKnee[idx + 1], s)
+                    tRLegSwing = lerp(kfRLeg[idx], kfRLeg[idx + 1], s)
+                    tRKneeBend = lerp(kfRKnee[idx], kfRKnee[idx + 1], s)
+                    tLLegSpread = lerp(kfLLegSpr[idx], kfLLegSpr[idx + 1], s)
+                    tRLegSpread = lerp(kfRLegSpr[idx], kfRLegSpr[idx + 1], s)
+                    tLFootPitch = lerp(kfLFoot[idx], kfLFoot[idx + 1], s)
+                    tRFootPitch = lerp(kfRFoot[idx], kfRFoot[idx + 1], s)
+                    tSkirtFlare = lerp(kfSkirtF[idx], kfSkirtF[idx + 1], s)
+                    tSkirtPitch = lerp(kfSkirtP[idx], kfSkirtP[idx + 1], s)
                     tCowlBob = 0.006f
                     blendSpeed = 24f
                 }
@@ -2300,6 +2322,9 @@ class PlayerMeshRenderer(
         val targetHoodCover = if (state == PlayerActionState.WALL_LEAN || state == PlayerActionState.WALL_LEAN_CROUCH) 1f else 0f
         wallLeanHoodBlend = smoothDamp(wallLeanHoodBlend, targetHoodCover, 12f, dt)
 
+        val isCrouchPose = state == PlayerActionState.CROUCH_IDLE || state == PlayerActionState.CROUCH_WALK
+        smoothCrouchAnkleBlend = smoothDamp(smoothCrouchAnkleBlend, if (isCrouchPose) 1f else 0f, 14f, dt)
+
         val glb = glbPlayerModel
         if (glb != null) {
             val groundPinState = state == PlayerActionState.IDLE ||
@@ -2314,11 +2339,23 @@ class PlayerMeshRenderer(
                 val rSw = rLegSwing.coerceIn(-68f, 92f)
                 val lKn = lKneeBend.coerceIn(-5f, 134f)
                 val rKn = rKneeBend.coerceIn(-5f, 134f)
-                val lDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(lSw) + GlbPlayerModel.SHIN_LEN * cosDeg(lSw - lKn)) *
-                    cosDeg((lLegSpread - 1.6f).coerceIn(-25f, 35f))
-                val rDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(rSw) + GlbPlayerModel.SHIN_LEN * cosDeg(rSw - rKn)) *
-                    cosDeg((rLegSpread + 1.6f).coerceIn(-35f, 25f))
-                maxOf(lDrop, rDrop).coerceIn(0.28f, 0.76f)
+                val lSp = (lLegSpread - 1.6f).coerceIn(-25f, 35f)
+                val rSp = (rLegSpread + 1.6f).coerceIn(-35f, 25f)
+                val stdLDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(lSw) + GlbPlayerModel.SHIN_LEN * cosDeg(lSw - lKn)) * cosDeg(lSp)
+                val stdRDrop = (GlbPlayerModel.THIGH_LEN * cosDeg(rSw) + GlbPlayerModel.SHIN_LEN * cosDeg(rSw - rKn)) * cosDeg(rSp)
+                val stdPel = maxOf(stdLDrop, stdRDrop)
+                if (smoothCrouchAnkleBlend > 0.01f) {
+                    val lAnkDrop = if (crouchLFootTilt >= 0f) 0.080f * cosDeg(crouchLFootTilt) + 0.145f * sinDeg(crouchLFootTilt)
+                                   else 0.080f * cosDeg(-crouchLFootTilt) + 0.066f * sinDeg(-crouchLFootTilt)
+                    val rAnkDrop = if (crouchRFootTilt >= 0f) 0.080f * cosDeg(crouchRFootTilt) + 0.145f * sinDeg(crouchRFootTilt)
+                                   else 0.080f * cosDeg(-crouchRFootTilt) + 0.066f * sinDeg(-crouchRFootTilt)
+                    val crLDrop = (0.33f * cosDeg(lSw) + 0.32f * cosDeg(lSw - lKn) + lAnkDrop) * cosDeg(lSp)
+                    val crRDrop = (0.33f * cosDeg(rSw) + 0.32f * cosDeg(rSw - rKn) + rAnkDrop) * cosDeg(rSp)
+                    val crPel = maxOf(crLDrop, crRDrop)
+                    lerp(stdPel, crPel, smoothCrouchAnkleBlend).coerceIn(0.32f, 0.78f)
+                } else {
+                    stdPel.coerceIn(0.28f, 0.76f)
+                }
             } else {
                 (0.73f + (hipY - 0.840f)).coerceIn(0.22f, 1.08f)
             }
@@ -2347,7 +2384,9 @@ class PlayerMeshRenderer(
                 rArmPitch = rArmPitch,
                 rArmSpread = rArmSpread,
                 rArmYaw = rArmYaw,
-                rElbowBend = rElbowBend
+                rElbowBend = rElbowBend,
+                lFootWorldTilt = if (isCrouchPose) crouchLFootTilt else Float.NaN,
+                rFootWorldTilt = if (isCrouchPose) crouchRFootTilt else Float.NaN
             )
 
             Matrix.setIdentityM(modelMat, 0)
@@ -2640,234 +2679,331 @@ class PlayerMeshRenderer(
             Matrix.scaleM(modelMat, 0, 1.36f, 1.36f, 1.36f) // Towering burly Viking warrior vs nimble player
 
             val isStationaryWait = guard.fallState == GuardFallState.STANDING &&
-                guard.waitTimer > 0f && !guard.seesPlayer && guard.alertLevel < 0.45f &&
-                !guard.isAttacking && guard.kickReactState == GuardKickReactState.NONE
+                guard.waitTimer > 0f && !guard.isAttacking && guard.kickReactState == GuardKickReactState.NONE
 
             val s = sin(guard.walkCycle)
             val c = cos(guard.walkCycle)
-            var hipZ = 0f
-            var hipYaw = 0f
-            var lSw = if (isStationaryWait) 3f else s * 30f
-            var rSw = if (isStationaryWait) -3f else -s * 30f
-            var lKn = if (isStationaryWait) 6f else 10f + maxOf(0f, c) * 32f + maxOf(0f, -s) * 10f
-            var rKn = if (isStationaryWait) 6f else 10f + maxOf(0f, -c) * 32f + maxOf(0f, s) * 10f
-            var lLegSpr = 4f
-            var rLegSpr = -4f
+            var tHipZ = 0f
+            var tHipYaw = 0f
+            // Zero-delta patrol pose for En2.glb (right arm already bent ~90° holding upright spear, left arm hanging straight)
+            var tLSw = if (isStationaryWait) 2f else s * 28f
+            var tRSw = if (isStationaryWait) -2f else -s * 28f
+            var tLKn = if (isStationaryWait) 4f else 4f + maxOf(0f, c) * 32f + maxOf(0f, -s) * 8f
+            var tRKn = if (isStationaryWait) 4f else 4f + maxOf(0f, -c) * 32f + maxOf(0f, s) * 8f
+            var tLLegSpr = 2f
+            var tRLegSpr = -2f
 
-            var tPitch = 0f
-            var tYaw = if (isStationaryWait) sin(lastAnimTime * 1.1f) * 8f else -s * 6f
-            var tRoll = if (isStationaryWait) 0f else s * 2.5f
-            var headP = 0f
-            var headY = 0f
+            var tTPitch = 0f
+            var tTYaw = if (isStationaryWait) sin(lastAnimTime * 1.05f) * 6f else -s * 5f
+            var tTRoll = if (isStationaryWait) 0f else s * 2.0f
+            var tHeadP = 0f
+            var tHeadY = 0f
 
-            // Spear held nearly upright in right hand during patrol (rElb=20 -> dRElbow=+2 deg)
-            var lArmP = if (isStationaryWait) 4f else -4f - s * 14f
-            var lArmSpr = 14f
-            var lArmYaw = 0f
-            var lElb = 26f
-            var rArmP = if (isStationaryWait) 10f else 12f + s * 8f
-            var rArmSpr = -14f
-            var rArmYaw = 0f
-            var rElb = 20f
-            var shieldBlock = 0f
+            // Upright spear at rest (0,0,0), relaxed opposite left-arm swing during patrol
+            var tLArmP = if (isStationaryWait) 0f else -s * 16f
+            var tLArmSpr = 0f
+            var tLArmYaw = 0f
+            var tLElb = if (isStationaryWait) 4f else 10f + maxOf(0f, -s) * 10f
+            var tRArmP = if (isStationaryWait) 0f else s * 5f
+            var tRArmSpr = 0f
+            var tRArmYaw = 0f
+            var tRElb = 0f
+            var tSpearPitch = 0f
+            var tSpearRoll = 0f
+            var tSpearYaw = 0f
 
             var fallPitch = 0f
-            var fallPivotY = 0.73f
+            var fallPivotY = GlbPlayerModel.G_PIVOT_PELVIS_Y
+            var poseBlendSpeed = 12f
 
             when (guard.fallState) {
                 GuardFallState.STANDING -> {
-                    // Ready shield smoothly when guard spots player or alert rises
-                    val readyBlend = if (guard.shieldBroken) 0f else if (guard.seesPlayer) 1f else smg(((guard.alertLevel - 0.25f) / 0.45f).coerceIn(0f, 1f))
+                    val spearGone = guard.shieldBroken
+                    // Ready DIAGONAL SPEAR BRACE smoothly when spotting player (or nervous unarmed guard if spear broke)
+                    val readyBlend = if (guard.seesPlayer) 1f else smg(((guard.alertLevel - 0.25f) / 0.45f).coerceIn(0f, 1f))
                     if (readyBlend > 0.01f) {
-                        shieldBlock = 0.82f * readyBlend
-                        lArmP = lerp(lArmP, 52f, readyBlend)
-                        lArmSpr = lerp(lArmSpr, -24f, readyBlend)
-                        lArmYaw = lerp(lArmYaw, 18f, readyBlend)
-                        lElb = lerp(lElb, 84f, readyBlend)
-                        tYaw = lerp(tYaw, -12f, readyBlend)
+                        if (!spearGone) {
+                            // Python-verified DIAGONAL SPEAR BRACE (left hand grips shaft at d=0.032m!)
+                            tTPitch = lerp(tTPitch, 2f, readyBlend)
+                            tTYaw = lerp(tTYaw, -6f, readyBlend)
+                            tRArmP = lerp(tRArmP, -8f, readyBlend)
+                            tRArmSpr = lerp(tRArmSpr, -6f, readyBlend)
+                            tRArmYaw = lerp(tRArmYaw, 0f, readyBlend)
+                            tRElb = lerp(tRElb, 4f, readyBlend)
+                            tSpearRoll = lerp(tSpearRoll, -50f, readyBlend)
+                            tSpearPitch = lerp(tSpearPitch, 4f, readyBlend)
+                            tSpearYaw = lerp(tSpearYaw, 0f, readyBlend)
+                            tLArmP = lerp(tLArmP, 20f, readyBlend)
+                            tLArmSpr = lerp(tLArmSpr, -40f, readyBlend)
+                            tLArmYaw = lerp(tLArmYaw, -20f, readyBlend)
+                            tLElb = lerp(tLElb, 90f, readyBlend)
+                        } else {
+                            // Unarmed defensive crouch-guard (spear shattered!)
+                            tTPitch = lerp(tTPitch, 10f, readyBlend)
+                            tTYaw = lerp(tTYaw, sin(lastAnimTime * 1.8f) * 5f, readyBlend)
+                            tLArmP = lerp(tLArmP, 38f, readyBlend)
+                            tLArmSpr = lerp(tLArmSpr, -14f, readyBlend)
+                            tLArmYaw = lerp(tLArmYaw, 18f, readyBlend)
+                            tLElb = lerp(tLElb, 78f, readyBlend)
+                            tRArmP = lerp(tRArmP, 24f, readyBlend)
+                            tRArmSpr = lerp(tRArmSpr, -8f, readyBlend)
+                            tRArmYaw = lerp(tRArmYaw, 0f, readyBlend)
+                            tRElb = lerp(tRElb, 18f, readyBlend)
+                        }
+                        tLSw = lerp(tLSw, 14f, readyBlend)
+                        tRSw = lerp(tRSw, -14f, readyBlend)
+                        tLKn = lerp(tLKn, 22f, readyBlend)
+                        tRKn = lerp(tRKn, 18f, readyBlend)
+                        tLLegSpr = lerp(tLLegSpr, 5f, readyBlend)
+                        tRLegSpr = lerp(tRLegSpr, -5f, readyBlend)
                     }
 
-                    if (guard.kickReactState == GuardKickReactState.BLOCKED && !guard.shieldBroken) {
-                        // Guard blocks attack with shield from back swung across chest, then spear counter-thrust
+                    if (guard.kickReactState == GuardKickReactState.BLOCKED && !spearGone) {
+                        // 50% Spear Block: Brace DIAGONAL SPEAR BRACE across chest -> absorb recoil -> quick thrust counter
                         val p = (guard.kickReactTimer / guard.kickReactDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        if (p < 0.44f) {
-                            val k = smg(p / 0.22f)
-                            shieldBlock = lerp(0.82f, 1.0f, k)
-                            tPitch = lerp(0f, -7f, k)
-                            tYaw = lerp(-12f, -18f, k)
-                            lArmP = lerp(52f, 70f, k)
-                            lArmSpr = lerp(-24f, -28f, k)
-                            lElb = lerp(84f, 94f, k)
-                            rArmP = lerp(12f, -38f, k)
-                            rElb = 26f
-                            lSw = 22f; lKn = 38f; rSw = -22f; rKn = 34f
-                            hipZ = -0.06f * k
-                        } else if (p < 0.78f) {
-                            // Counter-thrust spear forward from behind raised shield!
-                            val u = ((p - 0.44f) / 0.34f).coerceIn(0f, 1f)
+                        poseBlendSpeed = 20f
+                        if (p < 0.50f) {
+                            val k = smg(p / 0.16f)
+                            val shock = if (p > 0.30f) sin(((p - 0.30f) / 0.20f) * Math.PI.toFloat()) else 0f
+                            tTPitch = -4f * k - shock * 6f
+                            tTYaw = lerp(-6f, -12f, k)
+                            tRArmP = lerp(-8f, -14f, k)
+                            tRArmSpr = -6f
+                            tRArmYaw = 0f
+                            tRElb = 6f + shock * 4f
+                            tSpearRoll = -50f - shock * 5f
+                            tSpearPitch = 4f + k * 6f - shock * 6f
+                            tSpearYaw = 0f
+                            tLArmP = lerp(20f, 24f, k)
+                            tLArmSpr = -40f
+                            tLArmYaw = -20f
+                            tLElb = 90f + shock * 4f
+                            tLSw = 20f; tLKn = 32f; tRSw = -22f; tRKn = 28f
+                            tHipZ = -0.05f * k - shock * 0.04f
+                        } else if (p < 0.82f) {
+                            val u = ((p - 0.50f) / 0.32f).coerceIn(0f, 1f)
                             val thrust = if (u < 0.42f) smg(u / 0.42f) else 1f - smg((u - 0.42f) / 0.58f)
-                            shieldBlock = lerp(1.0f, 0.86f, u)
-                            tPitch = lerp(-7f, 30f, thrust)
-                            tYaw = lerp(-18f, 20f, thrust)
-                            lArmP = 64f; lArmSpr = -26f; lElb = 88f
-                            rArmP = lerp(-38f, -56f, thrust)
-                            rElb = lerp(26f, 20f, thrust)
-                            hipZ = lerp(-0.06f, 0.20f, thrust)
-                            lSw = lerp(22f, 34f, thrust)
-                            lKn = lerp(38f, 44f, thrust)
-                            rSw = lerp(-22f, -26f, thrust)
+                            tTPitch = lerp(-4f, 18f, thrust)
+                            tTYaw = lerp(-12f, 16f, thrust)
+                            tRArmP = lerp(-10f, 62f, thrust)
+                            tRArmSpr = lerp(-6f, 8f, thrust)
+                            tRArmYaw = 0f
+                            tRElb = lerp(4f, -56f, thrust)
+                            tSpearPitch = lerp(6f, 64f, thrust)
+                            tSpearRoll = lerp(-50f, 0f, thrust)
+                            tSpearYaw = lerp(0f, -14f, thrust)
+                            tLArmP = lerp(20f, 10f, thrust)
+                            tLArmSpr = lerp(-40f, 18f, thrust)
+                            tLArmYaw = lerp(-20f, 0f, thrust)
+                            tLElb = lerp(90f, 34f, thrust)
+                            tHipZ = lerp(-0.05f, 0.20f, thrust)
+                            tLSw = lerp(20f, 36f, thrust)
+                            tLKn = lerp(32f, 46f, thrust)
+                            tRSw = lerp(-22f, -30f, thrust)
+                            tRKn = lerp(28f, 14f, thrust)
                         } else {
-                            val u = ((p - 0.78f) / 0.22f).coerceIn(0f, 1f)
-                            val k = smg(u)
-                            shieldBlock = lerp(0.86f, 0.82f, k)
-                            tPitch = lerp(0f, 0f, k)
-                            tYaw = -12f
-                            lArmP = 52f; lArmSpr = -24f; lElb = 84f
-                            rArmP = 12f; rElb = 20f
+                            val k = smg(((p - 0.82f) / 0.18f).coerceIn(0f, 1f))
+                            tTPitch = lerp(4f, 2f, k); tTYaw = -6f
+                            tRArmP = -8f; tRArmSpr = -6f; tRElb = 4f
+                            tSpearRoll = -50f; tSpearPitch = 4f; tSpearYaw = 0f
+                            tLArmP = 20f; tLArmSpr = -40f; tLArmYaw = -20f; tLElb = 90f
+                            tHipZ = lerp(0.03f, 0f, k)
                         }
                     } else if (guard.kickReactState == GuardKickReactState.HIT_STAGGER) {
                         val p = (guard.kickReactTimer / guard.kickReactDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
                         val hitWave = sin(p * Math.PI.toFloat())
-                        shieldBlock = if (!guard.shieldBroken && guard.shieldBreakTimer <= 0f) 0.35f else 0f
-                        tPitch = -24f * hitWave
-                        tYaw = 18f * hitWave
-                        tRoll = -8f * hitWave
-                        headP = -18f * hitWave
-                        hipZ = -0.15f * hitWave
-                        lSw = 24f * hitWave; lKn = 36f * hitWave
-                        rSw = -20f * hitWave; rKn = 32f * hitWave
-                        lArmSpr = 14f + 32f * hitWave
-                        rArmSpr = -14f - 28f * hitWave
-                    } else if (guard.isAttacking) {
-                        // 3-phase forward spear stab aligned to hit window (p in 0.43..0.65)
-                        val p = (1f - guard.attackTimer / guard.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        shieldBlock = if (!guard.shieldBroken) 0.78f else 0f
-                        if (p < 0.36f) {
-                            // Phase 1: Wind-up & cock right arm back
-                            val u = smg(p / 0.36f)
-                            tPitch = lerp(0f, -12f, u)
-                            tYaw = lerp(tYaw, -34f, u)
-                            rArmP = lerp(12f, -64f, u)
-                            rElb = lerp(20f, 34f, u)
-                            rArmSpr = lerp(-14f, -10f, u)
-                            hipZ = lerp(0f, -0.09f, u)
-                            lSw = lerp(lSw, -12f, u)
-                            rSw = lerp(rSw, 16f, u)
-                            lKn = lerp(lKn, 22f, u)
-                            rKn = lerp(rKn, 28f, u)
-                        } else if (p < 0.64f) {
-                            // Phase 2: Explosive forward lunge & horizontal spear thrust (+93 deg spear angle)
-                            val u = smg(((p - 0.36f) / 0.16f).coerceIn(0f, 1f))
-                            tPitch = lerp(-12f, 32f, u)
-                            tYaw = lerp(-34f, 24f, u)
-                            rArmP = lerp(-64f, -55f, u)
-                            rElb = lerp(34f, 20f, u)
-                            rArmSpr = lerp(-10f, -6f, u)
-                            hipZ = lerp(-0.09f, 0.28f, u)
-                            lSw = lerp(-12f, 38f, u)
-                            lKn = lerp(22f, 46f, u)
-                            rSw = lerp(16f, -28f, u)
-                            rKn = lerp(28f, 24f, u)
-                            lArmP = lerp(lArmP, 58f, u)
-                            lElb = lerp(lElb, 88f, u)
-                        } else {
-                            // Phase 3: Recover spear upright
-                            val u = smg((p - 0.64f) / 0.36f)
-                            tPitch = lerp(32f, 0f, u)
-                            tYaw = lerp(24f, -12f, u)
-                            rArmP = lerp(-55f, 12f, u)
-                            rElb = lerp(20f, 20f, u)
-                            rArmSpr = lerp(-6f, -14f, u)
-                            hipZ = lerp(0.28f, 0f, u)
-                            lSw = lerp(38f, 6f, u)
-                            lKn = lerp(46f, 12f, u)
-                            rSw = lerp(-28f, -6f, u)
-                            rKn = lerp(24f, 12f, u)
+                        poseBlendSpeed = 20f
+                        tTPitch = -22f * hitWave
+                        tTYaw = 16f * hitWave
+                        tTRoll = -7f * hitWave
+                        tHeadP = -16f * hitWave
+                        tHipZ = -0.14f * hitWave
+                        tLSw = 22f * hitWave; tLKn = 32f * hitWave
+                        tRSw = -20f * hitWave; tRKn = 26f * hitWave
+                        tLArmP = lerp(tLArmP, 8f, hitWave)
+                        tLArmSpr = lerp(tLArmSpr, 34f, hitWave)
+                        tLElb = lerp(tLElb, 20f, hitWave)
+                        tRArmP = lerp(tRArmP, 12f, hitWave)
+                        tRArmSpr = lerp(tRArmSpr, -32f, hitWave)
+                        tRElb = lerp(tRElb, -10f, hitWave)
+                        if (!spearGone) {
+                            tSpearRoll = lerp(-50f, -12f, hitWave)
+                            tSpearPitch = lerp(4f, 12f, hitWave)
                         }
+                    } else if (guard.isAttacking && !spearGone) {
+                        // Python-verified 10-Frame Spear Thrust Animation (En2.glb zero-delta angles)
+                        val p = (1f - guard.attackTimer / guard.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                        poseBlendSpeed = 22f
+                        //                       F1      F2      F3      F4      F5      F6      F7      F8      F9     F10
+                        val stops   = floatArrayOf(0.00f,  0.14f,  0.28f,  0.43f,  0.54f,  0.64f,  0.74f,  0.83f,  0.92f,  1.00f)
+                        val kfHipZ  = floatArrayOf( 0.00f, -0.04f, -0.08f,  0.22f,  0.26f,  0.22f,  0.10f,  0.04f,  0.01f,  0.00f)
+                        val kfTPit  = floatArrayOf(  2.0f,  -4.0f,  -6.0f,  18.0f,  20.0f,  16.0f,   4.0f,   3.0f,   2.0f,   2.0f)
+                        val kfTYaw  = floatArrayOf( -6.0f, -20.0f, -28.0f,  16.0f,  18.0f,  14.0f,   4.0f,  -2.0f,  -5.0f,  -6.0f)
+                        val kfRArmP = floatArrayOf( -8.0f, -28.0f, -44.0f,  58.0f,  66.0f,  54.0f,  10.0f,  -2.0f,  -6.0f,  -8.0f)
+                        val kfRArmS = floatArrayOf( -6.0f,  -8.0f, -10.0f,   6.0f,   8.0f,   6.0f,  -4.0f,  -5.0f,  -6.0f,  -6.0f)
+                        val kfRElb  = floatArrayOf(  4.0f,  10.0f,  18.0f, -52.0f, -60.0f, -48.0f, -12.0f,  -2.0f,   2.0f,   4.0f)
+                        val kfLArmP = floatArrayOf( 20.0f,  36.0f,  42.0f,   4.0f,   0.0f,   6.0f,  18.0f,  20.0f,  20.0f,  20.0f)
+                        val kfLArmS = floatArrayOf(-40.0f,   4.0f,  14.0f,  22.0f,  24.0f,  20.0f, -12.0f, -30.0f, -38.0f, -40.0f)
+                        val kfLArmY = floatArrayOf(-20.0f,  -4.0f,   0.0f,   0.0f,   0.0f,   0.0f, -10.0f, -16.0f, -19.0f, -20.0f)
+                        val kfLElb  = floatArrayOf( 90.0f,  44.0f,  26.0f,  36.0f,  32.0f,  38.0f,  68.0f,  84.0f,  88.0f,  90.0f)
+                        val kfSpPit = floatArrayOf(  4.0f,  74.0f,  68.0f,  64.0f,  64.0f,  64.0f,  32.0f,  16.0f,   8.0f,   4.0f)
+                        val kfSpRol = floatArrayOf(-50.0f,  -6.0f,  -2.0f,   0.0f,   0.0f,  -2.0f, -38.0f, -46.0f, -49.0f, -50.0f)
+                        val kfSpYaw = floatArrayOf(  0.0f,  16.0f,  22.0f, -14.0f, -16.0f, -12.0f,   4.0f,   2.0f,   0.0f,   0.0f)
+                        val kfLSw   = floatArrayOf( 14.0f,   8.0f,  16.0f,  36.0f,  40.0f,  34.0f,  22.0f,  16.0f,  14.0f,  14.0f)
+                        val kfLKn   = floatArrayOf( 22.0f,  22.0f,  26.0f,  46.0f,  50.0f,  44.0f,  32.0f,  25.0f,  22.0f,  22.0f)
+                        val kfRSw   = floatArrayOf(-14.0f,   4.0f, -12.0f, -32.0f, -36.0f, -30.0f, -20.0f, -16.0f, -14.0f, -14.0f)
+                        val kfRKn   = floatArrayOf( 18.0f,  22.0f,  26.0f,  12.0f,  10.0f,  14.0f,  20.0f,  19.0f,  18.0f,  18.0f)
+
+                        var idx = 0
+                        while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                        val u = smg(((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f)))
+                        tHipZ = lerp(kfHipZ[idx], kfHipZ[idx + 1], u)
+                        tTPitch = lerp(kfTPit[idx], kfTPit[idx + 1], u)
+                        tTYaw = lerp(kfTYaw[idx], kfTYaw[idx + 1], u)
+                        tRArmP = lerp(kfRArmP[idx], kfRArmP[idx + 1], u)
+                        tRArmSpr = lerp(kfRArmS[idx], kfRArmS[idx + 1], u)
+                        tRElb = lerp(kfRElb[idx], kfRElb[idx + 1], u)
+                        tLArmP = lerp(kfLArmP[idx], kfLArmP[idx + 1], u)
+                        tLArmSpr = lerp(kfLArmS[idx], kfLArmS[idx + 1], u)
+                        tLArmYaw = lerp(kfLArmY[idx], kfLArmY[idx + 1], u)
+                        tLElb = lerp(kfLElb[idx], kfLElb[idx + 1], u)
+                        tSpearPitch = lerp(kfSpPit[idx], kfSpPit[idx + 1], u)
+                        tSpearRoll = lerp(kfSpRol[idx], kfSpRol[idx + 1], u)
+                        tSpearYaw = lerp(kfSpYaw[idx], kfSpYaw[idx + 1], u)
+                        tLSw = lerp(kfLSw[idx], kfLSw[idx + 1], u)
+                        tLKn = lerp(kfLKn[idx], kfLKn[idx + 1], u)
+                        tRSw = lerp(kfRSw[idx], kfRSw[idx + 1], u)
+                        tRKn = lerp(kfRKn[idx], kfRKn[idx + 1], u)
                     } else if (guard.stunTimer > 0f) {
-                        tRoll = sin(guard.stunTimer * 14f) * 7f
-                        tPitch = 10f
-                        headP = 12f
+                        tTRoll = sin(guard.stunTimer * 14f) * 6f
+                        tTPitch = 10f
+                        tHeadP = 10f
                     }
                 }
                 GuardFallState.SWEPT_FALLING -> {
-                    val p = guard.fallAnimProgress.coerceIn(0f, 1f)
-                    val k = smg(p)
+                    val k = smg(guard.fallAnimProgress.coerceIn(0f, 1f))
+                    poseBlendSpeed = 24f
                     fallPitch = lerp(0f, -86f, k)
-                    fallPivotY = lerp(0.73f, 0.16f, k)
-                    lSw = lerp(0f, 36f, k); rSw = lerp(0f, 26f, k)
-                    lKn = lerp(8f, 52f, k); rKn = lerp(8f, 44f, k)
-                    lArmSpr = lerp(14f, 56f, k); rArmSpr = lerp(-14f, -52f, k)
-                    lArmP = lerp(0f, 24f, k); rArmP = lerp(12f, 16f, k)
-                    rElb = 20f
+                    fallPivotY = lerp(GlbPlayerModel.G_PIVOT_PELVIS_Y, 0.16f, k)
+                    tLSw = lerp(0f, 34f, k); tRSw = lerp(0f, 24f, k)
+                    tLKn = lerp(6f, 48f, k); tRKn = lerp(6f, 40f, k)
+                    tLArmSpr = lerp(0f, 52f, k); tRArmSpr = lerp(0f, -48f, k)
+                    tLArmP = lerp(0f, 20f, k); tRArmP = lerp(0f, 14f, k)
+                    tRElb = -10f
                 }
                 GuardFallState.KNOCKED_DOWN, GuardFallState.KNOCKED_OUT, GuardFallState.DEFEATED -> {
                     val groan = if (guard.fallState == GuardFallState.KNOCKED_DOWN) sin(guard.fallTimer * 3.1f) else 0f
+                    poseBlendSpeed = 24f
                     fallPitch = -88f + groan * 1.5f
                     fallPivotY = 0.15f
-                    lSw = 28f; rSw = 20f
-                    lKn = 44f; rKn = 32f
-                    lArmSpr = 58f; rArmSpr = -54f
-                    lArmP = 18f; rArmP = 14f
-                    rElb = 20f
-                    headY = if (guard.fallState == GuardFallState.DEFEATED) 26f else groan * 16f
+                    tLSw = 26f; tRSw = 18f
+                    tLKn = 40f; tRKn = 30f
+                    tLArmSpr = 54f; tRArmSpr = -50f
+                    tLArmP = 18f; tRArmP = 14f
+                    tRElb = -10f
+                    tHeadY = if (guard.fallState == GuardFallState.DEFEATED) 26f else groan * 14f
                 }
                 GuardFallState.GETTING_UP -> {
                     val k = smg(guard.fallAnimProgress.coerceIn(0f, 1f))
+                    poseBlendSpeed = 20f
                     fallPitch = lerp(-88f, 0f, k)
-                    fallPivotY = lerp(0.15f, 0.73f, k)
-                    lSw = lerp(28f, 0f, k); rSw = lerp(20f, 0f, k)
-                    lKn = lerp(44f, 8f, k); rKn = lerp(32f, 8f, k)
-                    lArmSpr = lerp(58f, 14f, k); rArmSpr = lerp(-54f, -14f, k)
-                    rElb = 20f
+                    fallPivotY = lerp(0.15f, GlbPlayerModel.G_PIVOT_PELVIS_Y, k)
+                    tLSw = lerp(26f, 0f, k); tRSw = lerp(18f, 0f, k)
+                    tLKn = lerp(40f, 4f, k); tRKn = lerp(30f, 4f, k)
+                    tLArmSpr = lerp(54f, 0f, k); tRArmSpr = lerp(-50f, 0f, k)
+                    tRElb = 0f
                 }
             }
+
+            if (guard.shieldBroken) {
+                tSpearPitch = 0f
+                tSpearRoll = 0f
+                tSpearYaw = 0f
+            }
+
+            // Smooth per-guard interpolation so state transitions never snap in 1 frame
+            val ps = guardPoseStates.getOrPut(guard.def.id) { GuardPoseState() }
+            val gDt = if (ps.lastTime < 0f) 0.016f else (lastAnimTime - ps.lastTime).coerceIn(0.001f, 0.05f)
+            ps.lastTime = lastAnimTime
+            val alpha = if (!ps.initialized) 1f else (1f - kotlin.math.exp(-poseBlendSpeed * gDt)).coerceIn(0f, 1f)
+            ps.initialized = true
+
+            ps.hipZ = lerp(ps.hipZ, tHipZ, alpha)
+            ps.hipYaw = lerp(ps.hipYaw, tHipYaw, alpha)
+            ps.lSw = lerp(ps.lSw, tLSw, alpha)
+            ps.rSw = lerp(ps.rSw, tRSw, alpha)
+            ps.lKn = lerp(ps.lKn, tLKn, alpha)
+            ps.rKn = lerp(ps.rKn, tRKn, alpha)
+            ps.lLegSpr = lerp(ps.lLegSpr, tLLegSpr, alpha)
+            ps.rLegSpr = lerp(ps.rLegSpr, tRLegSpr, alpha)
+            ps.tPitch = lerp(ps.tPitch, tTPitch, alpha)
+            ps.tYaw = lerp(ps.tYaw, tTYaw, alpha)
+            ps.tRoll = lerp(ps.tRoll, tTRoll, alpha)
+            ps.headP = lerp(ps.headP, tHeadP, alpha)
+            ps.headY = lerp(ps.headY, tHeadY, alpha)
+            ps.lArmP = lerp(ps.lArmP, tLArmP, alpha)
+            ps.lArmSpr = lerp(ps.lArmSpr, tLArmSpr, alpha)
+            ps.lArmYaw = lerp(ps.lArmYaw, tLArmYaw, alpha)
+            ps.lElb = lerp(ps.lElb, tLElb, alpha)
+            ps.rArmP = lerp(ps.rArmP, tRArmP, alpha)
+            ps.rArmSpr = lerp(ps.rArmSpr, tRArmSpr, alpha)
+            ps.rArmYaw = lerp(ps.rArmYaw, tRArmYaw, alpha)
+            ps.rElb = lerp(ps.rElb, tRElb, alpha)
+            ps.spearPitch = lerp(ps.spearPitch, tSpearPitch, alpha)
+            ps.spearRoll = lerp(ps.spearRoll, tSpearRoll, alpha)
+            ps.spearYaw = lerp(ps.spearYaw, tSpearYaw, alpha)
 
             if (fallPitch != 0f) {
                 Matrix.translateM(modelMat, 0, 0f, fallPivotY, 0f)
                 Matrix.rotateM(modelMat, 0, fallPitch, 1f, 0f, 0f)
-                Matrix.translateM(modelMat, 0, 0f, -0.73f, 0f)
+                Matrix.translateM(modelMat, 0, 0f, -GlbPlayerModel.G_PIVOT_PELVIS_Y, 0f)
             }
 
-            val lDrop = GlbPlayerModel.THIGH_LEN * cosDeg(lSw.coerceIn(-68f, 92f)) +
-                GlbPlayerModel.SHIN_LEN * cosDeg(lSw.coerceIn(-68f, 92f) - lKn.coerceIn(-5f, 134f))
-            val rDrop = GlbPlayerModel.THIGH_LEN * cosDeg(rSw.coerceIn(-68f, 92f)) +
-                GlbPlayerModel.SHIN_LEN * cosDeg(rSw.coerceIn(-68f, 92f) - rKn.coerceIn(-5f, 134f))
+            // Ground boots accurately using measured En2.glb leg segment lengths
+            val lDrop = GlbPlayerModel.G_THIGH_LEN * cosDeg(ps.lSw.coerceIn(-68f, 92f)) +
+                GlbPlayerModel.G_SHIN_LEN * cosDeg(ps.lSw.coerceIn(-68f, 92f) - ps.lKn.coerceIn(-5f, 134f))
+            val rDrop = GlbPlayerModel.G_THIGH_LEN * cosDeg(ps.rSw.coerceIn(-68f, 92f)) +
+                GlbPlayerModel.G_SHIN_LEN * cosDeg(ps.rSw.coerceIn(-68f, 92f) - ps.rKn.coerceIn(-5f, 134f))
             val guardPelvisY = if (guard.fallState == GuardFallState.STANDING) {
-                maxOf(lDrop, rDrop).coerceIn(0.45f, 0.74f)
+                (GlbPlayerModel.G_PIVOT_PELVIS_Y - GlbPlayerModel.G_PIVOT_HIP_Y + maxOf(lDrop, rDrop)).coerceIn(0.42f, 0.635f)
             } else {
-                0.73f
+                GlbPlayerModel.G_PIVOT_PELVIS_Y
             }
 
             gg.updatePose(
                 hipX = 0f,
                 pelvisY = guardPelvisY,
-                hipZ = hipZ,
-                hipYaw = hipYaw,
+                hipZ = ps.hipZ,
+                hipYaw = ps.hipYaw,
                 hipRoll = 0f,
-                torsoPitch = tPitch,
-                torsoYaw = tYaw,
-                torsoRoll = tRoll,
-                headPitch = headP,
-                headYaw = headY,
-                lLegSwing = lSw,
-                lKneeBend = lKn,
-                lLegSpread = lLegSpr,
-                rLegSwing = rSw,
-                rKneeBend = rKn,
-                rLegSpread = rLegSpr,
-                lArmPitch = lArmP,
-                lArmSpread = lArmSpr,
-                lArmYaw = lArmYaw,
-                lElbowBend = lElb,
-                rArmPitch = rArmP,
-                rArmSpread = rArmSpr,
-                rArmYaw = rArmYaw,
-                rElbowBend = rElb,
-                shieldBlock = shieldBlock
+                torsoPitch = ps.tPitch,
+                torsoYaw = ps.tYaw,
+                torsoRoll = ps.tRoll,
+                headPitch = ps.headP,
+                headYaw = ps.headY,
+                lLegSwing = ps.lSw,
+                lKneeBend = ps.lKn,
+                lLegSpread = ps.lLegSpr,
+                rLegSwing = ps.rSw,
+                rKneeBend = ps.rKn,
+                rLegSpread = ps.rLegSpr,
+                lArmPitch = ps.lArmP,
+                lArmSpread = ps.lArmSpr,
+                lArmYaw = ps.lArmYaw,
+                lElbowBend = ps.lElb,
+                rArmPitch = ps.rArmP,
+                rArmSpread = ps.rArmSpr,
+                rArmYaw = ps.rArmYaw,
+                rElbowBend = ps.rElb,
+                spearPitch = ps.spearPitch,
+                spearRoll = ps.spearRoll,
+                spearYaw = ps.spearYaw,
+                spearBroken = guard.shieldBroken
             )
             val shadowMul = 1f
+            shaders.setCullFace(false)
             gg.drawLit(shaders, modelMat, vpMatrix, mvpMat, shadowMul, tintedColor)
+            shaders.setCullFace(true)
             return
         }
 

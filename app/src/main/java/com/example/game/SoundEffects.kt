@@ -1,0 +1,249 @@
+package com.example.game
+
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import java.util.concurrent.Executors
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Low-latency synthesized sound effects engine for Shade Step combat:
+ *  - Spear Block: Crisp steel-blade parry ring + solid ashwood shaft clack
+ *  - Hit Impact: Deep sub-bass thud + leather/armor impact crunch
+ *  - Spear Attack: Fast aerodynamic thrust whoosh + steel tip whistle
+ *  - Spear Break: Sharp ashwood snap/crack + splinter crunch + metallic rattle
+ */
+object SoundEffects {
+    private const val SAMPLE_RATE = 22050
+    private val audioExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ShadeStep-Audio").apply { isDaemon = true }
+    }
+
+    private var blockPcm: ShortArray? = null
+    private var hitPcm: ShortArray? = null
+    private var attackPcm: ShortArray? = null
+    private var breakPcm: ShortArray? = null
+
+    private var blockTrack: AudioTrack? = null
+    private var hitTrack: AudioTrack? = null
+    private var attackTrack: AudioTrack? = null
+    private var breakTrack: AudioTrack? = null
+
+    private val initLock = Any()
+
+    private fun ensureInitialized() {
+        if (blockPcm != null) return
+        synchronized(initLock) {
+            if (blockPcm != null) return
+            val bPcm = synthesizeSpearBlock()
+            val hPcm = synthesizeHitImpact()
+            val aPcm = synthesizeSpearAttack()
+            val kPcm = synthesizeSpearBreak()
+            blockPcm = bPcm
+            hitPcm = hPcm
+            attackPcm = aPcm
+            breakPcm = kPcm
+            blockTrack = createStaticTrack(bPcm)
+            hitTrack = createStaticTrack(hPcm)
+            attackTrack = createStaticTrack(aPcm)
+            breakTrack = createStaticTrack(kPcm)
+        }
+    }
+
+    fun playSpearBlock() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(blockTrack)
+        }
+    }
+
+    fun playHitImpact() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(hitTrack)
+        }
+    }
+
+    fun playSpearAttack() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(attackTrack)
+        }
+    }
+
+    fun playSpearBreak() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(breakTrack)
+        }
+    }
+
+    private fun createStaticTrack(pcm: ShortArray): AudioTrack? {
+        return try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val format = AudioFormat.Builder()
+                .setSampleRate(SAMPLE_RATE)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .build()
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(attrs)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(pcm.size * 2)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+            track.write(pcm, 0, pcm.size)
+            track
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun playStaticTrack(track: AudioTrack?) {
+        if (track == null) return
+        try {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.pause()
+            }
+            track.flush()
+            track.setPlaybackHeadPosition(0)
+            track.play()
+        } catch (_: Throwable) {
+            // Ignore transient audio focus / state errors cleanly
+        }
+    }
+
+    private fun synthesizeSpearBlock(): ShortArray {
+        val durationSec = 0.36f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(4107)
+        var lpNoise = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val twoPiT = (2.0 * PI * t).toFloat()
+
+            // Bright metallic parry clang (iron spear socket / shaft parry harmonics)
+            val ringEnv = exp(-t * 11.5f)
+            val ring = (
+                sin(twoPiT * 1240f) * 0.42f +
+                    sin(twoPiT * 1890f) * 0.32f +
+                    sin(twoPiT * 2720f) * 0.22f +
+                    sin(twoPiT * 615f) * 0.28f
+                ) * ringEnv
+
+            // Solid hardwood spear shaft clack (rapid pitch drop + sharp attack transient)
+            val woodFreq = 260f - 130f * (t / 0.08f).coerceIn(0f, 1f)
+            val wood = sin(twoPiT * woodFreq) * exp(-t * 28f) * 0.55f
+
+            val rawNoise = rng.nextFloat() * 2f - 1f
+            lpNoise = lpNoise * 0.45f + rawNoise * 0.55f
+            val clack = lpNoise * exp(-t * 65f) * 0.65f
+
+            val sample = (ring * 0.62f + wood * 0.48f + clack * 0.45f).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 29000f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeHitImpact(): ShortArray {
+        val durationSec = 0.24f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(8821)
+        var lpNoise = 0f
+        var phase = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            // Heavy chest/armor impact punch: rapid low-end pitch drop
+            val freq = 155f * exp(-t * 18f) + 46f
+            phase += (2.0 * PI * freq / SAMPLE_RATE).toFloat()
+            val bodyThud = sin(phase) * exp(-t * 14.5f)
+
+            // Short leather/brigandine crunch transient
+            val rawNoise = rng.nextFloat() * 2f - 1f
+            lpNoise = lpNoise * 0.72f + rawNoise * 0.28f
+            val crunch = lpNoise * exp(-t * 36f)
+
+            val sample = (bodyThud * 0.84f + crunch * 0.48f).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 30500f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeSpearAttack(): ShortArray {
+        val durationSec = 0.30f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(1337)
+        var lp1 = 0f
+        var lp2 = 0f
+        var bladePhase = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val u = (t / durationSec).coerceIn(0f, 1f)
+            // Fast whoosh envelope peaking around u = 0.35 (thrust snap)
+            val env = sin(u * PI.toFloat()) * exp(-u * 1.1f)
+
+            // Band-pass filtered air swoosh sweeping pitch upward then dropping
+            val cutoff = 0.14f + 0.34f * sin(u * PI.toFloat())
+            val rawNoise = rng.nextFloat() * 2f - 1f
+            lp1 += cutoff * (rawNoise - lp1)
+            lp2 += cutoff * 0.65f * (lp1 - lp2)
+            val bpNoise = lp1 - lp2
+
+            // Subtle steel spearhead air slice whistle
+            val whistleFreq = 860f - 280f * u
+            bladePhase += (2.0 * PI * whistleFreq / SAMPLE_RATE).toFloat()
+            val steelSlice = sin(bladePhase) * env * 0.14f
+
+            val sample = (bpNoise * env * 1.55f + steelSlice).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 28000f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizeSpearBreak(): ShortArray {
+        val durationSec = 0.56f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(9913)
+        var lpWood = 0f
+        var hpPrev = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val twoPiT = (2.0 * PI * t).toFloat()
+            val rawNoise = rng.nextFloat() * 2f - 1f
+
+            // Initial sharp dry ashwood snap transient
+            val snapEnv = exp(-t * 44f)
+            val hp = rawNoise - hpPrev * 0.68f
+            hpPrev = rawNoise
+            val woodSnap = (hp * 0.90f + sin(twoPiT * (380f - 210f * (t / 0.09f).coerceIn(0f, 1f))) * 0.62f) * snapEnv
+
+            // Secondary splitting crack ~75ms later
+            val t2 = (t - 0.075f).coerceAtLeast(0f)
+            val crack2 = if (t >= 0.075f) {
+                lpWood = lpWood * 0.35f + rawNoise * 0.65f
+                (lpWood * 0.72f + sin(twoPiT * 245f) * 0.45f) * exp(-t2 * 30f)
+            } else 0f
+
+            // Detached iron spearhead clattering briefly on stone
+            val t3 = (t - 0.14f).coerceAtLeast(0f)
+            val clatter = if (t >= 0.14f) {
+                (sin(twoPiT * 1420f) * 0.28f + sin(twoPiT * 2180f) * 0.22f + sin(twoPiT * 890f) * 0.20f) *
+                    exp(-t3 * 12f)
+            } else 0f
+
+            val sample = (woodSnap * 0.85f + crack2 * 0.65f + clatter * 0.48f).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 30500f).toInt().toShort()
+        }
+        return out
+    }
+}

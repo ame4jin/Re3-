@@ -39,6 +39,14 @@
     <string name="hud_dust_aim_prompt">AIM • TAP THROW</string>
     <string name="hud_dust_cancel">CANCEL</string>
     <string name="hud_crouch_locked">LOW CEILING</string>
+    <string name="action_break_wall">Break</string>
+    <string name="hud_break_wall_prompt">BREAK WALL</string>
+    <string name="hud_keys_collected">PRISON KEYS ACQUIRED</string>
+    <string name="hud_sewer_locked">FIND PRISON KEYS FIRST</string>
+    <string name="hud_level_complete_title">ESCAPED</string>
+    <string name="hud_level_complete_subtitle">Prison Block 4 Cleared</string>
+    <string name="hud_play_again">Play Again</string>
+    <string name="hud_obj_keys">Keys</string>
     <string name="action_crouch">Crouch</string>
     <string name="action_cover">Lean</string>
     <string name="action_dash">Dash</string>

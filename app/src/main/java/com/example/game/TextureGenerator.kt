@@ -847,11 +847,11 @@ class TextureGenerator private constructor(
         paint.shader = LinearGradient(
             0f, 0f, 0f, 256f,
             intArrayOf(
-                Color.rgb(34, 45, 68),   // deep dusk slate-indigo zenith
-                Color.rgb(54, 68, 94),   // overcast twilight upper sky
-                Color.rgb(84, 94, 110),  // cool moody slate mist
-                Color.rgb(118, 108, 98), // muted dusk horizon glow
-                Color.rgb(72, 70, 68)    // darkened distant castle haze
+                Color.rgb(4, 7, 15),    // deep night zenith
+                Color.rgb(8, 12, 24),   // dark indigo upper sky
+                Color.rgb(12, 16, 28),  // night mist
+                Color.rgb(18, 20, 30),  // dim horizon haze
+                Color.rgb(8, 10, 15)    // darkened distant silhouette
             ),
             floatArrayOf(0f, 0.34f, 0.62f, 0.85f, 1f),
             Shader.TileMode.CLAMP

@@ -1,8 +1,11 @@
 package com.example.game
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
+import android.media.SoundPool
 import com.example.R
 import java.util.concurrent.Executors
 import kotlin.math.PI
@@ -11,18 +14,30 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Low-latency synthesized sound effects engine for Shade Step combat:
+ * Low-latency sound effects engine for Shade Step combat:
  *  - Spear Block: Crisp steel-blade parry ring + solid ashwood shaft clack
  *  - Hit Impact: Deep sub-bass thud + leather/armor impact crunch
  *  - Spear Attack: Fast aerodynamic thrust whoosh + steel tip whistle
  *  - Spear Break: Sharp ashwood snap/crack + splinter crunch + metallic rattle
- *  - Perfect Dodge: Crisp shadow-step wind snap + crystalline harmonic chime
+ *  - Perfect Dodge: Uploaded custom MP3 asset (R.raw.perfect_dodge_fx)
+ *  - Enemy Knocked Down: Uploaded custom MP3 asset (R.raw.enemy_knocked_down_fx)
+ *  - Escape: Uploaded custom MP3 asset (R.raw.escape_fx)
+ *  - Objective Chime: Synthesized harmonic chime for Prison Keys
  */
 object SoundEffects {
     private const val SAMPLE_RATE = 22050
     private val audioExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "ShadeStep-Audio").apply { isDaemon = true }
     }
+
+    @Volatile
+    private var appContext: Context? = null
+
+    private var soundPool: SoundPool? = null
+    private var perfectDodgeSoundId: Int = 0
+    private var enemyKnockdownSoundId: Int = 0
+    private val loadedSoundIds = mutableSetOf<Int>()
+    private var escapePlayer: MediaPlayer? = null
 
     private var blockPcm: ShortArray? = null
     private var hitPcm: ShortArray? = null
@@ -34,9 +49,41 @@ object SoundEffects {
     private var hitTrack: AudioTrack? = null
     private var attackTrack: AudioTrack? = null
     private var breakTrack: AudioTrack? = null
-    private var perfectDodgeTrack: AudioTrack? = null
+    private var objectiveChimeTrack: AudioTrack? = null
 
     private val initLock = Any()
+
+    fun init(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        synchronized(initLock) {
+            if (soundPool == null) {
+                try {
+                    val attrs = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    val pool = SoundPool.Builder()
+                        .setMaxStreams(4)
+                        .setAudioAttributes(attrs)
+                        .build()
+                    pool.setOnLoadCompleteListener { _, sampleId, status ->
+                        if (status == 0) {
+                            synchronized(initLock) {
+                                loadedSoundIds.add(sampleId)
+                            }
+                        }
+                    }
+                    perfectDodgeSoundId = pool.load(ctx, R.raw.perfect_dodge_fx, 1)
+                    enemyKnockdownSoundId = pool.load(ctx, R.raw.enemy_knocked_down_fx, 1)
+                    soundPool = pool
+                } catch (_: Throwable) {
+                    soundPool = null
+                }
+            }
+        }
+        audioExecutor.execute { ensureInitialized() }
+    }
 
     private fun ensureInitialized() {
         if (blockPcm != null) return
@@ -56,7 +103,7 @@ object SoundEffects {
             hitTrack = createStaticTrack(hPcm)
             attackTrack = createStaticTrack(aPcm)
             breakTrack = createStaticTrack(kPcm)
-            perfectDodgeTrack = createStaticTrack(pdPcm)
+            objectiveChimeTrack = createStaticTrack(pdPcm)
         }
     }
 
@@ -88,20 +135,119 @@ object SoundEffects {
         }
     }
 
-    fun playPerfectDodge() {
+    fun playObjectiveChime() {
         audioExecutor.execute {
             ensureInitialized()
-            playStaticTrack(perfectDodgeTrack)
+            playStaticTrack(objectiveChimeTrack)
         }
     }
 
-    fun playEnemyKnockedDown(context: android.content.Context) {
+    fun playPerfectDodge() {
+        playRawOrFallback(
+            soundIdProvider = { perfectDodgeSoundId },
+            resId = R.raw.perfect_dodge_fx
+        )
+    }
+
+    fun playEnemyKnockedDown() {
+        playRawOrFallback(
+            soundIdProvider = { enemyKnockdownSoundId },
+            resId = R.raw.enemy_knocked_down_fx
+        )
+    }
+
+    fun playEnemyKnockedDown(context: Context) {
+        if (appContext == null) {
+            init(context)
+        }
+        playEnemyKnockedDown()
+    }
+
+    /** Plays the uploaded full-length escape MP3 via MediaPlayer (avoids SoundPool PCM size limit). */
+    fun playEscape() {
+        val ctx = appContext ?: return
         audioExecutor.execute {
             try {
-                val mp = android.media.MediaPlayer.create(context, R.raw.enemy_knocked_down_fx)
-                mp?.setOnCompletionListener { it.release() }
-                mp?.start()
-            } catch (_: Throwable) {}
+                stopEscapeInternal()
+                val mp = MediaPlayer.create(ctx, R.raw.escape_fx) ?: return@execute
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                mp.setOnCompletionListener { player ->
+                    synchronized(initLock) {
+                        if (escapePlayer === player) escapePlayer = null
+                    }
+                    player.release()
+                }
+                mp.setOnErrorListener { player, _, _ ->
+                    synchronized(initLock) {
+                        if (escapePlayer === player) escapePlayer = null
+                    }
+                    player.release()
+                    true
+                }
+                synchronized(initLock) {
+                    escapePlayer = mp
+                }
+                mp.start()
+            } catch (_: Throwable) {
+                // Ignore transient audio focus errors
+            }
+        }
+    }
+
+    fun stopEscape() {
+        audioExecutor.execute { stopEscapeInternal() }
+    }
+
+    private fun stopEscapeInternal() {
+        val mp = synchronized(initLock) {
+            val prev = escapePlayer
+            escapePlayer = null
+            prev
+        }
+        if (mp != null) {
+            try {
+                if (mp.isPlaying) mp.stop()
+            } catch (_: Throwable) {
+            }
+            try {
+                mp.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun playRawOrFallback(soundIdProvider: () -> Int, resId: Int) {
+        val pool = soundPool
+        val sId = soundIdProvider()
+        val isLoaded = synchronized(initLock) { sId != 0 && sId in loadedSoundIds }
+        if (pool != null && isLoaded) {
+            val streamId = pool.play(sId, 1f, 1f, 1, 0, 1f)
+            if (streamId != 0) return
+        }
+        val ctx = appContext ?: return
+        audioExecutor.execute {
+            try {
+                val mp = MediaPlayer.create(ctx, resId) ?: return@execute
+                mp.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                mp.setOnCompletionListener { it.release() }
+                mp.setOnErrorListener { player, _, _ ->
+                    player.release()
+                    true
+                }
+                mp.start()
+            } catch (_: Throwable) {
+                // Ignore transient audio focus errors
+            }
         }
     }
 

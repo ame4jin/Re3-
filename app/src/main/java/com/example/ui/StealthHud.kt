@@ -101,6 +101,7 @@ import com.example.game.StealthLevel
 import com.example.ui.theme.BrassContainer
 import com.example.ui.theme.BrassPrimary
 import com.example.ui.theme.CharcoalSurface
+import com.example.ui.theme.CharcoalSurfaceSolid
 import com.example.ui.theme.ClimbCyan
 import com.example.ui.theme.CoverDashYellow
 import com.example.ui.theme.DustSand
@@ -262,8 +263,11 @@ fun StealthHud(
                     )
                 }
 
-                // Top-Center: Subtle forged stealth badge (hidden when simply EXPOSED)
-                Box(contentAlignment = Alignment.TopCenter) {
+                // Top-Center: Subtle forged stealth badge + Prison Block 4 key/exit status pills
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = snapshot.stealthLevel != StealthLevel.EXPOSED || snapshot.isLowCeiling,
                         enter = fadeIn(),
@@ -275,6 +279,49 @@ fun StealthHud(
                             isLowCeiling = snapshot.isLowCeiling,
                             modifier = Modifier.testTag("stealth_indicator_pill")
                         )
+                    }
+                    if (snapshot.hasPrisonKeys && !snapshot.levelComplete) {
+                        Surface(
+                            color = CharcoalSurfaceSolid.copy(alpha = 0.78f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8B945).copy(alpha = 0.75f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hud_obj_keys).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFF6D273)
+                                )
+                            }
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = snapshot.showKeyCollectedBanner || snapshot.showSewerLockedHint,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        val isKey = snapshot.showKeyCollectedBanner
+                        Surface(
+                            color = CharcoalSurfaceSolid.copy(alpha = 0.88f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (isKey) Color(0xFFE8B945) else StealthCaution
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (isKey) R.string.hud_keys_collected else R.string.hud_sewer_locked
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isKey) Color(0xFFF6D273) else StealthCaution,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
 
@@ -561,6 +608,62 @@ fun StealthHud(
                             .alpha(if (snapshot.canDodge || snapshot.isSprinting || isClimbContext || dodgingNow) 1f else 0.74f)
                             .testTag("sprint_run_button")
                     )
+                }
+            }
+
+            // ===== PRISON BLOCK 4: LEVEL COMPLETE OVERLAY =====
+            if (snapshot.levelComplete) {
+                val mins = (snapshot.levelElapsedSec / 60f).toInt()
+                val secs = (snapshot.levelElapsedSec % 60f).toInt()
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.56f))
+                ) {
+                    Surface(
+                        color = CharcoalSurfaceSolid.copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF47D196))
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 22.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.hud_level_complete_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color(0xFF66E2AD)
+                            )
+                            Text(
+                                text = stringResource(R.string.hud_level_complete_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ParchmentText
+                            )
+                            Text(
+                                text = "%02d:%02d".format(mins, secs),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = BrassPrimary
+                            )
+                            Surface(
+                                color = Color(0xFF285F49),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF66E2AD)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { engine.resetPlayer() }
+                                    .testTag("play_again_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hud_play_again),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color(0xFFF3FBF7),
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

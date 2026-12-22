@@ -5,7 +5,7 @@ import android.util.Log
 
 /**
  * Compiles and wraps the two OpenGL ES 2.0 shaders:
- *  - LitShader: Static hemisphere fill + fixed directional wrap shading + distance fog (no dynamic lights)
+ *  - LitShader: Dark dungeon ambient + up to 8 dynamic flickering torch point lights + distance fog
  *  - UnlitShader: Sky gradient, flames, ground vision cones, contact shadows, and footstep ripples
  */
 class GlShaders {
@@ -32,6 +32,11 @@ class GlShaders {
     val litAmbientBotLoc: Int
     val litEmissiveLoc: Int
     val litSpecularLoc: Int
+    val litTorchCountLoc: Int
+    val litTorchPosLoc: Int
+    val litTorchIntensityLoc: Int
+    val litTorchColorLoc: Int
+    val litPlayerLightPosLoc: Int
 
     // Unlit shader handles
     val unlitPosLoc: Int
@@ -68,9 +73,16 @@ class GlShaders {
         litAmbientBotLoc = GLES20.glGetUniformLocation(litProgram, "uAmbientBot")
         litEmissiveLoc = GLES20.glGetUniformLocation(litProgram, "uEmissive")
         litSpecularLoc = GLES20.glGetUniformLocation(litProgram, "uSpecular")
+        litTorchCountLoc = GLES20.glGetUniformLocation(litProgram, "uTorchCount")
+        litTorchPosLoc = GLES20.glGetUniformLocation(litProgram, "uTorchPos")
+        litTorchIntensityLoc = GLES20.glGetUniformLocation(litProgram, "uTorchIntensity")
+        litTorchColorLoc = GLES20.glGetUniformLocation(litProgram, "uTorchColor")
+        litPlayerLightPosLoc = GLES20.glGetUniformLocation(litProgram, "uPlayerLightPos")
         GLES20.glUseProgram(litProgram)
         GLES20.glUniform1i(litTexLoc, 0)
         GLES20.glUniform1f(litSpecularLoc, 0.08f)
+        GLES20.glUniform1i(litTorchCountLoc, 0)
+        GLES20.glUniform3f(litTorchColorLoc, 1.0f, 0.56f, 0.22f)
 
         unlitProgram = linkProgram(UNLIT_VERT, UNLIT_FRAG)
         unlitPosLoc = GLES20.glGetAttribLocation(unlitProgram, "aPos")
@@ -247,6 +259,11 @@ class GlShaders {
             uniform vec3 uAmbientBot;
             uniform vec3 uEmissive;
             uniform float uSpecular;
+            uniform int uTorchCount;
+            uniform vec3 uTorchPos[8];
+            uniform float uTorchIntensity[8];
+            uniform vec3 uTorchColor;
+            uniform vec3 uPlayerLightPos;
             varying vec3 vWorldPos;
             varying vec3 vNormal;
             varying vec2 vUv;
@@ -256,27 +273,59 @@ class GlShaders {
                 vec3 N = normalize(vNormal);
                 vec3 V = normalize(uCamPos - vWorldPos);
 
-                // Hemisphere ambient fill
+                // Minimal dark ambient floor indoors
                 float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
                 vec3 lighting = mix(uAmbientBot, uAmbientTop, hemi);
 
-                // Directional wrap shading for clear 3D form & PS2 bevel readability
-                float ndl = clamp((dot(N, uSunDir) + 0.28) / 1.28, 0.0, 1.0);
-                lighting += uSunColor * ndl * 0.62;
+                // Soft cool moonlight inside the open-air Courtyard (X: -5.4..10.4, Z: -10.4..0.8)
+                float cyX = smoothstep(-5.8, -4.6, vWorldPos.x) * (1.0 - smoothstep(9.8, 11.0, vWorldPos.x));
+                float cyZ = smoothstep(-10.8, -9.4, vWorldPos.z) * (1.0 - smoothstep(0.2, 1.6, vWorldPos.z));
+                float courtyardMask = cyX * cyZ;
+                float moonNdl = clamp((dot(N, uSunDir) + 0.28) / 1.28, 0.0, 1.0);
+                lighting += vec3(0.14, 0.19, 0.30) * (courtyardMask * (0.48 + 0.52 * moonNdl));
 
-                // Subtle cool sky fill so shadow faces stay readable yet moody
+                // Very faint directional moonlight wrap everywhere else so silhouettes stay faintly readable
+                float ndl = clamp((dot(N, uSunDir) + 0.24) / 1.24, 0.0, 1.0);
+                lighting += uSunColor * ndl * 0.45;
+
                 float fillNdl = clamp(dot(N, uFillDir) * 0.5 + 0.5, 0.0, 1.0);
-                lighting += vec3(0.36, 0.40, 0.50) * fillNdl * 0.18;
+                lighting += vec3(0.18, 0.22, 0.34) * fillNdl * 0.05;
 
-                // Subtle PS2 rim highlight + Blinn-Phong metallic glint (steel blades, helm, brooches)
-                vec3 H = normalize(uSunDir + V);
                 float specPow = mix(10.0, 32.0, clamp(uSpecular, 0.0, 1.0));
-                float spec = pow(max(dot(N, H), 0.0), specPow) * uSpecular * 0.72;
-                float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * (0.06 + uSpecular * 0.14);
+                vec3 H = normalize(uSunDir + V);
+                float spec = pow(max(dot(N, H), 0.0), specPow) * uSpecular * (0.25 + courtyardMask * 0.35);
+                float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * (0.025 + courtyardMask * 0.05 + uSpecular * 0.06);
+                vec3 specLight = (uSunColor + vec3(0.08, 0.11, 0.18) * courtyardMask) * (spec + rim);
 
-                vec3 color = base * lighting + uSunColor * (spec + rim) + uEmissive;
+                // Dynamic flickering torch/brazier point lights (extended reach)
+                for (int i = 0; i < 8; i++) {
+                    if (i >= uTorchCount) break;
+                    vec3 L = uTorchPos[i] - vWorldPos;
+                    float distSq = dot(L, L);
+                    float dist = sqrt(distSq + 0.0001);
+                    vec3 lDir = L / dist;
+                    float rangeFade = clamp(1.0 - dist / 12.6, 0.0, 1.0);
+                    float atten = uTorchIntensity[i] * (rangeFade * rangeFade) / (1.0 + 0.18 * dist + 0.14 * distSq);
+                    float tNdl = clamp((dot(N, lDir) + 0.26) / 1.26, 0.0, 1.0);
+                    lighting += uTorchColor * (atten * (0.30 + 0.70 * tNdl));
+                    vec3 tH = normalize(lDir + V);
+                    float tSpec = pow(max(dot(N, tH), 0.0), specPow) * uSpecular * atten * 0.90;
+                    specLight += uTorchColor * tSpec;
+                }
+
+                // Subtle Dark Souls-style close personal aura around the player
+                vec3 pL = uPlayerLightPos - vWorldPos;
+                float pDistSq = dot(pL, pL);
+                float pDist = sqrt(pDistSq + 0.0001);
+                vec3 pDir = pL / pDist;
+                float pFade = clamp(1.0 - pDist / 3.4, 0.0, 1.0);
+                float pAtten = 0.62 * (pFade * pFade) / (1.0 + 0.45 * pDist + 0.42 * pDistSq);
+                float pNdl = clamp((dot(N, pDir) + 0.45) / 1.45, 0.0, 1.0);
+                lighting += vec3(0.76, 0.72, 0.64) * (pAtten * (0.45 + 0.55 * pNdl));
+
+                vec3 color = base * lighting + specLight + uEmissive;
                 float camDist = length(uCamPos - vWorldPos);
-                float fogFactor = clamp(1.0 - exp(-camDist * uFogDensity), 0.0, 0.80);
+                float fogFactor = clamp(1.0 - exp(-camDist * uFogDensity), 0.0, 0.85);
                 color = mix(color, uFogColor, fogFactor);
                 gl_FragColor = vec4(color, uColor.a * tex.a);
             }

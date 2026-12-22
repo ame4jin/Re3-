@@ -58,7 +58,8 @@ enum class ContextPrompt {
     COVER_DASH,
     CORNER_TURN,
     HELL_SWEEP,
-    FINISHER
+    FINISHER,
+    BREAK_WALL
 }
 
 data class GameSettings(
@@ -121,7 +122,12 @@ data class HudSnapshot(
     val playerMaxHp: Float = GameEngine.PLAYER_MAX_HP,
     val playerBalance: Float = GameEngine.PLAYER_MAX_BALANCE,
     val playerMaxBalance: Float = GameEngine.PLAYER_MAX_BALANCE,
-    val playerStaggered: Boolean = false
+    val playerStaggered: Boolean = false,
+    val hasPrisonKeys: Boolean = false,
+    val levelComplete: Boolean = false,
+    val levelElapsedSec: Float = 0f,
+    val showSewerLockedHint: Boolean = false,
+    val showKeyCollectedBanner: Boolean = false
 )
 
 data class FootstepRipple(
@@ -771,6 +777,17 @@ class GameEngine {
         private set
     var footstepTimer = 0f
     val ripples = mutableListOf<FootstepRipple>()
+    // Prison Block 4 objective & interactive state
+    var breakableWallBroken = false
+    var breakableWallDustTimer = 0f
+    var lockedOnBreakableWall = false
+    private var spinKickTargetsBreakableWall = false
+    var hasPrisonKeys = false
+    var levelComplete = false
+    var levelElapsedSec = 0f
+    var sewerLockedHintTimer = 0f
+    var keyCollectedBannerTimer = 0f
+
     val guards: List<GuardRuntime> = LevelData.patrolGuards.map { def ->
         val start = def.waypoints.first()
         val next = def.waypoints.getOrElse(1) { start }
@@ -780,6 +797,70 @@ class GameEngine {
             yawDeg = yawFromDir(next.x - start.x, next.z - start.z),
             waypointIndex = if (def.waypoints.size > 1) 1 else 0
         )
+    }
+
+    private fun isBlockActive(block: WorldBlock): Boolean = !(block.breakable && breakableWallBroken)
+
+    private fun getBreakableWallBlock(): WorldBlock? {
+        if (breakableWallBroken) return null
+        return LevelData.blocks.firstOrNull { it.id == LevelData.BREAKABLE_WALL_ID }
+    }
+
+    private fun getDistanceToBreakableWall(): Float {
+        val wall = getBreakableWallBlock() ?: return Float.POSITIVE_INFINITY
+        val b = wall.bounds
+        val dx = max(0f, max(b.minX - playerPos.x, playerPos.x - b.maxX))
+        val dz = max(0f, max(b.minZ - playerPos.z, playerPos.z - b.maxZ))
+        return hypot(dx, dz)
+    }
+
+    private fun canKickBreakableWall(): Boolean {
+        val wall = getBreakableWallBlock() ?: return false
+        if (abs(playerPos.y - wall.bounds.minY) > 0.90f) return false
+        val maxRange = when {
+            isGatheringDust -> KICK_BLINK_RANGE
+            lockedOnBreakableWall -> KICK_RANGE + 0.65f
+            else -> KICK_RANGE
+        }
+        val dist = getDistanceToBreakableWall()
+        if (dist > maxRange) return false
+        if (lockedOnBreakableWall) return true
+        // When not locked on, require being reasonably close and roughly facing the wall
+        val dx = wall.bounds.centerX - playerPos.x
+        val dz = wall.bounds.centerZ - playerPos.z
+        val len = hypot(dx, dz).coerceAtLeast(1e-4f)
+        val dot = (dx / len) * sinDeg(playerYaw) + (dz / len) * cosDeg(playerYaw)
+        return dist <= 1.85f && dot >= 0.35f
+    }
+
+    private fun isBreakableWallLockCandidate(): Float? {
+        val wall = getBreakableWallBlock() ?: return null
+        val b = wall.bounds
+        val dx = b.centerX - playerPos.x
+        val dz = b.centerZ - playerPos.z
+        val dist = hypot(dx, dz)
+        if (dist > 9.5f || dist < 0.25f) return null
+        val invD = 1f / dist
+        val dot = (dx * sinDeg(camYaw) + dz * cosDeg(camYaw)) * invD
+        if (dot < 0.15f) return null
+        return dot * 3.0f + 1.6f - dist * 0.14f
+    }
+
+    private fun shatterBreakableWall() {
+        if (breakableWallBroken) return
+        val wall = LevelData.blocks.firstOrNull { it.id == LevelData.BREAKABLE_WALL_ID }
+        breakableWallBroken = true
+        lockedOnBreakableWall = false
+        breakableWallDustTimer = 1.05f
+        combatShakeTimer = 0.24f
+        combatShakeMag = 0.095f
+        SoundEffects.playSpearBreak()
+        if (wall != null) {
+            kickContactPos = Vec3(wall.bounds.centerX, 1.05f, wall.bounds.centerZ)
+            kickImpactFlashTimer = 0.40f
+            kickImpactWasBlocked = false
+            spawnRipple(wall.bounds.centerX, 0.04f, wall.bounds.centerZ, 3.2f, loud = true)
+        }
     }
 
     // Reusable zero-allocation scratch buffers (GL/simulation thread only)
@@ -1067,9 +1148,11 @@ class GameEngine {
         val sweepDist = if (sweepTarget != null) {
             hypot(sweepTarget.pos.x - playerPos.x, sweepTarget.pos.z - playerPos.z)
         } else 0f
-        val kickDist = if (kickTarget != null) {
-            hypot(kickTarget.pos.x - playerPos.x, kickTarget.pos.z - playerPos.z)
-        } else 0f
+        val kickDist = when {
+            kickTarget != null -> hypot(kickTarget.pos.x - playerPos.x, kickTarget.pos.z - playerPos.z)
+            canKickBreakableWall() -> getDistanceToBreakableWall()
+            else -> 0f
+        }
         val finDist = if (finTarget != null) {
             hypot(finTarget.pos.x - playerPos.x, finTarget.pos.z - playerPos.z)
         } else 0f
@@ -1101,11 +1184,11 @@ class GameEngine {
             canHellSweep = finTarget == null && sweepTarget != null && !combatBusy && playerBalance >= SWEEP_BALANCE_COST && playerStaggerTimer <= 0f,
             hellSweepDistMeters = sweepDist,
             isHellSweeping = isHellSweeping,
-            canSpinKick = kickTarget != null && !combatBusy && grounded && playerBalance >= KICK_BALANCE_COST && playerStaggerTimer <= 0f,
+            canSpinKick = (kickTarget != null || canKickBreakableWall()) && !combatBusy && grounded && playerBalance >= KICK_BALANCE_COST && playerStaggerTimer <= 0f,
             isSpinKicking = isSpinKicking,
             spinKickBlocked = spinKickIsBlocked,
             kickDistMeters = kickDist,
-            isEnemyLockedOn = lockedGuard != null && settings.guardsEnabled,
+            isEnemyLockedOn = (lockedGuard != null && settings.guardsEnabled) || lockedOnBreakableWall,
             canFinisher = finTarget != null && !combatBusy,
             finisherIsLethal = settings.weaponsDrawn,
             finisherDistMeters = finDist,
@@ -1123,7 +1206,12 @@ class GameEngine {
             playerMaxHp = PLAYER_MAX_HP,
             playerBalance = playerBalance,
             playerMaxBalance = PLAYER_MAX_BALANCE,
-            playerStaggered = playerStaggerTimer > 0f && playerBalance <= 0.01f
+            playerStaggered = playerStaggerTimer > 0f && playerBalance <= 0.01f,
+            hasPrisonKeys = hasPrisonKeys,
+            levelComplete = levelComplete,
+            levelElapsedSec = levelElapsedSec,
+            showSewerLockedHint = sewerLockedHintTimer > 0f,
+            showKeyCollectedBanner = keyCollectedBannerTimer > 0f
         )
     }
 
@@ -1316,16 +1404,54 @@ class GameEngine {
         camPitch = clamp(camPitch + camDy * sens * 0.78f * pitchSign, -22f, 58f)
 
         if (recenter) {
-            if (lockedGuard != null) {
+            if (lockedGuard != null || lockedOnBreakableWall) {
                 lockedGuard = null
+                lockedOnBreakableWall = false
             } else {
-                lockedGuard = findLockOnTargetGuard()
+                val guardCand = findLockOnTargetGuard()
+                val wallScore = isBreakableWallLockCandidate()
+                if (wallScore != null) {
+                    val guardScore = if (guardCand != null) {
+                        val dx = guardCand.pos.x - playerPos.x
+                        val dz = guardCand.pos.z - playerPos.z
+                        val dist = hypot(dx, dz).coerceAtLeast(0.05f)
+                        val dot = (dx * sinDeg(camYaw) + dz * cosDeg(camYaw)) / dist
+                        val losBonus = if (hasLineOfSightRaw(playerPos.x, playerPos.y + 1.2f, playerPos.z, guardCand.pos.x, guardCand.pos.y + 1.1f, guardCand.pos.z)) 1.6f else 0f
+                        dot * 3.0f + losBonus - dist * 0.14f
+                    } else Float.NEGATIVE_INFINITY
+                    if (wallScore >= guardScore) {
+                        lockedOnBreakableWall = true
+                        lockedGuard = null
+                    } else {
+                        lockedGuard = guardCand
+                        lockedOnBreakableWall = false
+                    }
+                } else {
+                    lockedGuard = guardCand
+                }
             }
             coverCamSettleTimer = 0f
             dustCamSettleTimer = 0f
         }
 
-        // Validate active enemy lock-on and smoothly track the locked enemy
+        // Validate active enemy / breakable wall lock-on and smoothly track the locked target
+        if (lockedOnBreakableWall) {
+            val wall = getBreakableWallBlock()
+            if (wall == null || getDistanceToBreakableWall() > 11f) {
+                lockedOnBreakableWall = false
+            } else {
+                val dx = wall.bounds.centerX - playerPos.x
+                val dz = wall.bounds.centerZ - playerPos.z
+                val dist = hypot(dx, dz)
+                if (dist > 0.25f) {
+                    val targetYaw = yawFromDir(dx, dz)
+                    camYaw = wrapAngleDeg(lerpAngleDeg(camYaw, targetYaw, (11.5f * dt).coerceIn(0f, 1f)))
+                    val dy = 1.15f - (playerPos.y + currentCamPivotY)
+                    val targetPitch = clamp(radToDeg(kotlin.math.atan2(-dy, dist)) + 11f, -10f, 38f)
+                    camPitch = lerp(camPitch, targetPitch, (7.5f * dt).coerceIn(0f, 1f))
+                }
+            }
+        }
         val curLocked = lockedGuard
         if (curLocked != null) {
             val dx = curLocked.pos.x - playerPos.x
@@ -1441,6 +1567,18 @@ class GameEngine {
                     synchronized(inputLock) { inCrouchRequested = false }
                 }
                 startSpinKick(target, enhanced = fromGather)
+            } else if (canKickBreakableWall()) {
+                val fromGather = isGatheringDust
+                isGatheringDust = false
+                gatherDustProgress = 0f
+                isAimingDustBag = false
+                dustCamSettleTimer = 0f
+                if (isWallLeaning) exitWallCover()
+                if (crouching) {
+                    crouching = false
+                    synchronized(inputLock) { inCrouchRequested = false }
+                }
+                startSpinKickBreakableWall(enhanced = fromGather)
             }
         }
 
@@ -1643,7 +1781,53 @@ class GameEngine {
             }
         }
 
-        inTallGrass = false
+        // Evaluate Courtyard Stealth Bushes concealment
+        var inBush = false
+        if (playerPos.y < 0.85f) {
+            for (i in LevelData.grassPatches.indices) {
+                val gp = LevelData.grassPatches[i]
+                val dx = playerPos.x - gp.cx
+                val dz = playerPos.z - gp.cz
+                if (dx * dx + dz * dz <= gp.radius * gp.radius) {
+                    inBush = true
+                    break
+                }
+            }
+        }
+        inTallGrass = inBush
+
+        // Prison Block 4 objective timers & pickup/exit checks
+        if (!levelComplete) {
+            levelElapsedSec += dt
+        }
+        if (breakableWallDustTimer > 0f) {
+            breakableWallDustTimer = (breakableWallDustTimer - dt).coerceAtLeast(0f)
+        }
+        if (sewerLockedHintTimer > 0f) {
+            sewerLockedHintTimer = (sewerLockedHintTimer - dt).coerceAtLeast(0f)
+        }
+        if (keyCollectedBannerTimer > 0f) {
+            keyCollectedBannerTimer = (keyCollectedBannerTimer - dt).coerceAtLeast(0f)
+        }
+        if (!hasPrisonKeys) {
+            val kd = hypot(playerPos.x - LevelData.PRISON_KEYS_POS.x, playerPos.z - LevelData.PRISON_KEYS_POS.z)
+            if (kd <= 1.85f && abs(playerPos.y) < 1.2f) {
+                hasPrisonKeys = true
+                keyCollectedBannerTimer = 2.8f
+                SoundEffects.playObjectiveChime()
+            }
+        }
+        if (!levelComplete) {
+            val ed = hypot(playerPos.x - LevelData.SEWER_EXIT_POS.x, playerPos.z - LevelData.SEWER_EXIT_POS.z)
+            if (ed <= LevelData.SEWER_EXIT_RADIUS && abs(playerPos.y) < 0.9f) {
+                if (hasPrisonKeys) {
+                    levelComplete = true
+                    SoundEffects.playEscape()
+                } else {
+                    sewerLockedHintTimer = 0.35f
+                }
+            }
+        }
 
         // Update dust bag projectiles, spherical dust clouds & curved aim arc
         updateDustProjectilesAndClouds(dt)
@@ -1768,6 +1952,8 @@ class GameEngine {
         hellSweepSpinYaw = 0f
         sweepTargetGuard = null
         lockedGuard = null
+        lockedOnBreakableWall = false
+        spinKickTargetsBreakableWall = false
         activeSweepGuard = null
         hellSweepTimer = 0f
         hellSweepHitApplied = false
@@ -1821,6 +2007,14 @@ class GameEngine {
         guardSlamDustTimer = 0f
         combatShakeTimer = 0f
         combatShakeMag = 0f
+        breakableWallBroken = false
+        breakableWallDustTimer = 0f
+        hasPrisonKeys = false
+        levelComplete = false
+        levelElapsedSec = 0f
+        SoundEffects.stopEscape()
+        sewerLockedHintTimer = 0f
+        keyCollectedBannerTimer = 0f
         smoothedCamClipDist = CAM_BASE_DIST
         synchronized(inputLock) {
             inCrouchRequested = false
@@ -1828,7 +2022,10 @@ class GameEngine {
         }
         guards.forEach { g ->
             val start = g.def.waypoints.first()
+            val next = g.def.waypoints.getOrElse(1) { start }
             g.pos = start
+            g.yawDeg = yawFromDir(next.x - start.x, next.z - start.z)
+            g.waitTimer = 0f
             g.waypointIndex = if (g.def.waypoints.size > 1) 1 else 0
             g.alertLevel = 0f
             g.seesPlayer = false
@@ -1913,9 +2110,8 @@ class GameEngine {
             ClimbFace.NORTH -> pz = min(pz, b.minZ - backOff)
             ClimbFace.SOUTH -> pz = max(pz, b.maxZ + backOff)
         }
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - COVER_BACK_OFF
-        px = clamp(px, -bound, bound)
-        pz = clamp(pz, -bound, bound)
+        px = clamp(px, LevelData.WORLD_MIN_X + COVER_BACK_OFF, LevelData.WORLD_MAX_X - COVER_BACK_OFF)
+        pz = clamp(pz, LevelData.WORLD_MIN_Z + COVER_BACK_OFF, LevelData.WORLD_MAX_Z - COVER_BACK_OFF)
         playerPos = Vec3(px, playerPos.y, pz)
         playerYaw = yawFromDir(activeCoverNormal.x, activeCoverNormal.z)
         actionState = if (crouching) PlayerActionState.WALL_LEAN_CROUCH else PlayerActionState.WALL_LEAN
@@ -2112,6 +2308,7 @@ class GameEngine {
 
         for (bi in LevelData.blocks.indices) {
             val block = LevelData.blocks[bi]
+            if (!isBlockActive(block)) continue
             if (!block.allowWallCover || block === sourceBlock) continue
             val b = block.bounds
             // Same horizontal floor tier and tall enough for at least crouched cover
@@ -2487,9 +2684,8 @@ class GameEngine {
             ClimbFace.NORTH -> nz = min(nz, b.minZ - COVER_BACK_OFF)
             ClimbFace.SOUTH -> nz = max(nz, b.maxZ + COVER_BACK_OFF)
         }
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - COVER_BACK_OFF
-        nx = clamp(nx, -bound, bound)
-        nz = clamp(nz, -bound, bound)
+        nx = clamp(nx, LevelData.WORLD_MIN_X + COVER_BACK_OFF, LevelData.WORLD_MAX_X - COVER_BACK_OFF)
+        nz = clamp(nz, LevelData.WORLD_MIN_Z + COVER_BACK_OFF, LevelData.WORLD_MAX_Z - COVER_BACK_OFF)
 
         val actualDx = nx - playerPos.x
         val actualDz = nz - playerPos.z
@@ -3044,13 +3240,16 @@ class GameEngine {
         } else {
             PLAYER_RADIUS
         }
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - exitOuterEase
-        if (nx <= -bound && curVx < 0f) curVx = 0f
-        if (nx >= bound && curVx > 0f) curVx = 0f
-        if (nz <= -bound && curVz < 0f) curVz = 0f
-        if (nz >= bound && curVz > 0f) curVz = 0f
-        nx = clamp(nx, -bound, bound)
-        nz = clamp(nz, -bound, bound)
+        val minX = LevelData.WORLD_MIN_X + exitOuterEase
+        val maxX = LevelData.WORLD_MAX_X - exitOuterEase
+        val minZ = LevelData.WORLD_MIN_Z + exitOuterEase
+        val maxZ = LevelData.WORLD_MAX_Z - exitOuterEase
+        if (nx <= minX && curVx < 0f) curVx = 0f
+        if (nx >= maxX && curVx > 0f) curVx = 0f
+        if (nz <= minZ && curVz < 0f) curVz = 0f
+        if (nz >= maxZ && curVz > 0f) curVz = 0f
+        nx = clamp(nx, minX, maxX)
+        nz = clamp(nz, minZ, maxZ)
 
         // Floor / ceiling collision
         val floorY = findSupportFloor(nx, prevY, nz)
@@ -3168,9 +3367,8 @@ class GameEngine {
         resolveHorizontalCollisionsInto(px, max(b.minY + 0.08f, playerPos.y), pz, tmpXZ, ignoreBlock = candidate.block, includeGuards = false)
         px = tmpXZ[0]
         pz = tmpXZ[1]
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - PLAYER_RADIUS
-        px = clamp(px, -bound, bound)
-        pz = clamp(pz, -bound, bound)
+        px = clamp(px, LevelData.WORLD_MIN_X + PLAYER_RADIUS, LevelData.WORLD_MAX_X - PLAYER_RADIUS)
+        pz = clamp(pz, LevelData.WORLD_MIN_Z + PLAYER_RADIUS, LevelData.WORLD_MAX_Z - PLAYER_RADIUS)
 
         // Hang-grab the TOP LEDGE of high walls (hands hooked over the top lip) rather than grabbing mid-wall!
         val ledgeTopY = getBlockLedgeTopY(candidate.block, px, pz)
@@ -3588,7 +3786,8 @@ class GameEngine {
     private fun isSurfaceClimbable(block: WorldBlock): Boolean {
         if (block.id.startsWith("wall_")) return false
         if (block.id.startsWith("scaffold_post_")) return false
-        if (block.id == "hall_east_gate_bars") return false
+        if (block.id == "hall_east_gate_bars" || block.id == "sewer_gate_bars" || block.id.endsWith("_door_bars")) return false
+        if (block.breakable) return false
         if (block.material == BlockMaterial.ROOF_CAP) return false
         if (block.climbFaces.isNotEmpty()) return true
         // Interior walls and obstacles up to player reach/jump-grab height are climbable from any side
@@ -3844,6 +4043,7 @@ class GameEngine {
             var moved = false
             for (bi in LevelData.blocks.indices) {
                 val block = LevelData.blocks[bi]
+                if (!isBlockActive(block)) continue
                 if (block === ignoreBlock) continue
                 if (ignoreBlocks != null && ignoreBlocks[bi]) continue
                 val b = block.bounds
@@ -3876,9 +4076,8 @@ class GameEngine {
         } else {
             radius
         }
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - effectiveBoundRad
-        outXZ[0] = clamp(rx, -bound, bound)
-        outXZ[1] = clamp(rz, -bound, bound)
+        outXZ[0] = clamp(rx, LevelData.WORLD_MIN_X + effectiveBoundRad, LevelData.WORLD_MAX_X - effectiveBoundRad)
+        outXZ[1] = clamp(rz, LevelData.WORLD_MIN_Z + effectiveBoundRad, LevelData.WORLD_MAX_Z - effectiveBoundRad)
     }
 
     private fun computeFrontWallClearance(dt: Float): Float {
@@ -3891,6 +4090,7 @@ class GameEngine {
         val maxProbe = 0.72f
         var closest = maxProbe
         for (block in LevelData.blocks) {
+            if (!isBlockActive(block)) continue
             val hit = block.bounds.rayIntersect(playerPos.x, oy, playerPos.z, fx, 0f, fz, closest)
             if (hit != null && hit < closest) closest = hit
         }
@@ -3972,9 +4172,11 @@ class GameEngine {
 
         val visibilityMult = when {
             inDustScreen -> 0.12f
+            inTallGrass && crouching -> 0.16f
             isWallLeaning && crouching -> 0.18f
             isWallLeaning -> 0.42f
             isCoverDashing -> 0.52f
+            inTallGrass -> 0.62f
             crouching -> 0.56f
             actionState == PlayerActionState.RUN -> 1.35f
             else -> 1.0f
@@ -4050,6 +4252,7 @@ class GameEngine {
                             g.fallTimer = 0f
                             g.fallAnimProgress = 1f
                             g.stunTimer = max(g.stunTimer, GUARD_DOWN_DURATION)
+                            SoundEffects.playEnemyKnockedDown()
                             // Dramatic hard slam shockwave ripple + dust burst + subtle camera shake
                             val backX = g.pos.x + g.sweepHitDirX * 0.48f
                             val backZ = g.pos.z + g.sweepHitDirZ * 0.48f
@@ -4279,13 +4482,19 @@ class GameEngine {
             val gFwdX = sinDeg(g.yawDeg)
             val gFwdZ = cosDeg(g.yawDeg)
             val hLen = hypot(tpx, tpz)
-            val horizX = if (hLen > 1e-5f) tpx / hLen else 0f
-            val horizZ = if (hLen > 1e-5f) tpz / hLen else 0f
-            val cosAngle = clamp(gFwdX * horizX + gFwdZ * horizZ, -1f, 1f)
-            val angleDeg = radToDeg(acos(cosAngle))
+            val angleDeg = if (hLen <= 0.15f) {
+                0f
+            } else {
+                val horizX = tpx / hLen
+                val horizZ = tpz / hLen
+                val cosAngle = clamp(gFwdX * horizX + gFwdZ * horizZ, -1f, 1f)
+                radToDeg(acos(cosAngle))
+            }
 
             val effRange = g.def.viewDistance * visibilityMult
-            val inCone = !disoriented && pDist <= effRange && angleDeg <= g.def.viewHalfAngleDeg
+            val playerHidden = inDustScreen || (inTallGrass && crouching) || (isWallLeaning && crouching)
+            val closeAwareness = !playerHidden && pDist <= 1.75f && angleDeg <= 78f
+            val inCone = !disoriented && ((pDist <= effRange && angleDeg <= g.def.viewHalfAngleDeg) || closeAwareness)
             val heardSprint = !disoriented && actionState == PlayerActionState.RUN && pDist < 4.5f && abs(playerPos.y - g.pos.y) < 1.8f
 
             val hasLos = if (inCone) hasLineOfSightRaw(ex, ey, ez, px, py, pz) else false
@@ -4295,11 +4504,11 @@ class GameEngine {
                 val disorientedDecay = if (g.dustBlindedTimer > 0f || blindedByCloud) 0.12f else 0.05f
                 g.alertLevel = clamp(g.alertLevel - dt * disorientedDecay, 0f, 1f)
             } else if (g.seesPlayer) {
-                val speed = when {
-                    pDist < 4.5f || heardSprint -> 3.40f
-                    pDist < 8.5f -> 2.35f
-                    else -> 1.75f
-                }
+                // Smoothly scale detection speed with distance: much faster up close, slower at max range
+                val normDist = clamp(pDist / effRange.coerceAtLeast(1.0f), 0f, 1f)
+                val closeness = 1f - normDist
+                val baseRate = 0.40f + 4.80f * closeness * closeness
+                val speed = if (heardSprint) max(baseRate, 3.0f + 2.2f * closeness) else baseRate
                 g.alertLevel = clamp(g.alertLevel + dt * speed, 0f, 1f)
             } else {
                 g.alertLevel = clamp(g.alertLevel - dt * 0.34f, 0f, 1f)
@@ -4311,8 +4520,8 @@ class GameEngine {
         stealthLevel = when {
             maxAlert >= 0.82f -> StealthLevel.DETECTED
             maxAlert >= 0.18f -> StealthLevel.CAUTION
-            inDustScreen || (isWallLeaning && crouching) -> StealthLevel.HIDDEN
-            isWallLeaning || crouching -> StealthLevel.LOW_PROFILE
+            inDustScreen || (inTallGrass && crouching) || (isWallLeaning && crouching) -> StealthLevel.HIDDEN
+            inTallGrass || isWallLeaning || crouching -> StealthLevel.LOW_PROFILE
             else -> StealthLevel.EXPOSED
         }
     }
@@ -4331,7 +4540,10 @@ class GameEngine {
         val dirY = dy * inv
         val dirZ = dz * inv
         for (bi in LevelData.blocks.indices) {
-            val hit = LevelData.blocks[bi].bounds.rayIntersectF(fx, fy, fz, dirX, dirY, dirZ, dist - 0.15f)
+            val block = LevelData.blocks[bi]
+            if (!isBlockActive(block)) continue
+            if (block.id.endsWith("_door_bars") || block.id == "sewer_gate_bars") continue
+            val hit = block.bounds.rayIntersectF(fx, fy, fz, dirX, dirY, dirZ, dist - 0.15f)
             if (hit > 0.15f) return false
         }
         // Spherical dust screens cleanly block enemy line of sight
@@ -4537,11 +4749,50 @@ class GameEngine {
         return locked
     }
 
+    private fun startSpinKickBreakableWall(enhanced: Boolean = false) {
+        val wall = getBreakableWallBlock() ?: return
+        if (playerBalance < KICK_BALANCE_COST) return
+        playerBalance = (playerBalance - KICK_BALANCE_COST).coerceAtLeast(0f)
+        playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
+        isSpinKicking = true
+        spinKickTargetsBreakableWall = true
+        spinKickIsEnhanced = enhanced
+        isSheathingAnim = false
+        activeKickGuard = null
+        kickTargetGuard = null
+        spinKickTimer = 0f
+        spinKickProgress = 0f
+        spinKickSpinYaw = 0f
+        spinKickHitApplied = false
+        spinKickIsBlocked = false
+        spinKickDuration = KICK_HIT_DURATION
+        spinKickStartPos = playerPos
+
+        val b = wall.bounds
+        val dx = b.centerX - playerPos.x
+        val dz = b.centerZ - playerPos.z
+        val dist = hypot(dx, dz).coerceAtLeast(0.05f)
+        val nx = dx / dist
+        val nz = dz / dist
+        playerYaw = yawFromDir(nx, nz)
+        // Step up smoothly right against the wall face for the spinning kick
+        val targetZ = if (playerPos.z >= b.centerZ) b.maxZ + 0.68f else b.minZ - 0.68f
+        val targetX = clamp(playerPos.x, b.minX + 0.35f, b.maxX - 0.35f)
+        resolveHorizontalCollisionsInto(targetX, playerPos.y, targetZ, outXZ = tmpXZ, includeGuards = false)
+        spinKickDashEndPos = Vec3(tmpXZ[0], playerPos.y, tmpXZ[1])
+        spinKickReboundEndPos = spinKickDashEndPos
+        playerVel = Vec3()
+        horizontalSpeed = 0f
+        actionState = PlayerActionState.SPIN_KICK
+        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 1.30f, loud = false)
+    }
+
     private fun startSpinKick(target: GuardRuntime?, enhanced: Boolean = false) {
         if (playerBalance < KICK_BALANCE_COST) return
         playerBalance = (playerBalance - KICK_BALANCE_COST).coerceAtLeast(0f)
         playerBalanceRegenDelay = max(playerBalanceRegenDelay, ACTION_BALANCE_REGEN_DELAY)
         isSpinKicking = true
+        spinKickTargetsBreakableWall = false
         spinKickIsEnhanced = enhanced
         isSheathingAnim = false
         activeKickGuard = target
@@ -4655,7 +4906,9 @@ class GameEngine {
         // Step 4 Impact moment (either hits guard chest or deflects off guard's raised oak shield)
         if (!spinKickHitApplied && p >= KICK_IMPACT_T) {
             spinKickHitApplied = true
-            if (target != null) {
+            if (spinKickTargetsBreakableWall) {
+                shatterBreakableWall()
+            } else if (target != null) {
                 kickImpactWasBlocked = spinKickIsBlocked
                 kickContactPos = if (spinKickIsBlocked) {
                     Vec3(
@@ -4727,6 +4980,7 @@ class GameEngine {
         actionState = PlayerActionState.SPIN_KICK
         if (p >= 1f) {
             isSpinKicking = false
+            spinKickTargetsBreakableWall = false
             spinKickIsEnhanced = false
             spinKickProgress = 0f
             spinKickSpinYaw = 0f
@@ -4863,13 +5117,16 @@ class GameEngine {
         val subSteps = max(1, min(6, (stepDist / 0.10f).toInt() + 1))
         var nx = playerPos.x
         var nz = playerPos.z
-        val bound = LevelData.ARENA_HALF_SIZE - 0.5f - PLAYER_RADIUS
+        val minX = LevelData.WORLD_MIN_X + PLAYER_RADIUS
+        val maxX = LevelData.WORLD_MAX_X - PLAYER_RADIUS
+        val minZ = LevelData.WORLD_MIN_Z + PLAYER_RADIUS
+        val maxZ = LevelData.WORLD_MAX_Z - PLAYER_RADIUS
         for (i in 0 until subSteps) {
-            val candX = clamp(nx + rawDx / subSteps, -bound, bound)
-            val candZ = clamp(nz + rawDz / subSteps, -bound, bound)
+            val candX = clamp(nx + rawDx / subSteps, minX, maxX)
+            val candZ = clamp(nz + rawDz / subSteps, minZ, maxZ)
             resolveHorizontalCollisionsInto(candX, backJumpStartY, candZ, tmpXZ, includeGuards = true)
-            nx = clamp(tmpXZ[0], -bound, bound)
-            nz = clamp(tmpXZ[1], -bound, bound)
+            nx = clamp(tmpXZ[0], minX, maxX)
+            nz = clamp(tmpXZ[1], minZ, maxZ)
         }
 
         horizontalSpeed = if (dt > 1e-4f) hypot(nx - playerPos.x, nz - playerPos.z) / dt else 0f
@@ -5652,6 +5909,7 @@ class GameEngine {
         fun maxLateralClearance(dirX: Float, dirZ: Float, maxWanted: Float): Float {
             var c = maxWanted
             for (block in LevelData.blocks) {
+                if (!isBlockActive(block)) continue
                 val hit = block.bounds.rayIntersect(playerCenter.x, playerCenter.y, playerCenter.z, dirX, 0f, dirZ, c + 0.24f)
                 if (hit != null) c = min(c, max(0f, hit - 0.24f))
             }
@@ -5701,7 +5959,9 @@ class GameEngine {
             val oy = pivot.y + tmpCamOffY[ri]
             val oz = pivot.z + tmpCamOffZ[ri]
             for (bi in LevelData.blocks.indices) {
-                val b = LevelData.blocks[bi].bounds
+                val block = LevelData.blocks[bi]
+                if (!isBlockActive(block)) continue
+                val b = block.bounds
                 if (b.containsXYZ(ox, oy, oz)) continue
                 val hit = b.rayIntersectF(ox, oy, oz, rayDir.x, rayDir.y, rayDir.z, clippedDist)
                 if (hit >= 0f && hit < clippedDist) {
@@ -5740,7 +6000,9 @@ class GameEngine {
         // 4-pass radial push-out keeps the camera lens clear of wall faces, corners & braziers
         for (iter in 0 until 4) {
             for (bi in LevelData.blocks.indices) {
-                val b = LevelData.blocks[bi].bounds
+                val block = LevelData.blocks[bi]
+                if (!isBlockActive(block)) continue
+                val b = block.bounds
                 if (cy < b.minY - 0.14f || cy > b.maxY + 0.14f) continue
                 if (b.resolveCircleXZInto(cx, cz, CAM_COLLISION_RADIUS, tmpCamXZ)) {
                     cx = tmpCamXZ[0]
@@ -5779,7 +6041,9 @@ class GameEngine {
             val tz = headZ + uz * horizNeed
             var blockedSide = false
             for (bi in LevelData.blocks.indices) {
-                val b = LevelData.blocks[bi].bounds
+                val block = LevelData.blocks[bi]
+                if (!isBlockActive(block)) continue
+                val b = block.bounds
                 if (cy < b.minY - 0.10f || cy > b.maxY + 0.10f) continue
                 if (b.intersectsXZ(tx, tz, CAM_COLLISION_RADIUS * 0.8f)) {
                     blockedSide = true
@@ -5798,10 +6062,13 @@ class GameEngine {
             }
         }
 
-        // Keep camera inside perimeter courtyard
-        val camLimit = LevelData.ARENA_HALF_SIZE - 0.5f - CAM_COLLISION_RADIUS
-        cx = clamp(cx, -camLimit, camLimit)
-        cz = clamp(cz, -camLimit, camLimit)
+        // Keep camera inside Prison Block 4 bounds and strictly below any room roof/ceiling
+        cx = clamp(cx, LevelData.WORLD_MIN_X + CAM_COLLISION_RADIUS, LevelData.WORLD_MAX_X - CAM_COLLISION_RADIUS)
+        cz = clamp(cz, LevelData.WORLD_MIN_Z + CAM_COLLISION_RADIUS, LevelData.WORLD_MAX_Z - CAM_COLLISION_RADIUS)
+        val finalCeil = findCeilingAbove(cx, playerPos.y, cz)
+        if (finalCeil != null) {
+            cy = min(cy, finalCeil - 0.22f)
+        }
 
         // Subtle impact micro-shake on Hell Sweep contact and guard hard slam
         val shakeX = if (combatShakeTimer > 0f) sin(worldTime * 68f) * combatShakeMag * (combatShakeTimer / 0.24f).coerceIn(0f, 1f) else 0f

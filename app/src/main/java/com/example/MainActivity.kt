@@ -29,6 +29,7 @@ import com.example.game.GameEngine
 import com.example.game.GameSettings
 import com.example.game.HudSnapshot
 import com.example.game.SandboxRenderer
+import com.example.game.SoundEffects
 import com.example.ui.SettingsOverlay
 import com.example.ui.StealthHud
 import com.example.ui.theme.ShadeStepTheme
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        SoundEffects.init(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.decorView.setBackgroundColor(0xFF12151B.toInt())
 

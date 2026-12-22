@@ -21,8 +21,8 @@ import kotlin.random.Random
  *  - Spear Break: Sharp ashwood snap/crack + splinter crunch + metallic rattle
  *  - Perfect Dodge: Uploaded custom MP3 asset (R.raw.perfect_dodge_fx)
  *  - Enemy Knocked Down: Uploaded custom MP3 asset (R.raw.enemy_knocked_down_fx)
- *  - Escape: Uploaded custom MP3 asset (R.raw.escape_fx)
- *  - Objective Chime: Synthesized harmonic chime for Prison Keys
+ *  - Objective Chime: Synthesized harmonic chime for Prison Keys / Sewer Exit
+ *  - Background Ambient Music: Uploaded looping MP3 (R.raw.bg_ambient_music)
  */
 object SoundEffects {
     private const val SAMPLE_RATE = 22050
@@ -36,22 +36,32 @@ object SoundEffects {
     private var soundPool: SoundPool? = null
     private var perfectDodgeSoundId: Int = 0
     private var enemyKnockdownSoundId: Int = 0
+    private var sheathSoundId: Int = 0
+    private var unsheathSoundId: Int = 0
     private val loadedSoundIds = mutableSetOf<Int>()
-    private var escapePlayer: MediaPlayer? = null
 
     private var blockPcm: ShortArray? = null
     private var hitPcm: ShortArray? = null
     private var attackPcm: ShortArray? = null
     private var breakPcm: ShortArray? = null
     private var perfectDodgePcm: ShortArray? = null
+    private var punchPcm: ShortArray? = null
 
     private var blockTrack: AudioTrack? = null
     private var hitTrack: AudioTrack? = null
     private var attackTrack: AudioTrack? = null
     private var breakTrack: AudioTrack? = null
     private var objectiveChimeTrack: AudioTrack? = null
+    private var punchTrack: AudioTrack? = null
+
+    private const val BG_MUSIC_VOLUME = 0.35f
 
     private val initLock = Any()
+    private val bgMusicLock = Any()
+    private var bgMusicPlayer: MediaPlayer? = null
+    private var bgMusicPrepared = false
+    @Volatile
+    private var bgMusicWanted = false
 
     fun init(context: Context) {
         val ctx = context.applicationContext
@@ -64,7 +74,7 @@ object SoundEffects {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                     val pool = SoundPool.Builder()
-                        .setMaxStreams(4)
+                        .setMaxStreams(6)
                         .setAudioAttributes(attrs)
                         .build()
                     pool.setOnLoadCompleteListener { _, sampleId, status ->
@@ -76,6 +86,8 @@ object SoundEffects {
                     }
                     perfectDodgeSoundId = pool.load(ctx, R.raw.perfect_dodge_fx, 1)
                     enemyKnockdownSoundId = pool.load(ctx, R.raw.enemy_knocked_down_fx, 1)
+                    sheathSoundId = pool.load(ctx, R.raw.sheath_fx, 1)
+                    unsheathSoundId = pool.load(ctx, R.raw.unsheath_fx, 1)
                     soundPool = pool
                 } catch (_: Throwable) {
                     soundPool = null
@@ -94,16 +106,19 @@ object SoundEffects {
             val aPcm = synthesizeSpearAttack()
             val kPcm = synthesizeSpearBreak()
             val pdPcm = synthesizePerfectDodge()
+            val pPcm = synthesizePunchSwing()
             blockPcm = bPcm
             hitPcm = hPcm
             attackPcm = aPcm
             breakPcm = kPcm
             perfectDodgePcm = pdPcm
+            punchPcm = pPcm
             blockTrack = createStaticTrack(bPcm)
             hitTrack = createStaticTrack(hPcm)
             attackTrack = createStaticTrack(aPcm)
             breakTrack = createStaticTrack(kPcm)
             objectiveChimeTrack = createStaticTrack(pdPcm)
+            punchTrack = createStaticTrack(pPcm)
         }
     }
 
@@ -128,6 +143,13 @@ object SoundEffects {
         }
     }
 
+    fun playPunchSwing() {
+        audioExecutor.execute {
+            ensureInitialized()
+            playStaticTrack(punchTrack)
+        }
+    }
+
     fun playSpearBreak() {
         audioExecutor.execute {
             ensureInitialized()
@@ -149,6 +171,20 @@ object SoundEffects {
         )
     }
 
+    fun playSheath() {
+        playRawOrFallback(
+            soundIdProvider = { sheathSoundId },
+            resId = R.raw.sheath_fx
+        )
+    }
+
+    fun playUnsheath() {
+        playRawOrFallback(
+            soundIdProvider = { unsheathSoundId },
+            resId = R.raw.unsheath_fx
+        )
+    }
+
     fun playEnemyKnockedDown() {
         playRawOrFallback(
             soundIdProvider = { enemyKnockdownSoundId },
@@ -163,59 +199,102 @@ object SoundEffects {
         playEnemyKnockedDown()
     }
 
-    /** Plays the uploaded full-length escape MP3 via MediaPlayer (avoids SoundPool PCM size limit). */
-    fun playEscape() {
-        val ctx = appContext ?: return
-        audioExecutor.execute {
+    fun startBackgroundMusic(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        synchronized(bgMusicLock) {
+            bgMusicWanted = true
+            val existing = bgMusicPlayer
+            if (existing != null) {
+                try {
+                    if (bgMusicPrepared && !existing.isPlaying) {
+                        existing.start()
+                    }
+                } catch (_: Throwable) {
+                    resetBackgroundMusicLocked()
+                }
+                if (bgMusicPlayer != null) return
+            }
             try {
-                stopEscapeInternal()
-                val mp = MediaPlayer.create(ctx, R.raw.escape_fx) ?: return@execute
-                mp.setAudioAttributes(
+                val player = MediaPlayer()
+                player.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                mp.setOnCompletionListener { player ->
-                    synchronized(initLock) {
-                        if (escapePlayer === player) escapePlayer = null
-                    }
-                    player.release()
+                ctx.resources.openRawResourceFd(R.raw.bg_ambient_music).use { afd ->
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
                 }
-                mp.setOnErrorListener { player, _, _ ->
-                    synchronized(initLock) {
-                        if (escapePlayer === player) escapePlayer = null
+                player.isLooping = true
+                player.setVolume(BG_MUSIC_VOLUME, BG_MUSIC_VOLUME)
+                player.setOnPreparedListener { mp ->
+                    synchronized(bgMusicLock) {
+                        if (mp !== bgMusicPlayer) return@synchronized
+                        bgMusicPrepared = true
+                        if (bgMusicWanted) {
+                            try {
+                                mp.start()
+                            } catch (_: Throwable) {
+                                resetBackgroundMusicLocked()
+                            }
+                        }
                     }
-                    player.release()
+                }
+                player.setOnErrorListener { mp, _, _ ->
+                    synchronized(bgMusicLock) {
+                        if (mp === bgMusicPlayer) {
+                            resetBackgroundMusicLocked()
+                        } else {
+                            try {
+                                mp.release()
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
                     true
                 }
-                synchronized(initLock) {
-                    escapePlayer = mp
+                bgMusicPlayer = player
+                bgMusicPrepared = false
+                player.prepareAsync()
+            } catch (_: Throwable) {
+                resetBackgroundMusicLocked()
+            }
+        }
+    }
+
+    fun pauseBackgroundMusic() {
+        synchronized(bgMusicLock) {
+            bgMusicWanted = false
+            val player = bgMusicPlayer ?: return
+            try {
+                if (bgMusicPrepared && player.isPlaying) {
+                    player.pause()
                 }
-                mp.start()
             } catch (_: Throwable) {
-                // Ignore transient audio focus errors
+                resetBackgroundMusicLocked()
             }
         }
     }
 
-    fun stopEscape() {
-        audioExecutor.execute { stopEscapeInternal() }
+    fun releaseBackgroundMusic() {
+        synchronized(bgMusicLock) {
+            bgMusicWanted = false
+            resetBackgroundMusicLocked()
+        }
     }
 
-    private fun stopEscapeInternal() {
-        val mp = synchronized(initLock) {
-            val prev = escapePlayer
-            escapePlayer = null
-            prev
-        }
-        if (mp != null) {
+    private fun resetBackgroundMusicLocked() {
+        val player = bgMusicPlayer
+        bgMusicPlayer = null
+        bgMusicPrepared = false
+        if (player != null) {
             try {
-                if (mp.isPlaying) mp.stop()
+                player.reset()
             } catch (_: Throwable) {
             }
             try {
-                mp.release()
+                player.release()
             } catch (_: Throwable) {
             }
         }
@@ -456,6 +535,35 @@ object SoundEffects {
             val tailFade = if (u > 0.88f) ((1f - u) / 0.12f).coerceIn(0f, 1f) else 1f
             val sample = ((airSnap * 0.48f + glide + chime * 0.72f) * tailFade).coerceIn(-0.98f, 0.98f)
             out[i] = (sample * 30000f).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun synthesizePunchSwing(): ShortArray {
+        val durationSec = 0.24f
+        val n = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(n)
+        val rng = Random(5123)
+        var lp1 = 0f
+        var lp2 = 0f
+        var phase = 0f
+        for (i in 0 until n) {
+            val t = i.toFloat() / SAMPLE_RATE
+            val u = (t / durationSec).coerceIn(0f, 1f)
+            val env = sin(u * PI.toFloat()) * exp(-u * 1.4f)
+
+            val cutoff = 0.08f + 0.22f * sin(u * PI.toFloat())
+            val rawNoise = rng.nextFloat() * 2f - 1f
+            lp1 += cutoff * (rawNoise - lp1)
+            lp2 += cutoff * 0.70f * (lp1 - lp2)
+            val fistAir = (lp1 - lp2) * env * 1.75f
+
+            val subFreq = 115f - 45f * u
+            phase += (2.0 * PI * subFreq / SAMPLE_RATE).toFloat()
+            val thump = sin(phase) * env * 0.28f
+
+            val sample = (fistAir + thump).coerceIn(-0.98f, 0.98f)
+            out[i] = (sample * 28500f).toInt().toShort()
         }
         return out
     }

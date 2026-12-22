@@ -159,10 +159,12 @@ class MainActivity : ComponentActivity() {
             glPaused = false
             glView.onResume()
         }
+        SoundEffects.startBackgroundMusic(this)
     }
 
     override fun onPause() {
         mainHandler.removeCallbacks(hideSystemBarsRunnable)
+        SoundEffects.pauseBackgroundMusic()
         if (!glPaused) {
             glPaused = true
             glView.onPause()
@@ -172,6 +174,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        if (isFinishing) {
+            SoundEffects.releaseBackgroundMusic()
+        }
         if (!glPaused) {
             glPaused = true
             glView.onPause()

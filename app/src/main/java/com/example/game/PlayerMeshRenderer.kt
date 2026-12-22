@@ -3068,17 +3068,19 @@ class PlayerMeshRenderer(
                             tLArmYaw = lerp(tLArmYaw, -20f, readyBlend)
                             tLElb = lerp(tLElb, 90f, readyBlend)
                         } else {
-                            // Unarmed defensive crouch-guard (spear shattered!)
-                            tTPitch = lerp(tTPitch, 10f, readyBlend)
-                            tTYaw = lerp(tTYaw, if (isStationaryWait) sin(lastAnimTime * 1.8f) * 5f else -s * 5f, readyBlend)
-                            tLArmP = lerp(tLArmP, 38f, readyBlend)
-                            tLArmSpr = lerp(tLArmSpr, -14f, readyBlend)
-                            tLArmYaw = lerp(tLArmYaw, 18f, readyBlend)
-                            tLElb = lerp(tLElb, 78f, readyBlend)
-                            tRArmP = lerp(tRArmP, 24f, readyBlend)
-                            tRArmSpr = lerp(tRArmSpr, -8f, readyBlend)
-                            tRArmYaw = lerp(tRArmYaw, 0f, readyBlend)
-                            tRElb = lerp(tRElb, 18f, readyBlend)
+                            // Unarmed Viking boxing guard stance (matches uploaded punch GIF frames 0 & 7)
+                            tTPitch = lerp(tTPitch, 8f, readyBlend)
+                            tTYaw = lerp(tTYaw, if (isStationaryWait) -14f + sin(lastAnimTime * 1.8f) * 3f else -10f - s * 4f, readyBlend)
+                            tHeadY = lerp(tHeadY, 12f, readyBlend)
+                            tHeadP = lerp(tHeadP, -4f, readyBlend)
+                            tLArmP = lerp(tLArmP, 62f, readyBlend)
+                            tLArmSpr = lerp(tLArmSpr, -12f, readyBlend)
+                            tLArmYaw = lerp(tLArmYaw, 10f, readyBlend)
+                            tLElb = lerp(tLElb, 88f, readyBlend)
+                            tRArmP = lerp(tRArmP, 52f, readyBlend)
+                            tRArmSpr = lerp(tRArmSpr, 8f, readyBlend)
+                            tRArmYaw = lerp(tRArmYaw, -8f, readyBlend)
+                            tRElb = lerp(tRElb, 86f, readyBlend)
                         }
                         if (isStationaryWait) {
                             tLSw = lerp(tLSw, 14f, readyBlend)
@@ -3206,6 +3208,50 @@ class PlayerMeshRenderer(
                         tLKn = lerp(kfLKn[idx], kfLKn[idx + 1], u)
                         tRSw = lerp(kfRSw[idx], kfRSw[idx + 1], u)
                         tRKn = lerp(kfRKn[idx], kfRKn[idx + 1], u)
+                    } else if (guard.isAttacking && spearGone) {
+                        // 8-Frame Viking Unarmed Punch Animation (matched directly to Viking_Punch_Attack_Animation.gif)
+                        val p = (1f - guard.attackTimer / guard.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                        poseBlendSpeed = 24f
+                        //                       F0      F1      F2      F3      F4      F5      F6      F7
+                        val stops   = floatArrayOf(0.00f,  0.14f,  0.28f,  0.42f,  0.56f,  0.70f,  0.85f,  1.00f)
+                        val kfHipZ  = floatArrayOf( 0.00f, -0.04f, -0.08f,  0.20f,  0.24f,  0.16f,  0.06f,  0.00f)
+                        val kfTPit  = floatArrayOf(   8f,    10f,    12f,    22f,    26f,    18f,    10f,     8f)
+                        val kfTYaw  = floatArrayOf( -14f,   -28f,   -38f,    30f,    34f,    22f,     6f,   -14f)
+                        val kfHYaw  = floatArrayOf(  12f,    24f,    32f,   -22f,   -26f,   -16f,    -4f,    12f)
+                        val kfHPit  = floatArrayOf(  -4f,    -4f,    -6f,   -14f,   -16f,   -10f,    -6f,    -4f)
+                        val kfRArmP = floatArrayOf(  52f,    16f,    -8f,    92f,    96f,    78f,    56f,    52f)
+                        val kfRArmS = floatArrayOf(   8f,   -18f,   -26f,    10f,    12f,     6f,     8f,     8f)
+                        val kfRElb  = floatArrayOf(  86f,    78f,    68f,     4f,     2f,    24f,    74f,    86f)
+                        val kfLArmP = floatArrayOf(  62f,    66f,    72f,    10f,     4f,    24f,    56f,    62f)
+                        val kfLArmS = floatArrayOf( -12f,    -6f,    -4f,    20f,    22f,    10f,   -10f,   -12f)
+                        val kfLElb  = floatArrayOf(  88f,    74f,    64f,    78f,    82f,    80f,    88f,    88f)
+                        val kfLSw   = floatArrayOf(  20f,    24f,    28f,    38f,    40f,    32f,    22f,    20f)
+                        val kfLKn   = floatArrayOf(  26f,    32f,    38f,    48f,    50f,    40f,    30f,    26f)
+                        val kfRSw   = floatArrayOf( -22f,   -24f,   -26f,   -34f,   -36f,   -28f,   -22f,   -22f)
+                        val kfRKn   = floatArrayOf(  18f,    20f,    22f,    12f,    10f,    16f,    18f,    18f)
+
+                        var idx = 0
+                        while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                        val u = smg((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f))
+                        tHipZ = lerp(kfHipZ[idx], kfHipZ[idx + 1], u)
+                        tTPitch = lerp(kfTPit[idx], kfTPit[idx + 1], u)
+                        tTYaw = lerp(kfTYaw[idx], kfTYaw[idx + 1], u)
+                        tHeadY = lerp(kfHYaw[idx], kfHYaw[idx + 1], u)
+                        tHeadP = lerp(kfHPit[idx], kfHPit[idx + 1], u)
+                        tRArmP = lerp(kfRArmP[idx], kfRArmP[idx + 1], u)
+                        tRArmSpr = lerp(kfRArmS[idx], kfRArmS[idx + 1], u)
+                        tRArmYaw = 0f
+                        tRElb = lerp(kfRElb[idx], kfRElb[idx + 1], u)
+                        tLArmP = lerp(kfLArmP[idx], kfLArmP[idx + 1], u)
+                        tLArmSpr = lerp(kfLArmS[idx], kfLArmS[idx + 1], u)
+                        tLArmYaw = 0f
+                        tLElb = lerp(kfLElb[idx], kfLElb[idx + 1], u)
+                        tLSw = lerp(kfLSw[idx], kfLSw[idx + 1], u)
+                        tLKn = lerp(kfLKn[idx], kfLKn[idx + 1], u)
+                        tRSw = lerp(kfRSw[idx], kfRSw[idx + 1], u)
+                        tRKn = lerp(kfRKn[idx], kfRKn[idx + 1], u)
+                        tLLegSpr = 6f
+                        tRLegSpr = -6f
                     } else if (guard.evadeTimer > 0f) {
                         // Alert guard sidestepping a telegraphed 1s Dust Throw
                         val ef = sin((guard.evadeTimer / GameEngine.GUARD_EVADE_DURATION).coerceIn(0f, 1f) * Math.PI.toFloat())
@@ -3495,6 +3541,26 @@ class PlayerMeshRenderer(
                             gHeadYaw = sin(lastAnimTime * 11.5f) * 18f
                             gLArmSwing = 112f; gLArmSpread = 14f; gLElbow = 102f
                             gRArmSwing = 108f; gRArmSpread = -16f; gRElbow = 96f
+                        } else if (guard.isAttacking && guard.shieldBroken) {
+                            // Procedural fallback Viking punch animation (matches 8-frame GIF)
+                            val p = (1f - guard.attackTimer / guard.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+                            val stops   = floatArrayOf(0.00f, 0.14f, 0.28f, 0.42f, 0.56f, 0.70f, 0.85f, 1.00f)
+                            val kfPitch = floatArrayOf(   8f,   10f,   12f,   22f,   26f,   18f,   10f,    8f)
+                            val kfYaw   = floatArrayOf( -14f,  -28f,  -38f,   30f,   34f,   22f,    6f,  -14f)
+                            val kfRArm  = floatArrayOf(  52f,   16f,   -8f,   92f,   96f,   78f,   56f,   52f)
+                            val kfRElb  = floatArrayOf(  86f,   78f,   68f,    4f,    2f,   24f,   74f,   86f)
+                            val kfLArm  = floatArrayOf(  62f,   66f,   72f,   10f,    4f,   24f,   56f,   62f)
+                            val kfLElb  = floatArrayOf(  88f,   74f,   64f,   78f,   82f,   80f,   88f,   88f)
+                            var idx = 0
+                            while (idx < stops.size - 2 && p > stops[idx + 1]) idx++
+                            val k = smg((p - stops[idx]) / (stops[idx + 1] - stops[idx]).coerceAtLeast(1e-4f))
+                            gBodyPitch = lerp(kfPitch[idx], kfPitch[idx + 1], k)
+                            gBodyYaw = lerp(kfYaw[idx], kfYaw[idx + 1], k)
+                            gHeadYaw = -gBodyYaw * 0.72f
+                            gRArmSwing = lerp(kfRArm[idx], kfRArm[idx + 1], k)
+                            gRElbow = lerp(kfRElb[idx], kfRElb[idx + 1], k)
+                            gLArmSwing = lerp(kfLArm[idx], kfLArm[idx + 1], k)
+                            gLElbow = lerp(kfLElb[idx], kfLElb[idx + 1], k)
                         } else if (guard.stunTimer > 0f) {
                             gBodyRoll = sin(guard.stunTimer * 14f) * 6f
                             gBodyPitch = 8f

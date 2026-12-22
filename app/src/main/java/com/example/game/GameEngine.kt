@@ -192,7 +192,9 @@ data class GuardRuntime(
     var hp: Float = GameEngine.GUARD_MAX_HP,
     var balance: Float = GameEngine.GUARD_MAX_BALANCE,
     var balanceRegenDelay: Float = 0f,
-    var isBalanceBroken: Boolean = false
+    var isBalanceBroken: Boolean = false,
+    var lastKnownPlayerPos: Vec3? = null,
+    var memoryTimer: Float = 0f
 )
 
 data class DustBagProjectile(
@@ -303,8 +305,9 @@ class GameEngine {
         const val KICK_IMPACT_T = 0.42f
         const val KICK_BLOCK_CHANCE = 0.50f
         const val GUARD_SHIELD_MAX_HITS = 3 // Max spear blocks before spear shaft snaps
-        const val GUARD_ATTACK_MIN_INTERVAL = 3.0f
-        const val GUARD_ATTACK_MAX_INTERVAL = 6.0f
+        const val GUARD_ATTACK_MIN_INTERVAL = 2.0f
+        const val GUARD_ATTACK_MAX_INTERVAL = 5.0f
+        const val GUARD_PUNCH_DURATION = 0.80f
         const val SHIELD_BREAK_FX_DURATION = 0.62f
         const val PLAYER_MAX_HP = 100f
         const val PLAYER_MAX_BALANCE = 100f
@@ -1382,6 +1385,9 @@ class GameEngine {
                 if (settings.weaponsDrawn) {
                     isAimingDustBag = false
                     dustCamSettleTimer = 0f
+                    SoundEffects.playUnsheath()
+                } else {
+                    SoundEffects.playSheath()
                 }
             }
         }
@@ -1492,10 +1498,10 @@ class GameEngine {
         crouchBlend = smoothDamp(crouchBlend, if (crouching) 1f else 0f, 11f, dt)
         currentHeight = lerp(STAND_HEIGHT, CROUCH_HEIGHT, crouchBlend)
 
-        // Gathering Dust stance persists until the player moves or performs another action
+        // Gathering Dust stance persists after a perfect dodge until a deliberate move or action
         if (isGatheringDust) {
             val joyMagNow = hypot(joyX, joyY)
-            if ((gatherDustTimer >= 0.18f && joyMagNow > 0.22f) || crouchReq || jumpPressed) {
+            if ((gatherDustTimer >= 0.55f && joyMagNow > 0.55f) || (gatherDustTimer >= 0.28f && crouchReq) || jumpPressed) {
                 isGatheringDust = false
                 gatherDustProgress = 0f
             }
@@ -1822,7 +1828,7 @@ class GameEngine {
             if (ed <= LevelData.SEWER_EXIT_RADIUS && abs(playerPos.y) < 0.9f) {
                 if (hasPrisonKeys) {
                     levelComplete = true
-                    SoundEffects.playEscape()
+                    SoundEffects.playObjectiveChime()
                 } else {
                     sewerLockedHintTimer = 0.35f
                 }
@@ -2012,7 +2018,6 @@ class GameEngine {
         hasPrisonKeys = false
         levelComplete = false
         levelElapsedSec = 0f
-        SoundEffects.stopEscape()
         sewerLockedHintTimer = 0f
         keyCollectedBannerTimer = 0f
         smoothedCamClipDist = CAM_BASE_DIST
@@ -2055,6 +2060,8 @@ class GameEngine {
             g.balance = GUARD_MAX_BALANCE
             g.balanceRegenDelay = 0f
             g.isBalanceBroken = false
+            g.lastKnownPlayerPos = null
+            g.memoryTimer = 0f
         }
         playerHp = PLAYER_MAX_HP
         playerBalance = PLAYER_MAX_BALANCE
@@ -3317,15 +3324,15 @@ class GameEngine {
                 when (actionState) {
                     PlayerActionState.RUN -> {
                         footstepTimer = 0.27f
-                        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 2.65f, loud = true)
+                        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 2.5f, loud = true)
                     }
                     PlayerActionState.WALK -> {
                         footstepTimer = 0.44f
-                        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 1.3f, loud = false)
+                        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 1.6f, loud = false)
                     }
                     PlayerActionState.CROUCH_WALK -> {
                         footstepTimer = 0.56f
-                        spawnRipple(playerPos.x, playerPos.y + 0.03f, playerPos.z, 0.7f, loud = false)
+                        // Crouch walking emits no alertable sound
                     }
                     else -> Unit
                 }
@@ -4387,70 +4394,73 @@ class GameEngine {
                         g.walkCycle += dt * g.def.speed * 2.2f
                     }
                 } else {
-                    // Alerted & detected player: pursue and attack when in range (stop tracking player after 0.3s of attack)
+                    // Alerted & detected player (or investigating last-known position while remembering them)
+                    val targetPos = if (g.seesPlayer || g.lastKnownPlayerPos == null) {
+                        Vec3(px, playerPos.y, pz)
+                    } else {
+                        g.lastKnownPlayerPos!!
+                    }
                     val attackTrackingStopped = g.isAttacking && (g.attackDuration - g.attackTimer) >= 0.30f
                     if (!attackTrackingStopped) {
-                        val lookYaw = yawFromDir(px - g.pos.x, pz - g.pos.z)
-                        g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (12f * dt).coerceIn(0f, 1f)))
+                        val tdx = targetPos.x - g.pos.x
+                        val tdz = targetPos.z - g.pos.z
+                        if (hypot(tdx, tdz) > 0.25f) {
+                            val lookYaw = yawFromDir(tdx, tdz)
+                            g.yawDeg = wrapAngleDeg(lerpAngleDeg(g.yawDeg, lookYaw, (12f * dt).coerceIn(0f, 1f)))
+                        } else if (!g.seesPlayer) {
+                            // Scanning left and right at last-known position before calming down
+                            val scanYaw = g.yawDeg + sin(worldTime * 2.4f + gi) * 55f * dt
+                            g.yawDeg = wrapAngleDeg(scanYaw)
+                        }
                     }
 
-                    val tpx = px - g.pos.x
-                    val tpz = pz - g.pos.z
+                    val tpx = targetPos.x - g.pos.x
+                    val tpz = targetPos.z - g.pos.z
                     val pDist = hypot(tpx, tpz)
 
-                    if (g.attackTimer > 0f && !g.shieldBroken) {
+                    if (g.attackTimer > 0f) {
                         g.waitTimer = 0f
                         g.attackTimer = (g.attackTimer - dt).coerceIn(0f, 1.2f)
                         val pAtk = (1f - g.attackTimer / g.attackDuration.coerceAtLeast(0.1f)).coerceIn(0f, 1f)
-                        if (!g.hasPlayedAttackSound && pAtk >= 0.28f) {
+                        val isPunch = g.shieldBroken
+                        if (!g.hasPlayedAttackSound && pAtk >= (if (isPunch) 0.34f else 0.28f)) {
                             g.hasPlayedAttackSound = true
-                            SoundEffects.playSpearAttack()
+                            if (isPunch) SoundEffects.playPunchSwing() else SoundEffects.playSpearAttack()
                         }
                         val gFwdX = sinDeg(g.yawDeg)
                         val gFwdZ = cosDeg(g.yawDeg)
                         val thrustDot = if (pDist > 1e-4f) (gFwdX * (tpx / pDist) + gFwdZ * (tpz / pDist)) else 1f
-                        val inThrustCone = pDist < 0.72f || thrustDot >= 0.45f
-                        if (g.attackTimer in 0.40f..0.65f && pDist <= 2.35f && inThrustCone && !g.hasDealtDamageThisAttack) {
-                            // Guard spear strike hits player!
-                            g.hasDealtDamageThisAttack = true
-                            triggerPlayerHit(g.pos, g.yawDeg)
+                        if (isPunch) {
+                            // Unarmed Viking punch hit window: frames 3-4 (full cross extension)
+                            val inPunchCone = pDist < 0.72f || thrustDot >= 0.50f
+                            if (pAtk in 0.38f..0.60f && pDist <= 1.65f && inPunchCone && !g.hasDealtDamageThisAttack) {
+                                g.hasDealtDamageThisAttack = true
+                                triggerPlayerHit(g.pos, g.yawDeg)
+                            }
+                        } else {
+                            val inThrustCone = pDist < 0.72f || thrustDot >= 0.45f
+                            if (g.attackTimer in 0.40f..0.65f && pDist <= 2.35f && inThrustCone && !g.hasDealtDamageThisAttack) {
+                                // Guard spear strike hits player!
+                                g.hasDealtDamageThisAttack = true
+                                triggerPlayerHit(g.pos, g.yawDeg)
+                            }
                         }
                         if (g.attackTimer <= 0.02f) {
                             g.isAttacking = false
                             g.hasDealtDamageThisAttack = false
                             g.hasPlayedAttackSound = false
-                            // Wait 3 to 6 seconds before next spear thrust
+                            // Wait 2 to 5 seconds before next spear thrust or punch
                             g.attackCooldown = GUARD_ATTACK_MIN_INTERVAL +
                                 kotlin.random.Random.nextFloat() * (GUARD_ATTACK_MAX_INTERVAL - GUARD_ATTACK_MIN_INTERVAL)
                         }
-                    } else if (g.shieldBroken) {
-                        // Spear shattered: guard cannot attack and keeps cautious spacing away from player
-                        g.isAttacking = false
-                        g.attackTimer = 0f
-                        if (pDist < 2.2f && pDist > 0.05f) {
-                            g.waitTimer = 0f
-                            val invD = 1f / pDist
-                            val backX = -tpx * invD
-                            val backZ = -tpz * invD
-                            val step = g.def.speed * 0.72f * dt
-                            resolveHorizontalCollisionsInto(
-                                g.pos.x + backX * step, g.pos.y, g.pos.z + backZ * step,
-                                outXZ = tmpXZ,
-                                radius = GUARD_RADIUS,
-                                includeGuards = false
-                            )
-                            g.pos = Vec3(tmpXZ[0], g.pos.y, tmpXZ[1])
-                            g.walkCycle += dt * g.def.speed * 1.8f
-                        } else {
-                            g.waitTimer = 0.1f // Stationary nervous guard stance
-                        }
-                    } else if (pDist > 1.95f) {
-                        // Advance toward player
+                    } else if (pDist > (if (g.shieldBroken) 1.45f else 1.95f)) {
+                        // Advance toward player (closer engage distance when unarmed)
                         g.waitTimer = 0f
                         val invD = 1f / pDist
                         val dirX = tpx * invD
                         val dirZ = tpz * invD
-                        val step = g.def.speed * 1.35f * dt
+                        val speedMul = if (g.shieldBroken) 1.18f else 1.35f
+                        val step = g.def.speed * speedMul * dt
                         resolveHorizontalCollisionsInto(
                             g.pos.x + dirX * step, g.pos.y, g.pos.z + dirZ * step,
                             outXZ = tmpXZ,
@@ -4458,17 +4468,18 @@ class GameEngine {
                             includeGuards = false
                         )
                         g.pos = Vec3(tmpXZ[0], g.pos.y, tmpXZ[1])
-                        g.walkCycle += dt * g.def.speed * 3.2f
-                    } else if (g.attackCooldown <= 0f) {
-                        // In attack range and cooldown ready! Trigger guard spear thrust attack
+                        g.walkCycle += dt * g.def.speed * (if (g.shieldBroken) 2.8f else 3.2f)
+                    } else if (g.attackCooldown <= 0f && g.seesPlayer) {
+                        // In attack range and cooldown ready! Trigger spear thrust or unarmed Viking punch
                         g.waitTimer = 0f
-                        g.attackTimer = 1.15f
-                        g.attackDuration = 1.15f
+                        val dur = if (g.shieldBroken) GUARD_PUNCH_DURATION else 1.15f
+                        g.attackTimer = dur
+                        g.attackDuration = dur
                         g.isAttacking = true
                         g.hasDealtDamageThisAttack = false
                         g.hasPlayedAttackSound = false
                     } else {
-                        // Holding combat diagonal spear brace between attacks (3-6s interval)
+                        // Holding combat diagonal spear brace or boxing guard between attacks (2-5s interval)
                         g.waitTimer = 0.1f
                     }
                 }
@@ -4495,23 +4506,41 @@ class GameEngine {
             val playerHidden = inDustScreen || (inTallGrass && crouching) || (isWallLeaning && crouching)
             val closeAwareness = !playerHidden && pDist <= 1.75f && angleDeg <= 78f
             val inCone = !disoriented && ((pDist <= effRange && angleDeg <= g.def.viewHalfAngleDeg) || closeAwareness)
-            val heardSprint = !disoriented && actionState == PlayerActionState.RUN && pDist < 4.5f && abs(playerPos.y - g.pos.y) < 1.8f
+            val isDashing = isCoverDashing || isBackJumping
+            val sameFloor = abs(playerPos.y - g.pos.y) < 1.8f
+            val heardLoud = !disoriented && sameFloor && (actionState == PlayerActionState.RUN || isDashing) && pDist < 2.5f
+            val heardWalk = !disoriented && sameFloor && !crouching && actionState == PlayerActionState.WALK && pDist < 1.6f
+            val heardPlayer = heardLoud || heardWalk
 
             val hasLos = if (inCone) hasLineOfSightRaw(ex, ey, ez, px, py, pz) else false
-            g.seesPlayer = hasLos || heardSprint
+            g.seesPlayer = hasLos || heardPlayer
 
             if (disoriented) {
                 val disorientedDecay = if (g.dustBlindedTimer > 0f || blindedByCloud) 0.12f else 0.05f
                 g.alertLevel = clamp(g.alertLevel - dt * disorientedDecay, 0f, 1f)
             } else if (g.seesPlayer) {
+                g.lastKnownPlayerPos = Vec3(px, playerPos.y, pz)
+                g.memoryTimer = 6.5f
                 // Smoothly scale detection speed with distance: much faster up close, slower at max range
                 val normDist = clamp(pDist / effRange.coerceAtLeast(1.0f), 0f, 1f)
                 val closeness = 1f - normDist
                 val baseRate = 0.40f + 4.80f * closeness * closeness
-                val speed = if (heardSprint) max(baseRate, 3.0f + 2.2f * closeness) else baseRate
+                val speed = when {
+                    heardLoud -> max(baseRate, 3.0f + 2.2f * closeness)
+                    heardWalk -> max(baseRate, 1.85f + 1.4f * closeness)
+                    else -> baseRate
+                }
                 g.alertLevel = clamp(g.alertLevel + dt * speed, 0f, 1f)
+            } else if (g.memoryTimer > 0f) {
+                // Keep alert persistent after leaving vision cone while guard remembers & searches last-known position
+                g.memoryTimer = (g.memoryTimer - dt).coerceAtLeast(0f)
+                val decayRate = if (g.alertLevel >= 0.7f) 0.025f else 0.08f
+                g.alertLevel = clamp(g.alertLevel - dt * decayRate, 0f, 1f)
+                if (g.memoryTimer <= 0f) {
+                    g.lastKnownPlayerPos = null
+                }
             } else {
-                g.alertLevel = clamp(g.alertLevel - dt * 0.34f, 0f, 1f)
+                g.alertLevel = clamp(g.alertLevel - dt * 0.14f, 0f, 1f)
             }
             if (g.alertLevel > highestAlert) highestAlert = g.alertLevel
         }
@@ -5017,9 +5046,10 @@ class GameEngine {
         if (!settings.weaponsDrawn && settings.guardsEnabled) {
             for (gi in guards.indices) {
                 val g = guards[gi]
-                if (g.fallState != GuardFallState.STANDING || g.shieldBroken) continue
+                if (g.fallState != GuardFallState.STANDING) continue
                 if (!g.isAttacking || g.hasDealtDamageThisAttack) continue
-                if (g.attackTimer !in 0.22f..0.98f) continue
+                val maxAtkWin = if (g.shieldBroken) GUARD_PUNCH_DURATION * 0.85f else 0.98f
+                if (g.attackTimer !in 0.18f..maxAtkWin) continue
                 val d = hypot(g.pos.x - playerPos.x, g.pos.z - playerPos.z)
                 val maxRange = if (g === locked) 3.55f else 3.20f
                 if (d <= maxRange) {

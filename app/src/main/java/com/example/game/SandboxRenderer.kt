@@ -35,9 +35,9 @@ class SandboxRenderer(
     private lateinit var flameTongueMesh: GlMesh
     private lateinit var brazierBowlMesh: GlMesh
     private lateinit var playerRenderer: PlayerMeshRenderer
-    // Dynamic real-time wall-clipped vision cone buffer (center + 21 spokes = 22 verts, 8 floats/vert)
+    // Dynamic real-time wall-clipped vision cone buffer (center + 49 spokes = 50 verts, 8 floats/vert)
     private var wallConeVbo = 0
-    private val wallConeSpokes = 20
+    private val wallConeSpokes = 48
     private val wallConeFloats = FloatArray((wallConeSpokes + 2) * 8)
     private lateinit var wallConeBuffer: java.nio.FloatBuffer
 
@@ -600,27 +600,36 @@ class SandboxRenderer(
         drawLitBox(2.18f, 0.012f, 2.60f, 2.85f, 0.024f, 4.00f, textures.stoneWallTex, cellFloorTint, 1.8f, 2.4f)
         // 6. Guard Room worn warm-timber / slate floor
         drawLitBox(7.20f, 0.014f, 5.90f, 6.00f, 0.028f, 9.00f, textures.stoneWallTex, guardRoomFloorTint, 3.6f, 5.4f)
-        // 7. Outdoor Courtyard: natural dirt & grass blend + worn footpaths
-        drawLitBox(2.50f, 0.008f, -4.70f, 15.40f, 0.016f, 10.60f, textures.dirtGrassTex, courtyardBaseTint, 6.2f, 4.4f)
-        // Packed dirt walkways connecting Main Hall, crates, Sewer archway, and Watchtower corner
-        drawLitBox(2.18f, 0.014f, -1.65f, 2.75f, 0.016f, 4.65f, textures.dirtGrassTex, courtyardDirtTint, 1.8f, 2.6f)
-        drawLitBox(-2.05f, 0.014f, -5.85f, 6.45f, 0.016f, 2.45f, textures.dirtGrassTex, courtyardDirtTint, 3.2f, 1.6f)
-        drawLitBox(2.85f, 0.014f, -3.55f, 8.85f, 0.016f, 2.05f, textures.dirtGrassTex, courtyardDirtTint, 4.0f, 1.4f)
-        drawLitBox(6.85f, 0.014f, -6.25f, 2.15f, 0.016f, 5.95f, textures.dirtGrassTex, courtyardDirtTint, 1.6f, 3.0f)
+        // 7. Enlarged Outdoor Courtyard (X: -6.8..12.6, Z: -14.2..0.6): natural dirt & grass blend + worn footpaths
+        drawLitBox(2.90f, 0.008f, -6.80f, 19.40f, 0.016f, 14.80f, textures.dirtGrassTex, courtyardBaseTint, 7.8f, 6.0f)
+        // Packed dirt walkways connecting Main Hall, crates, West archway, and Watchtower perimeter
+        drawLitBox(2.18f, 0.014f, -2.00f, 2.85f, 0.016f, 5.20f, textures.dirtGrassTex, courtyardDirtTint, 1.8f, 2.8f)
+        drawLitBox(-4.45f, 0.014f, -7.30f, 6.10f, 0.016f, 2.60f, textures.dirtGrassTex, courtyardDirtTint, 3.0f, 1.6f)
+        drawLitBox(2.60f, 0.014f, -4.00f, 13.60f, 0.016f, 2.40f, textures.dirtGrassTex, courtyardDirtTint, 5.8f, 1.4f)
+        drawLitBox(5.05f, 0.014f, -10.30f, 9.10f, 0.016f, 2.20f, textures.dirtGrassTex, courtyardDirtTint, 4.2f, 1.4f)
+        drawLitBox(9.00f, 0.014f, -7.00f, 2.20f, 0.016f, 8.80f, textures.dirtGrassTex, courtyardDirtTint, 1.6f, 4.2f)
         // Rich grassy beds around stealth corners & perimeter walls
-        drawLitBox(-3.45f, 0.016f, -1.25f, 3.55f, 0.016f, 3.45f, textures.dirtGrassTex, courtyardGrassTint, 2.2f, 2.2f)
-        drawLitBox(8.65f, 0.016f, -3.15f, 3.05f, 0.016f, 7.20f, textures.dirtGrassTex, courtyardGrassTint, 2.0f, 4.2f)
-        drawLitBox(2.85f, 0.016f, -8.85f, 5.65f, 0.016f, 2.30f, textures.dirtGrassTex, courtyardGrassTint, 3.2f, 1.4f)
-        drawLitBox(5.15f, 0.016f, -0.35f, 2.45f, 0.016f, 1.95f, textures.dirtGrassTex, courtyardGrassTint, 1.6f, 1.2f)
-        // 8. Escape Sewer stone chamber floor
-        drawLitBox(-8.70f, 0.012f, -6.40f, 7.00f, 0.024f, 6.00f, textures.stoneWallTex, sewerFloorTint, 4.0f, 3.5f)
+        drawLitBox(-4.50f, 0.016f, -1.60f, 4.60f, 0.016f, 4.40f, textures.dirtGrassTex, courtyardGrassTint, 2.6f, 2.4f)
+        drawLitBox(11.20f, 0.016f, -4.80f, 2.80f, 0.016f, 10.80f, textures.dirtGrassTex, courtyardGrassTint, 2.0f, 5.4f)
+        drawLitBox(3.80f, 0.016f, -12.90f, 6.80f, 0.016f, 2.60f, textures.dirtGrassTex, courtyardGrassTint, 3.6f, 1.6f)
+        drawLitBox(5.80f, 0.016f, -0.50f, 2.80f, 0.016f, 2.20f, textures.dirtGrassTex, courtyardGrassTint, 1.8f, 1.4f)
+        // 8. Ruined Castle Escape Arena (X: -23.0..-7.5, Z: -14.2..-1.2): open-air dirt & grass
+        drawLitBox(-15.25f, 0.008f, -7.70f, 15.50f, 0.016f, 13.00f, textures.dirtGrassTex, courtyardBaseTint, 6.4f, 5.4f)
+        drawLitBox(-14.00f, 0.014f, -6.50f, 13.00f, 0.016f, 2.80f, textures.dirtGrassTex, courtyardDirtTint, 5.4f, 1.4f)
+        drawLitBox(-20.40f, 0.015f, -5.60f, 3.80f, 0.016f, 3.60f, textures.dirtGrassTex, courtyardDirtTint, 2.0f, 2.0f)
+        drawLitBox(-14.80f, 0.014f, -3.10f, 7.20f, 0.016f, 2.00f, textures.dirtGrassTex, courtyardDirtTint, 3.2f, 1.2f)
+        drawLitBox(-15.60f, 0.016f, -11.20f, 7.80f, 0.016f, 5.60f, textures.dirtGrassTex, courtyardGrassTint, 3.4f, 2.4f)
+        drawLitBox(-20.40f, 0.016f, -2.60f, 4.80f, 0.016f, 2.60f, textures.dirtGrassTex, courtyardGrassTint, 2.2f, 1.4f)
+        drawLitBox(-11.40f, 0.016f, -2.30f, 3.20f, 0.016f, 2.20f, textures.dirtGrassTex, courtyardGrassTint, 1.6f, 1.2f)
 
-        // Watchtower wooden ladder
+        // Watchtower & Ruined Escape Tower wooden ladders
         for (i in ladderBlocks.indices) {
             val block = ladderBlocks[i]
             val b = block.bounds
             if (block.id == "watch_tower") {
-                drawLadder(b.centerX + 0.90f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
+                drawLadder(11.75f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
+            } else if (block.id == "esc_tower") {
+                drawLadder(b.centerX + 0.85f, b.minY, b.maxY, b.maxZ + 0.08f, alongZ = false)
             }
         }
 
@@ -761,41 +770,52 @@ class SandboxRenderer(
     }
 
     private fun drawWatchtowerDetails() {
-        // Watchtower corner bounds: X [8.2, 12.6], Z [-14.2, -9.8], maxY = 5.40f
+        // Watchtower corner bounds: X [10.6, 14.8], Z [-18.2, -13.8], maxY = 5.40f
         val topY = 5.66f
-        for (ox in floatArrayOf(8.6f, 9.7f, 10.8f, 12.0f)) {
-            drawLitBox(ox, topY, -10.02f, 0.54f, 0.54f, 0.44f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
-            drawLitBox(ox, topY, -13.98f, 0.54f, 0.54f, 0.44f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+        for (ox in floatArrayOf(11.0f, 12.1f, 13.2f, 14.4f)) {
+            drawLitBox(ox, topY, -14.02f, 0.54f, 0.54f, 0.44f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox(ox, topY, -17.98f, 0.54f, 0.54f, 0.44f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
         }
-        for (oz in floatArrayOf(-11.2f, -12.6f)) {
-            drawLitBox(8.42f, topY, oz, 0.44f, 0.54f, 0.54f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
-            drawLitBox(12.38f, topY, oz, 0.44f, 0.54f, 0.54f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+        for (oz in floatArrayOf(-15.2f, -16.6f)) {
+            drawLitBox(10.82f, topY, oz, 0.44f, 0.54f, 0.54f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox(14.58f, topY, oz, 0.44f, 0.54f, 0.54f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
         }
-        drawLitBox(10.40f, 5.44f, -12.00f, 3.80f, 0.10f, 3.80f, textures.woodBridgeTex, woodScaffoldColor, 2.8f, 2.8f)
+        drawLitBox(12.70f, 5.44f, -16.00f, 3.80f, 0.10f, 3.80f, textures.woodBridgeTex, woodScaffoldColor, 2.8f, 2.8f)
 
         // Recessed south wooden door base facing into the watchtower blindspot
-        drawLitBox(10.40f, 1.05f, -9.77f, 1.25f, 2.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(11.65f, 1.05f, -13.77f, 1.25f, 2.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
     }
 
     private fun drawEscapeSewerAndGate() {
-        // Arched iron Prison Gate on north wall of Escape Sewer (X: -10.3..-7.1, Z: -9.75)
-        var gx = -10.10f
-        while (gx <= -7.30f) {
-            drawLitBox(gx, 1.25f, -9.75f, 0.08f, 2.50f, 0.08f, 0, ironPortcullisColor)
-            gx += 0.34f
+        // Ruined Castle Escape Arena props: crenellated tower, timber scaffold, & leaning planks
+        val escTopY = 5.46f
+        for (ox in floatArrayOf(-18.0f, -16.9f, -15.8f, -14.8f)) {
+            drawLitBox(ox, escTopY, -9.02f, 0.52f, 0.52f, 0.42f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox(ox, escTopY, -12.58f, 0.52f, 0.52f, 0.42f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
         }
-        for (gy in floatArrayOf(0.65f, 1.38f, 2.12f)) {
-            drawLitBox(-8.70f, gy, -9.75f, 3.20f, 0.08f, 0.11f, 0, ironPortcullisColor)
+        for (oz in floatArrayOf(-10.1f, -11.5f)) {
+            drawLitBox(-18.18f, escTopY, oz, 0.42f, 0.52f, 0.52f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
+            drawLitBox(-14.62f, escTopY, oz, 0.42f, 0.52f, 0.52f, textures.stoneWallTex, stoneCapColor, 0.6f, 0.6f)
         }
-        // Stone voussoir arch over the iron gate
-        val gateArchZ = -9.36f
-        for (i in 0..10) {
-            val ang = (i.toFloat() / 10f) * Math.PI.toFloat()
-            val ax = -8.70f + kotlin.math.cos(ang) * 1.56f
-            val ay = 1.62f + kotlin.math.sin(ang) * 0.96f
-            val tiltZ = (ang * 57.2958f) - 90f
-            drawLitBoxRotated(ax, ay, gateArchZ, 0.28f, 0.28f, 0.28f, 0f, 0f, tiltZ, textures.stoneWallTex, stoneCapColor)
+        drawLitBox(-16.40f, 5.24f, -10.80f, 3.60f, 0.10f, 3.60f, textures.woodBridgeTex, woodScaffoldColor, 2.6f, 2.6f)
+        drawLitBox(-17.10f, 1.05f, -8.77f, 1.15f, 2.10f, 0.08f, textures.woodBridgeTex, woodFenceColor)
+
+        // Timber scaffold support posts & cross-bracing under esc_scaffold_deck (X: -14.4..-11.9, Z: -12.4..-9.4)
+        for (px in floatArrayOf(-14.22f, -12.08f)) {
+            for (pz in floatArrayOf(-12.22f, -9.58f)) {
+                drawLitBox(px, 1.45f, pz, 0.18f, 2.90f, 0.18f, textures.woodBridgeTex, woodScaffoldColor, 0.5f, 2.2f)
+            }
         }
+        // Horizontal beams & diagonal X-braces
+        drawLitBox(-13.15f, 1.50f, -9.58f, 2.16f, 0.12f, 0.12f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-13.15f, 1.45f, -9.58f, 0.11f, 3.20f, 0.11f, 0f, 0f, 36f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-13.15f, 1.45f, -9.58f, 0.11f, 3.20f, 0.11f, 0f, 0f, -36f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBoxRotated(-12.08f, 1.45f, -10.90f, 0.11f, 3.45f, 0.11f, 40f, 0f, 0f, textures.woodBridgeTex, woodFenceColor)
+        drawLitBox(-13.15f, 3.48f, -12.30f, 2.40f, 0.10f, 0.10f, textures.woodBridgeTex, woodFenceColor)
+
+        // Leaning wooden planks against the west ruined wall near the escape trap
+        drawLitBoxRotated(-22.62f, 1.05f, -8.85f, 0.10f, 2.25f, 0.42f, 0f, 0f, 18f, textures.woodBridgeTex, woodScaffoldColor)
+        drawLitBoxRotated(-22.62f, 0.98f, -9.48f, 0.10f, 2.08f, 0.36f, 0f, 0f, 21f, textures.woodBridgeTex, woodFenceColor)
 
         // Circular recessed EXIT / SEWER GRATE in center of chamber floor
         val ex = LevelData.SEWER_EXIT_POS.x
@@ -869,25 +889,33 @@ class SandboxRenderer(
             }
         }
 
-        // Extra wild tall grass tufts scattered across outdoor courtyard dirt/grass borders & around crates
+        // Extra wild tall grass tufts scattered across enlarged Courtyard & Ruined Escape Arena
         val tuftCoords = floatArrayOf(
-            -4.75f, -3.55f,
-            -4.60f, -5.25f,
-            -4.20f, -9.20f,
-            -2.65f, -9.15f,
-            -0.45f, -9.10f,
-            0.35f, -8.85f,
-            -2.55f, -5.85f,
-            -0.15f, -6.70f,
-            0.15f, -4.35f,
-            -1.45f, -3.95f,
-            6.55f, -9.20f,
-            7.65f, -8.80f,
-            9.55f, -7.20f,
-            9.45f, -4.25f,
-            8.95f, -1.75f,
-            3.95f, -0.55f,
-            -0.85f, -0.45f
+            // Enlarged Courtyard borders & crates
+            -6.10f, -4.35f,
+            -5.95f, -11.95f,
+            -3.85f, -13.10f,
+            -1.45f, -12.90f,
+            -2.45f, -6.55f,
+            -0.35f, -8.85f,
+            -0.45f, -6.30f,
+            0.35f, -1.60f,
+            4.25f, -13.15f,
+            7.45f, -12.90f,
+            11.45f, -11.65f,
+            11.65f, -6.20f,
+            11.55f, -2.75f,
+            4.10f, -0.40f,
+            // Ruined Escape Arena tufts around tower, pillars & walls
+            -10.90f, -11.40f,
+            -13.80f, -12.95f,
+            -16.80f, -13.15f,
+            -20.90f, -12.60f,
+            -21.85f, -9.80f,
+            -21.65f, -2.35f,
+            -17.60f, -2.10f,
+            -14.30f, -1.95f,
+            -9.10f, -2.45f
         )
         var ti = 0
         while (ti < tuftCoords.size) {
@@ -1116,7 +1144,7 @@ class SandboxRenderer(
 
         for (g in engine.guards) {
             if (g.fallState != GuardFallState.STANDING) continue
-            val alpha = 0.14f + g.alertLevel * 0.18f
+            val alpha = 0.055f + g.alertLevel * 0.105f
             when {
                 g.alertLevel >= 0.8f -> GLES20.glUniform4f(shaders.unlitColorLoc, 0.92f, 0.28f, 0.22f, alpha)
                 g.alertLevel >= 0.18f -> GLES20.glUniform4f(shaders.unlitColorLoc, 0.94f, 0.68f, 0.22f, alpha)
@@ -1127,7 +1155,7 @@ class SandboxRenderer(
             val oy = g.pos.y + 0.045f
             val oz = g.pos.z
             val rayY = g.pos.y + 0.92f
-            val maxR = g.def.viewDistance * 0.95f
+            val maxR = g.def.viewDistance
             val halfAng = g.def.viewHalfAngleDeg
 
             // Vertex 0: guard center
@@ -1141,16 +1169,46 @@ class SandboxRenderer(
                 val dx = sinDeg(angDeg)
                 val dz = cosDeg(angDeg)
                 var dist = maxR
-                // Clip spoke strictly against solid walls so vision cones never pass over or through walls
+                // Clip spoke strictly against solid walls & furniture so cones never leak over unseen areas
                 for (bi in LevelData.blocks.indices) {
                     val block = LevelData.blocks[bi]
                     if (block.breakable && engine.breakableWallBroken) continue
                     if (block.id.endsWith("_door_bars") || block.id == "sewer_gate_bars") continue
                     val b = block.bounds
-                    if (b.maxY < g.pos.y + 0.50f) continue
+                    if (b.minY > rayY || b.maxY < g.pos.y + 0.45f) continue
                     val hit = b.rayIntersectF(ox, rayY, oz, dx, 0f, dz, dist)
                     if (hit >= 0f && hit < dist) {
                         dist = hit
+                    }
+                }
+                // Clip against brazier pedestals
+                for (ci in LevelData.brazierColliders.indices) {
+                    val b = LevelData.brazierColliders[ci]
+                    if (b.minY > rayY || b.maxY < g.pos.y + 0.45f) continue
+                    val hit = b.rayIntersectF(ox, rayY, oz, dx, 0f, dz, dist)
+                    if (hit >= 0f && hit < dist) {
+                        dist = hit
+                    }
+                }
+                // Clip against active dust smoke clouds (2D XZ ray-circle)
+                for (di in engine.dustClouds.indices) {
+                    val cloud = engine.dustClouds[di]
+                    if (cloud.alpha < 0.25f) continue
+                    val ocX = ox - cloud.center.x
+                    val ocZ = oz - cloud.center.z
+                    val rad = cloud.radius * 0.92f
+                    val cVal = ocX * ocX + ocZ * ocZ - rad * rad
+                    if (cVal <= 0f) {
+                        if (0.65f < dist) dist = 0.65f
+                    } else {
+                        val bDot = ocX * dx + ocZ * dz
+                        val disc = bDot * bDot - cVal
+                        if (disc >= 0f) {
+                            val hit = -bDot - kotlin.math.sqrt(disc)
+                            if (hit >= 0f && hit < dist) {
+                                dist = hit
+                            }
+                        }
                     }
                 }
                 val base = (i + 1) * 8
@@ -1919,18 +1977,6 @@ class SandboxRenderer(
                     GLES20.glUniform4f(shaders.unlitColorLoc, 1.0f, 0.98f, 0.86f, 0.95f)
                     drawBillboardQuad(sx, sy, sz, 0.042f, 0.042f, rollDeg = engine.worldTime * 65f)
                 }
-
-                // Drifting cyan-white sleep/KO "Z" glyph above the halo
-                val zCycle = (engine.worldTime * 0.65f + i * 0.4f) % 1f
-                val zAlpha = sin(zCycle * Math.PI.toFloat()).coerceIn(0f, 1f) * 0.92f
-                val zx = hx + rx * (0.04f + zCycle * 0.06f)
-                val zy = hy + 0.22f + zCycle * 0.26f
-                val zz = hz + rz * (0.04f + zCycle * 0.06f)
-                val zSz = 0.075f + zCycle * 0.045f
-                GLES20.glUniform4f(shaders.unlitColorLoc, 0.78f, 0.92f, 1.0f, zAlpha)
-                drawBillboardQuad(zx + ux * zSz, zy + uy * zSz, zz + uz * zSz, zSz * 1.4f, zSz * 0.34f)
-                drawBillboardQuad(zx, zy, zz, zSz * 1.5f, zSz * 0.30f, rollDeg = 42f)
-                drawBillboardQuad(zx - ux * zSz, zy - uy * zSz, zz - uz * zSz, zSz * 1.4f, zSz * 0.34f)
                 continue
             }
 

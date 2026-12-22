@@ -277,9 +277,9 @@ class GlShaders {
                 float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
                 vec3 lighting = mix(uAmbientBot, uAmbientTop, hemi);
 
-                // Soft cool moonlight inside the open-air Courtyard (X: -5.4..10.4, Z: -10.4..0.8)
-                float cyX = smoothstep(-5.8, -4.6, vWorldPos.x) * (1.0 - smoothstep(9.8, 11.0, vWorldPos.x));
-                float cyZ = smoothstep(-10.8, -9.4, vWorldPos.z) * (1.0 - smoothstep(0.2, 1.6, vWorldPos.z));
+                // Soft cool moonlight across the open-air Courtyard & Escape Arena (X: -23.4..13.0, Z: -14.6..0.8)
+                float cyX = smoothstep(-23.8, -22.2, vWorldPos.x) * (1.0 - smoothstep(12.2, 13.4, vWorldPos.x));
+                float cyZ = smoothstep(-15.0, -13.4, vWorldPos.z) * (1.0 - smoothstep(0.2, 1.6, vWorldPos.z));
                 float courtyardMask = cyX * cyZ;
                 float moonNdl = clamp((dot(N, uSunDir) + 0.28) / 1.28, 0.0, 1.0);
                 lighting += vec3(0.14, 0.19, 0.30) * (courtyardMask * (0.48 + 0.52 * moonNdl));

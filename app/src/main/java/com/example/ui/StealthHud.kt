@@ -2,8 +2,10 @@ package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -48,7 +50,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -569,14 +573,29 @@ fun StealthHud(
                     }
 
                     val kickReady = snapshot.canSpinKick
-                    val kickActive = kickReady || snapshot.isSpinKicking
+                    var lastBlinkedDodge by remember { mutableIntStateOf(snapshot.perfectDodgeCount) }
+                    val kickBlinkPulse = remember { Animatable(0f) }
+                    LaunchedEffect(snapshot.perfectDodgeCount) {
+                        if (snapshot.perfectDodgeCount > lastBlinkedDodge) {
+                            lastBlinkedDodge = snapshot.perfectDodgeCount
+                            kickBlinkPulse.snapTo(0f)
+                            kickBlinkPulse.animateTo(1f, animationSpec = tween(durationMillis = 150))
+                            kickBlinkPulse.animateTo(0f, animationSpec = tween(durationMillis = 280))
+                        } else if (snapshot.perfectDodgeCount < lastBlinkedDodge) {
+                            lastBlinkedDodge = snapshot.perfectDodgeCount
+                            kickBlinkPulse.snapTo(0f)
+                        }
+                    }
+                    val blinkVal = kickBlinkPulse.value
+                    val isBlinking = blinkVal > 0.04f
+                    val kickActive = snapshot.isSpinKicking || isBlinking
                     TapActionButton(
                         icon = StealthIcons.SpinKick,
                         label = stringResource(R.string.action_kick),
                         size = kickBtnSize,
                         active = kickActive,
-                        activeColor = if (gatherEnhanced && kickReady) enhancedStanceColor else BrassPrimary,
-                        emphasized = kickReady,
+                        activeColor = if (isBlinking) enhancedStanceColor.copy(alpha = (0.55f + 0.45f * blinkVal).coerceIn(0f, 1f)) else BrassPrimary,
+                        emphasized = isBlinking,
                         enabled = kickReady,
                         onClick = { engine.triggerSpinKick() },
                         modifier = Modifier

@@ -277,25 +277,25 @@ class GlShaders {
                 float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
                 vec3 lighting = mix(uAmbientBot, uAmbientTop, hemi);
 
-                // Soft cool moonlight across the open-air Courtyard & Escape Arena (X: -23.4..13.0, Z: -14.6..0.8)
-                float cyX = smoothstep(-23.8, -22.2, vWorldPos.x) * (1.0 - smoothstep(12.2, 13.4, vWorldPos.x));
-                float cyZ = smoothstep(-15.0, -13.4, vWorldPos.z) * (1.0 - smoothstep(0.2, 1.6, vWorldPos.z));
+                // Bright cool moonlight across the open-air Courtyard, Watchtower exterior & Escape Arena (X: -24.5..16.5, Z: -19.5..1.2)
+                float cyX = smoothstep(-25.0, -23.0, vWorldPos.x) * (1.0 - smoothstep(15.5, 17.5, vWorldPos.x));
+                float cyZ = smoothstep(-20.0, -18.0, vWorldPos.z) * (1.0 - smoothstep(0.2, 1.8, vWorldPos.z));
                 float courtyardMask = cyX * cyZ;
-                float moonNdl = clamp((dot(N, uSunDir) + 0.28) / 1.28, 0.0, 1.0);
-                lighting += vec3(0.14, 0.19, 0.30) * (courtyardMask * (0.48 + 0.52 * moonNdl));
+                float moonNdl = clamp((dot(N, uSunDir) + 0.36) / 1.36, 0.0, 1.0);
+                lighting += vec3(0.46, 0.54, 0.68) * (courtyardMask * (0.58 + 0.42 * moonNdl));
 
                 // Very faint directional moonlight wrap everywhere else so silhouettes stay faintly readable
                 float ndl = clamp((dot(N, uSunDir) + 0.24) / 1.24, 0.0, 1.0);
                 lighting += uSunColor * ndl * 0.45;
 
                 float fillNdl = clamp(dot(N, uFillDir) * 0.5 + 0.5, 0.0, 1.0);
-                lighting += vec3(0.18, 0.22, 0.34) * fillNdl * 0.05;
+                lighting += vec3(0.18, 0.22, 0.34) * fillNdl * (0.05 + courtyardMask * 0.14);
 
                 float specPow = mix(10.0, 32.0, clamp(uSpecular, 0.0, 1.0));
                 vec3 H = normalize(uSunDir + V);
-                float spec = pow(max(dot(N, H), 0.0), specPow) * uSpecular * (0.25 + courtyardMask * 0.35);
-                float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * (0.025 + courtyardMask * 0.05 + uSpecular * 0.06);
-                vec3 specLight = (uSunColor + vec3(0.08, 0.11, 0.18) * courtyardMask) * (spec + rim);
+                float spec = pow(max(dot(N, H), 0.0), specPow) * uSpecular * (0.25 + courtyardMask * 0.48);
+                float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * (0.025 + courtyardMask * 0.08 + uSpecular * 0.06);
+                vec3 specLight = (uSunColor + vec3(0.22, 0.28, 0.40) * courtyardMask) * (spec + rim);
 
                 // Dynamic flickering torch/brazier point lights (extended reach)
                 for (int i = 0; i < 8; i++) {
@@ -325,7 +325,8 @@ class GlShaders {
 
                 vec3 color = base * lighting + specLight + uEmissive;
                 float camDist = length(uCamPos - vWorldPos);
-                float fogFactor = clamp(1.0 - exp(-camDist * uFogDensity), 0.0, 0.85);
+                float effFog = uFogDensity * (1.0 - courtyardMask * 0.48);
+                float fogFactor = clamp(1.0 - exp(-camDist * effFog), 0.0, 0.85);
                 color = mix(color, uFogColor, fogFactor);
                 gl_FragColor = vec4(color, uColor.a * tex.a);
             }

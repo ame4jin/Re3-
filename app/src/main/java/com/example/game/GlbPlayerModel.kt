@@ -61,6 +61,9 @@ class GlbPlayerModel private constructor(
     val torsoLocalMat = FloatArray(16)
     val leftForearmLocalMat = FloatArray(16)
     val rightForearmLocalMat = FloatArray(16)
+    private var hasCachedPose = false
+    private val lastPoseFloats = FloatArray(29)
+    private var lastSpearBroken = false
 
     init {
         // Initialize UVs once into CPU interleaved buffer (stride = 8 floats: x,y,z,nx,ny,nz,u,v)
@@ -153,6 +156,37 @@ class GlbPlayerModel private constructor(
         lFootWorldTilt: Float = Float.NaN,
         rFootWorldTilt: Float = Float.NaN
     ) {
+        if (hasCachedPose && lastSpearBroken == spearBroken) {
+            val l = lastPoseFloats
+            val lf = if (lFootWorldTilt.isNaN()) -9999f else lFootWorldTilt
+            val rf = if (rFootWorldTilt.isNaN()) -9999f else rFootWorldTilt
+            val unchanged =
+                abs(l[0] - hipX) < 0.0005f && abs(l[1] - pelvisY) < 0.0005f && abs(l[2] - hipZ) < 0.0005f &&
+                abs(l[3] - hipYaw) < 0.05f && abs(l[4] - hipRoll) < 0.05f &&
+                abs(l[5] - torsoPitch) < 0.05f && abs(l[6] - torsoYaw) < 0.05f && abs(l[7] - torsoRoll) < 0.05f &&
+                abs(l[8] - headPitch) < 0.05f && abs(l[9] - headYaw) < 0.05f &&
+                abs(l[10] - lLegSwing) < 0.05f && abs(l[11] - lKneeBend) < 0.05f && abs(l[12] - lLegSpread) < 0.05f &&
+                abs(l[13] - rLegSwing) < 0.05f && abs(l[14] - rKneeBend) < 0.05f && abs(l[15] - rLegSpread) < 0.05f &&
+                abs(l[16] - lArmPitch) < 0.05f && abs(l[17] - lArmSpread) < 0.05f && abs(l[18] - lArmYaw) < 0.05f && abs(l[19] - lElbowBend) < 0.05f &&
+                abs(l[20] - rArmPitch) < 0.05f && abs(l[21] - rArmSpread) < 0.05f && abs(l[22] - rArmYaw) < 0.05f && abs(l[23] - rElbowBend) < 0.05f &&
+                abs(l[24] - spearPitch) < 0.05f && abs(l[25] - spearRoll) < 0.05f && abs(l[26] - spearYaw) < 0.05f &&
+                abs(l[27] - lf) < 0.05f && abs(l[28] - rf) < 0.05f
+            if (unchanged) return
+        }
+        hasCachedPose = true
+        lastSpearBroken = spearBroken
+        lastPoseFloats[0] = hipX; lastPoseFloats[1] = pelvisY; lastPoseFloats[2] = hipZ
+        lastPoseFloats[3] = hipYaw; lastPoseFloats[4] = hipRoll
+        lastPoseFloats[5] = torsoPitch; lastPoseFloats[6] = torsoYaw; lastPoseFloats[7] = torsoRoll
+        lastPoseFloats[8] = headPitch; lastPoseFloats[9] = headYaw
+        lastPoseFloats[10] = lLegSwing; lastPoseFloats[11] = lKneeBend; lastPoseFloats[12] = lLegSpread
+        lastPoseFloats[13] = rLegSwing; lastPoseFloats[14] = rKneeBend; lastPoseFloats[15] = rLegSpread
+        lastPoseFloats[16] = lArmPitch; lastPoseFloats[17] = lArmSpread; lastPoseFloats[18] = lArmYaw; lastPoseFloats[19] = lElbowBend
+        lastPoseFloats[20] = rArmPitch; lastPoseFloats[21] = rArmSpread; lastPoseFloats[22] = rArmYaw; lastPoseFloats[23] = rElbowBend
+        lastPoseFloats[24] = spearPitch; lastPoseFloats[25] = spearRoll; lastPoseFloats[26] = spearYaw
+        lastPoseFloats[27] = if (lFootWorldTilt.isNaN()) -9999f else lFootWorldTilt
+        lastPoseFloats[28] = if (rFootWorldTilt.isNaN()) -9999f else rFootWorldTilt
+
         val g = data.isGuard
         val pivPelvisY = if (g) G_PIVOT_PELVIS_Y else PIVOT_PELVIS_Y
         val pivHipY = if (g) G_PIVOT_HIP_Y else PIVOT_HIP_Y

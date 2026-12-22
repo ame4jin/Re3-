@@ -21,7 +21,8 @@ import kotlin.random.Random
  *  - Spear Break: Sharp ashwood snap/crack + splinter crunch + metallic rattle
  *  - Perfect Dodge: Uploaded custom MP3 asset (R.raw.perfect_dodge_fx)
  *  - Enemy Knocked Down: Uploaded custom MP3 asset (R.raw.enemy_knocked_down_fx)
- *  - Objective Chime: Synthesized harmonic chime for Prison Keys / Sewer Exit
+ *  - Objective Chime: Synthesized harmonic chime for Prison Keys
+ *  - Escape FX: Uploaded custom MP3 asset (R.raw.escape_fx)
  *  - Background Ambient Music: Uploaded looping MP3 (R.raw.bg_ambient_music)
  */
 object SoundEffects {
@@ -62,6 +63,8 @@ object SoundEffects {
     private var bgMusicPrepared = false
     @Volatile
     private var bgMusicWanted = false
+    private val escapeLock = Any()
+    private var escapePlayer: MediaPlayer? = null
 
     fun init(context: Context) {
         val ctx = context.applicationContext
@@ -288,6 +291,86 @@ object SoundEffects {
         val player = bgMusicPlayer
         bgMusicPlayer = null
         bgMusicPrepared = false
+        if (player != null) {
+            try {
+                player.reset()
+            } catch (_: Throwable) {
+            }
+            try {
+                player.release()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun playEscape() {
+        val ctx = appContext ?: return
+        synchronized(escapeLock) {
+            stopEscapeLocked()
+            try {
+                val player = MediaPlayer()
+                player.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                ctx.resources.openRawResourceFd(R.raw.escape_fx).use { afd ->
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
+                player.setVolume(1f, 1f)
+                player.setOnPreparedListener { mp ->
+                    synchronized(escapeLock) {
+                        if (mp !== escapePlayer) return@synchronized
+                        try {
+                            mp.start()
+                        } catch (_: Throwable) {
+                            stopEscapeLocked()
+                        }
+                    }
+                }
+                player.setOnCompletionListener { mp ->
+                    synchronized(escapeLock) {
+                        if (mp === escapePlayer) {
+                            stopEscapeLocked()
+                        } else {
+                            try {
+                                mp.release()
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                }
+                player.setOnErrorListener { mp, _, _ ->
+                    synchronized(escapeLock) {
+                        if (mp === escapePlayer) {
+                            stopEscapeLocked()
+                        } else {
+                            try {
+                                mp.release()
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                    true
+                }
+                escapePlayer = player
+                player.prepareAsync()
+            } catch (_: Throwable) {
+                stopEscapeLocked()
+            }
+        }
+    }
+
+    fun stopEscape() {
+        synchronized(escapeLock) {
+            stopEscapeLocked()
+        }
+    }
+
+    private fun stopEscapeLocked() {
+        val player = escapePlayer
+        escapePlayer = null
         if (player != null) {
             try {
                 player.reset()

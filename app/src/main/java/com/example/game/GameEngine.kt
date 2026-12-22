@@ -116,6 +116,7 @@ data class HudSnapshot(
     val isGatheringDust: Boolean = false,
     val isThrowingDust: Boolean = false,
     val isPerfectDodgeActive: Boolean = false,
+    val perfectDodgeCount: Int = 0,
     val canDodge: Boolean = true,
     val dodgeDirection: DodgeDirection = DodgeDirection.BACK,
     val playerHp: Float = GameEngine.PLAYER_MAX_HP,
@@ -693,6 +694,8 @@ class GameEngine {
     private var perfectDodgePendingGather = false
     var perfectDodgeFlashTimer = 0f
         private set
+    var perfectDodgeCount = 0
+        private set
     var backJumpProgress = 0f
         private set
     var backJumpAftermathTimer = 0f
@@ -1203,6 +1206,7 @@ class GameEngine {
             isGatheringDust = isGatheringDust,
             isThrowingDust = isDustThrowing,
             isPerfectDodgeActive = isPerfectDodge,
+            perfectDodgeCount = perfectDodgeCount,
             canDodge = playerBalance >= DODGE_BALANCE_COST && dodgeCooldownTimer <= 0f && playerStaggerTimer <= 0f,
             dodgeDirection = dodgeDirection,
             playerHp = playerHp,
@@ -1828,7 +1832,7 @@ class GameEngine {
             if (ed <= LevelData.SEWER_EXIT_RADIUS && abs(playerPos.y) < 0.9f) {
                 if (hasPrisonKeys) {
                     levelComplete = true
-                    SoundEffects.playObjectiveChime()
+                    SoundEffects.playEscape()
                 } else {
                     sewerLockedHintTimer = 0.35f
                 }
@@ -1993,6 +1997,8 @@ class GameEngine {
         isPerfectDodge = false
         perfectDodgePendingGather = false
         perfectDodgeFlashTimer = 0f
+        perfectDodgeCount = 0
+        SoundEffects.stopEscape()
         backJumpProgress = 0f
         backJumpAftermathTimer = 0f
         backJumpTimer = 0f
@@ -5065,6 +5071,7 @@ class GameEngine {
         perfectDodgePendingGather = triggeredPerfect
         if (triggeredPerfect) {
             perfectDodgeFlashTimer = 0.50f
+            perfectDodgeCount++
             SoundEffects.playPerfectDodge()
         }
         backJumpTimer = 0f
